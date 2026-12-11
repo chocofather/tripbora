@@ -46,6 +46,11 @@ src/main/resources/application-local.yml
 
 ### Markdown 문서 Git 제외 ###
 *.md
+!/AGENTS.md
+!/.agents/skills/tripbora-destination-import/SKILL.md
+!/.agents/skills/tripbora-verify/SKILL.md
+!/docs/refactoring/TripBora_2.0_ROADMAP.md
+!/docs/db/tripbora_schema_reference.md
 !README.md
 !docs/licenses/diary-pdf-third-party.md
 !docs/destination-registration.md

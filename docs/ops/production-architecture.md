@@ -1,10 +1,11 @@
 # TripBora 운영 구조
 
 TripBora 운영 환경의 **현재 확정된 구조**를 기록한다.
-배포, Docker, Cloudflare, 운영 DB, DBeaver 관련 작업을 하는 AI(Claude·Codex·ChatGPT)와 사람은 이 문서를 먼저 확인한다.
+배포, Docker, Cloudflare, 운영 DB 관련 작업에는 이 문서와 현재 Compose 설정을 함께 확인한다.
 운영환경을 추정하지 않는다.
 
 > 비밀번호·API Key·토큰·Cloudflare secret 같은 실제 값은 이 문서에 적지 않는다. 파일 위치와 변수 이름만 기록한다.
+> 접속·배포 명령은 사용자 운영 절차다. Codex의 DB 접속·SQL 실행 금지와 작업 승인 범위는 [AGENTS.md](../../AGENTS.md)를 따른다.
 
 ---
 
@@ -12,7 +13,6 @@ TripBora 운영 환경의 **현재 확정된 구조**를 기록한다.
 
 - 별도의 AWS·VPS·클라우드 VM에서 실행하는 구조가 **아니다.**
 - 운영 애플리케이션과 운영 MySQL은 사용자의 **MacBook Air에서 Docker Desktop으로** 실행된다.
-  - 운영 호스트: `gimminjun-ui-MacBookAir.local`
 - 즉 MacBook Air가 실질적인 운영 서버다.
   - Docker Desktop을 완전히 종료하면 운영 app과 운영 MySQL 컨테이너도 멈춘다.
 
@@ -38,7 +38,7 @@ Compose project: `tripbora-prod` (저장소의 `compose.prod.yaml`)
 | 항목 | 값 |
 |---|---|
 | Tunnel name | `tripbora-prod` |
-| Tunnel connector | `gimminjun-ui-MacBookAir.local` |
+| Tunnel connector | 운영 MacBook Air |
 | Published application hostname | `tripbora.com` |
 | Service | `http://127.0.0.1:8080` |
 
@@ -68,7 +68,7 @@ DBeaver는 운영 호스트와 같은 MacBook에서 실행하므로 **SSH Tunnel
 | Port | `3307` |
 | Database | `tripbora_prod` |
 | Username | `tripbora_app` |
-| Password | `/Users/minjun/tripbora-config/docker-prod.env`의 `DB_PASSWORD` |
+| Password | `~/tripbora-config/docker-prod.env`의 `DB_PASSWORD` |
 
 - Docker Desktop이 꺼져 있으면 3307 포트가 없으므로 `Connection refused`가 나는 것이 정상이다.
 
@@ -87,7 +87,7 @@ DBeaver는 운영 호스트와 같은 MacBook에서 실행하므로 **SSH Tunnel
 
 ## 5. 운영 환경파일
 
-- 운영 app env file: `/Users/minjun/tripbora-config/docker-prod.env`
+- 운영 app env file: `~/tripbora-config/docker-prod.env` (`~`는 운영 macOS 계정의 홈 디렉터리)
 - 이 파일은 저장소 밖에 있고, 실제 값은 이 문서나 Git에 기록하지 않는다.
 
 Compose에서 쓰는 주요 변수(이름만):
@@ -110,21 +110,20 @@ Compose에서 쓰는 주요 변수(이름만):
 ## 5-1. DB migration (Flyway)
 
 - DB 변경은 `src/main/resources/db/migration/V<버전>__<설명>.sql`로 Git에서 관리한다.
-- 별도 Flyway 컨테이너나 CLI는 없다. 기존 배포 명령(`docker compose -f compose.prod.yaml --env-file /Users/minjun/tripbora-config/docker-prod.env up -d --build`)으로 app 컨테이너가 시작될 때 Spring Boot가 `tripbora_prod`에 붙어 아직 적용되지 않은 migration만 적용한다.
+- 별도 Flyway 컨테이너나 CLI는 없다. 기존 배포 명령(`docker compose -f compose.prod.yaml --env-file ~/tripbora-config/docker-prod.env up -d --build`)으로 app 컨테이너가 시작될 때 Spring Boot가 `tripbora_prod`에 붙어 아직 적용되지 않은 migration만 적용한다.
 - migration 적용이나 검증이 실패하면 app이 뜨지 않는다(`docker logs tripbora-prod-app`으로 확인). 실패를 무시하고 뜨는 경로는 없다.
 - 적용 이력은 DB의 `flyway_schema_history` 테이블에 남는다. 업무 테이블이 아니라 migration 관리용 메타데이터다.
 
 ### baseline (Flyway 도입 이전 schema)
 
 - 도입 이전의 기존 schema 전체를 버전 `20261014.0`(`TripBora pre-Flyway baseline`)으로 등록한다.
-- 이후 migration 버전은 이보다 커야 한다. 예: `V20261014_001__add_course_structure.sql` = 버전 `20261014.001`.
-  - 이보다 작은 버전 파일은 적용되지 않으므로 날짜를 거꾸로 쓰지 않는다.
+- 이후 migration 버전은 baseline 및 기존 migration보다 뒤여야 한다. 최초 파일은 `V20261015_001__add_course_structure.sql`(버전 `20261015.001`)이다.
 
 ### 최초 편입 절차 (DEV·PROD 각각 한 번)
 
 1. 편입 전 DB 백업을 먼저 받는다.
 2. 해당 환경에서만 `FLYWAY_BASELINE_ON_MIGRATE=true`를 준다.
-   - PROD: `/Users/minjun/tripbora-config/docker-prod.env`에 한 줄 추가
+   - PROD: `~/tripbora-config/docker-prod.env`에 한 줄 추가
    - DEV(IntelliJ): 실행 설정 환경변수에 추가
 3. app을 한 번 띄운다. 로그에 baseline 메시지(`Successfully baselined schema with version: 20261014.0`)가 나오고 `flyway_schema_history`가 생긴다.
 4. **바로 `FLYWAY_BASELINE_ON_MIGRATE=false`로 되돌리거나 줄을 지운다.** 이후 배포는 이 값 없이 한다.
@@ -163,13 +162,14 @@ MySQL 호스트 포트는 운영과 개발이 다르다. 둘 다 `127.0.0.1`에�
 
 - 호스트(DBeaver, IntelliJ에서 띄운 앱 등)에서 접속할 때만 3308/3307을 쓴다.
 - Docker 네트워크 안의 앱 컨테이너는 두 환경 모두 `mysql:3306`으로 접속한다.
+- 가입 인증·비밀번호 재설정은 기존 Gmail SMTP 설정을 사용한다. `MAIL_USERNAME`과 `MAIL_PASSWORD`는 환경변수에서 주입한다.
 - 포트가 달라 두 MySQL을 동시에 띄울 수 있다. 그래도 DB 작업 전에는 접속한 DB가 의도한 쪽(`tripbora_prod`인지 아닌지)인지 확인한다.
 
 규칙:
 
 - 운영·개발을 설명하거나 작업할 때는 항상 **컨테이너명, DB명, 포트를 확인한 뒤** 답한다.
 - `prod`라는 이름만 보고 별도 클라우드 서버가 있다고 추정하지 않는다.
-- `.claude/skills/deploy`는 과거 launchd 방식이라 현재 구조와 맞지 않는다(CLAUDE.md 참고). 배포 절차의 근거로 쓰지 않는다.
+- 이전 launchd 배포와 Workbench/DBeaver 수동 SQL은 개발 이력이다. 현재 배포 절차는 이 문서와 `compose.prod.yaml`을 따른다.
 
 ---
 
@@ -193,6 +193,13 @@ docker port tripbora-dev-mysql                # (개발) 예상: 3306/tcp -> 127
 - Cloudflare Tunnel이 살아 있어도 원본 서비스 `127.0.0.1:8080`이 죽어 있으면 사이트는 동작하지 않는다.
 - 운영 DB를 다루기 전 반드시 `tripbora_prod`인지 확인한다. 운영 DB와 개발 DB를 혼동하지 않는다.
 - 운영 DB에 SQL을 임의로 실행하지 않는다. 스키마 변경은 사용자가 검토한 Flyway migration 파일로만, 배포 때 app 기동 과정에서 적용된다(5-1).
+
+### 배포 전 백업과 롤백 판단
+
+1. 현재 운영 이미지 ID, 커밋 또는 JAR SHA-256, Flyway 적용 상태를 기록한다. `tripbora-prod-app:local`은 재빌드 시 바뀌므로 이전 이미지를 별도 태그나 아카이브로 보존한다.
+2. 쓰기 시점을 조율해 DB와 `flyway_schema_history`, 공개 업로드·다이어리·표지 저장소를 일관된 시점으로 백업한다. Compose·외부 env·Tunnel 설정은 비밀값이 노출되지 않도록 별도로 보호한다. 대상 JAR과 운영 백업 복제본으로 적용·복원을 검증한다.
+3. 사용자가 승인된 커밋으로 5-1의 Compose 명령을 실행한다. Flyway 실패, 부분 적용, 앱 기동 실패 또는 핵심 기능 회귀가 보이면 후속 배포를 중단하고 최초 오류와 실제 적용 상태를 보존한다. 단순 포트 응답만으로 배포 완료를 판단하지 않는다.
+4. 이전 이미지가 현재 스키마·Flyway 이력과 호환된다는 검증이 있으면 이미지 롤백을 선택할 수 있다. 호환되지 않거나 DDL이 부분 적용되었으면 복구 방안을 먼저 검토한다. 배포 전 시점으로 되돌릴 경우 앱 이미지·DB·파일을 같은 시점으로 복원하고 배포 이후 쓰기의 보존 방안을 확인한다. 백업을 임의로 정리하지 않는다.
 
 ---
 
@@ -224,7 +231,7 @@ docker port tripbora-dev-mysql                # (개발) 예상: 3306/tcp -> 127
 
 ### 개발 시 필수 규칙
 
-이 절은 Git 추적 대상이며, Git에서 제외되는 `AGENTS.md`의 정적 리소스 개발 규칙을
+이 절은 Git 추적 대상이며, `AGENTS.md`의 정적 리소스 개발 규칙을
 다른 개발 환경에도 전달하는 공통 기준이다. 규칙 변경 시 두 문서를 함께 갱신한다.
 
 - 신규·수정 로컬 CSS/JS는 기존 `WebConfig`의 내용 해시 리소스 체인,

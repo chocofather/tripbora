@@ -455,17 +455,27 @@ build.gradle
 
 ### Local
 
+호스트에서 앱을 실행할 때는 Docker DEV MySQL의 `127.0.0.1:3308`에 연결하도록 로컬 `DB_URL`을 설정합니다.
+
 ```bash
 ./gradlew bootRun
 ```
 
 ### Docker
 
-운영 비밀값은 저장소에 커밋하지 않고 별도 환경변수 파일로 주입합니다.
+DEV는 `compose.yaml`과 Git에서 제외된 `.env.docker.local`을 사용합니다.
 
 ```bash
-docker compose --env-file <env-file> up -d --build
+docker compose --env-file .env.docker.local up -d --build
 ```
+
+운영 Docker Compose와 Flyway 절차는 [운영 아키텍처](docs/ops/production-architecture.md)를 참고합니다.
+
+### 개발 문서와 로컬 입력
+
+- 프로젝트 규칙은 [AGENTS.md](AGENTS.md), 단계별 계획은 [TripBora 2.0 ROADMAP](docs/refactoring/TripBora_2.0_ROADMAP.md)을 따릅니다.
+- 여행지 JSON을 만들려면 [여행지 등록 계약](docs/destination-registration.md)에 따라 관리자에서 최신 마스터를 내보내 `docs/destination-import-master.json`에 두거나 별도 경로를 지정합니다. 마스터는 로컬 데이터로 관리합니다.
+- 스키마 계약 테스트는 Git의 [스키마 레퍼런스](docs/db/tripbora_schema_reference.md)를 읽습니다. `DiaryStickerCatalogTest`가 읽는 과거 SQL은 별도 로컬 입력입니다. 전체 테스트 전에 승인된 개발 환경의 사본을 `docs/db/diary_sticker_catalog_migration.sql`에 제공해야 합니다. 이 파일을 실행하거나 Git에 추가할 필요는 없습니다.
 
 ---
 

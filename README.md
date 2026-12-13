@@ -463,13 +463,15 @@ build.gradle
 
 ### Docker
 
-DEV는 `compose.yaml`과 Git에서 제외된 `.env.docker.local`을 사용합니다.
+기존 DEV(8081)는 `compose.yaml`과 Git에서 제외된 `.env.docker.local`을 사용합니다.
 
 ```bash
 docker compose --env-file .env.docker.local up -d --build
 ```
 
 운영 Docker Compose와 Flyway 절차는 [운영 아키텍처](docs/ops/production-architecture.md)를 참고합니다.
+
+Phase 04는 별도 Windows 클론과 8181을 사용합니다. 복제본, 외부 API 설정과 검증 절차는 [Windows 독립 리팩토링 DEV](docs/ops/production-architecture.md#61-windows-독립-리팩토링-dev)를 참고합니다.
 
 ### 개발 문서와 로컬 입력
 

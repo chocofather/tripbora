@@ -1,7 +1,7 @@
 # TripBora 2.0 — Master Roadmap
 
 - 작성일: 2026-12-12
-- 상태: Phase 00 완료 (`main`, `1d2ecee7`). Phase 01 실행 방향 승인, 단계별 실행·검증 대기.
+- Windows 독립 DEV(8181)에서 Phase 02·03의 기준선을 확보하고 Phase 04의 랜덤 여행 본문 POC를 구현·비교했다. 2026-12-13에 DEV 데이터 복제본과 외부 연동 복구 상태를 개발 환경 문서에 반영했다.
 - 목적: 기존 운영 서비스를 보존하면서 웹·앱 공통 REST API, 모듈러 모놀리스 및 현업 수준의 코드 품질을 갖춘 여행 플랫폼으로 발전시킨다.
 - 이 문서는 개발 계획이다. 현재 구현 상태나 테스트 통과를 보증하지 않는다.
 
@@ -75,44 +75,129 @@ Phase 00은 사용자 최종 검증 승인과 GitHub 반영으로 완료됐다. 
 
 완료 기준: 규칙 손실·충돌 없이 Codex 단일 핵심 지침 체계 확립. 애플리케이션 코드·DB·운영환경 변경 없음.
 
-### Phase 01 — 안정 버전 고정 및 격리 환경 (실행 방향 승인)
-- [ ] 로드맵의 기술 결정과 Phase 00 완료 기록을 사용자 주도로 `main`에 반영하고 문서 커밋의 전체 SHA를 분기 기준으로 기록
-- [ ] 현재 실제 배포 Git SHA, Docker 이미지 ID, 운영 Flyway 상태를 사용자 제공 명령 결과/로그로 확인
-- [ ] 코드·DB·업로드·설정 백업 및 복원 절차 검증 (사용자 수행, 비밀값 노출 금지)
-- [ ] 실제 운영 SHA에 안정 태그 `stable/tripbora-pre-2.0` 생성, 문서 반영 SHA에서 `refactor/tripbora-2.0` 분기 (사용자 수행)
-- [ ] 별도 작업 디렉터리와 `tripbora-refactor` Docker 프로젝트 구성. 운영 및 기존 DEV와 DB·볼륨·네트워크·파일 저장소·포트·환경변수 분리
-- [ ] `.gitignore`·`.dockerignore` 보완. 기존 Docker 이미지와 빌드 산출물에서 로컬 비밀 설정 포함 여부를 값 출력 없이 검사
-- [ ] 격리된 작업 환경에서 운영 DB 자격증명과 네트워크 경로, 운영 파일 마운트 및 운영 컨테이너 제어 권한이 없어 운영 데이터에 접근할 수 없음을 확인하고 실제 외부 알림을 차단
-- [ ] 격리 환경 기동과 운영 백업의 독립 복원 리허설을 검증하고 롤백 기준·절차·소요 시간을 기록
-완료 기준: 실제 운영 버전과 검증된 복구 기준점을 확보하고, 기존 DEV와 독립된 리팩토링 DEV의 기동·격리·비밀정보 보호를 검증한다. 각 단계의 결과를 확인한 뒤 다음 단계로 진행하며, 완료 기준 검증 전 Phase 02를 시작하지 않는다.
+### Phase 01 — 안정 버전 고정 및 격리 환경
+- [x] 로드맵의 기술 결정과 Phase 00 완료 기록을 사용자 주도로 `main`에 반영. 반영 직후 `HEAD`와 `origin/main` 일치 및 작업 트리 clean 확인. 리팩토링 브랜치의 분기 기준은 `2ec913f8f9a34ecd34ceabe8b5743fdaef7231a6`으로 확정
+- [x] 사용자가 운영 이미지·JAR·DB·파일·Compose·env 등 10개 백업의 SHA-256을 검증하고 복원 DB와 세 파일 저장소를 개별 대조
+- [x] Windows 독립 clone `TripBora-refactor`에서 확정 SHA로 로컬 `refactor/tripbora-2.0` 브랜치 생성
+- [x] 전용 Compose·MySQL 볼륨·내부망·파일 경로·Mailpit 구성. 당시 Compose 모델과 독립 빌드 JAR에서 Flyway 20개 및 로컬 비밀 설정 파일 제외를 확인했다.
+- [x] 사용자가 Windows에서 `dev.ps1 Up`을 실행해 Spring, Flyway `20261106.001`, 로컬 HTML·Mailpit, DB 볼륨·마운트·네트워크·포트를 검증했다. MySQL·Spring Boot·Mailpit·HAProxy 모두 Healthy로 보고했다.
+
+#### 운영 배포 전 필수 검증으로 이관 · 6건 모두 미검증
+
+- [ ] 운영 앱 이미지를 복원 DB·파일로 격리 기동하고 동작 확인
+- [ ] 별도 Docker 엔진에서 이미지 아카이브를 복원하고 이미지 ID와 JAR SHA-256 대조
+- [ ] 운영 Git SHA와 실행 이미지의 직접 연결 증명
+- [ ] DB와 파일의 동일 복구 시점 확인
+- [ ] Cloudflare Tunnel 복구 검증
+- [ ] 검증된 운영 커밋에 대한 안정 태그 `stable/tripbora-pre-2.0` 확정
+
+#### 2026-12-12 운영 조회 결과
+
+| 항목 | 사용자 확인 결과 |
+| --- | --- |
+| 운영 Git 체크아웃 | `678ffd666cda1f152b04fca461fe297d275ffa75`, clean |
+| App 이미지 ID | `sha256:43fd28c921e2216a116f62e51944622c1f0645ea3828961e4497b893640ea7af` |
+| MySQL 이미지 ID | `sha256:0596fa224cdf3b3355ce3ddbfd7ce77be27ec9e51841dfc5d2e1c8b81eea69d2` |
+| 실행 JAR SHA-256 | `03f872493640a069edee27a7fbecea5970364a072ef6806f028204f35f2c4707` |
+| 플랫폼·서비스 상태 | `linux/arm64`, 앱 `running`, MySQL 9.2.0 `healthy` |
+| 앱 시각 (UTC) | 이미지 생성 `2026-12-11T18:18:25.669149634Z`, 컨테이너 생성 `2026-12-11T18:18:33.042487596Z`, 관측된 시작 `2026-12-11T18:18:34.958705972Z` |
+| Flyway 기동 로그 | 21건 검증, `20261024.002`에서 10건 적용 후 `20261106.001` |
+| 실행 이미지 Git revision | `unavailable`. 위 체크아웃과 실행 이미지의 직접 연결 증거 미확인 |
+
+운영 체크아웃 SHA가 분기 기준 SHA의 선행 커밋임을 로컬 Git 이력에서 확인했다. 기존 배포·빌드 기록과 사용자의 배포 확인을 이미지 ID 또는 JAR 해시와 대조해 전체 SHA가 입증되면 `stable/tripbora-pre-2.0`의 대상을 확정한다. 현재는 보류한다. 실제 배포 시각과 관측된 컨테이너 시작 시각의 관계도 배포 기록으로 대조한다.
+
+#### 2026-12-13 사용자 백업·복원 검증 결과
+
+| 대상 | 확인한 범위 |
+| --- | --- |
+| 운영 DB·호스트 | 최신 Flyway `20261106.001`, 실패 0건. 127개 테이블 모두 InnoDB. MacBook Air FileVault 활성화 |
+| 운영 백업 | `~/tripbora-backups/phase01-20261212T181520Z-1JUSVd`, 2.5 GB. 컨테이너 변경 없이 수집, SHA-256 10/10 통과 |
+| 백업 파일 | `app.jar`, `docker-images.tar`, `compose.prod.yaml`, `docker-prod.env`, `runtime-metadata.txt`, `tripbora_prod.sql`, `db-metadata.txt`, `uploads.tar`, `diary-private.tar`, `cover-library-private.tar` |
+| DB 복원 | `tripbora-phase01-restore-mysql`, 볼륨 `tripbora-phase01-restore-mysql-data` 유지. MySQL 9.2.0, `network=none`, `PortBindings={}`. 테이블 127개, Flyway 이력 21개, 최신 `20261106.001`, 실패 0건. 복원 전용 무작위 root 비밀번호는 복원 컨테이너 환경에 보관 |
+| 파일 복원 | `~/tripbora-backups/phase01-file-restore-rwnIt2`의 `uploads`·`diary-private`·`cover-library-private` 모두 `MATCH`. 사용자가 rsync dry-run과 체크섬으로 확인 |
+| 앱 실행 조건 | `linux/arm64`, `/app`에서 `java -jar app.jar`. 운영 이미지의 격리 기동과 HTTP 응답은 배포 전 검증으로 이관 |
+
+#### macOS 격리 복원 검증 절차 · 실제 실행 미검증
+
+사용자가 운영 배포 전에 [Mac 격리 검증 스크립트](../ops/phase01-restore-app.sh)를 실행한다. 검증에 사용하는 로컬 Docker context와 증거 파일을 명시한다. `~/tripbora-backups`는 심볼릭 링크가 없는 사용자 소유 `0700` 디렉터리여야 한다. Bash, Docker CLI, OpenSSL, `shasum`, `rsync`, Perl의 `File::Find`·`Digest::SHA`가 필요하다.
+
+**필수 증거.** 복원 작업 기록과 독립적으로 보존한 원본 백업 체크섬을 근거로 저장소 외부에 증거 파일을 준비한다. 파일은 ASCII `key=value` 형식과 LF를 사용하며 키는 한 번만 쓴다. `$TRUSTED_SHA256`은 이 증거 파일의 SHA-256을 신뢰할 수 있는 별도 기록에서 가져온 값이다. 실행 직전에 현재 파일을 해시해 신뢰 기록을 대신하거나 파일·볼륨의 현재 상태만으로 복원 출처를 단정하지 않는다.
+
+| 모드 | 필요한 증거 항목 |
+| --- | --- |
+| 공통 | `backup_id`는 위에 기록한 백업 ID, `docker_images_sha256`은 원본 `docker-images.tar`의 SHA-256, `restore_engine_id`는 검증된 복원 DB 엔진의 ID다. |
+| `--verify-archive` | `archive_engine_id`는 복원 DB 엔진과 별개인 전용 로컬 엔진의 ID다. 검증 시작 시 이미지·컨테이너·볼륨이 비어 있어야 한다. |
+| `--restore` | `restore_db_id`는 복원 당시 기록한 전체 컨테이너 ID, `restore_volume_created_at`은 볼륨의 `CreatedAt` 값, `restore_schema`는 복원한 업무 스키마다. `dump_sha256`, `uploads_sha256`, `diary_private_sha256`, `cover_private_sha256`은 각각 `tripbora_prod.sql`과 세 파일 아카이브의 원본 SHA-256이다. 전용 DB 볼륨은 복원 전에 지정한 `io.tripbora.phase01.backup` 및 `io.tripbora.phase01.dump-sha256` 레이블과 일치해야 한다. `restored_tree_sha256`은 검증된 파일 아카이브를 격리 경로에 복원·대조한 결과의 파일 트리 해시다. |
+
+파일 트리 해시는 세 저장소 이름을 포함한 상대 경로를 원래 바이트 순서로 정렬해 계산한다. 디렉터리는 `D\0경로\0`, 일반 파일은 `F\0경로\0파일의 소문자 SHA-256\0`을 이어 붙인 뒤 전체를 SHA-256으로 해시한다. `\0`은 NUL 바이트다. 빈 디렉터리를 포함하며 심볼릭 링크와 특수 파일을 거부한다. `--restore`에서 동일 방식으로 실제 테스트용 복제본을 검사한다.
+
+기존 기록에는 백업 10개 검증 결과와 복원 요약이 남아 있다. 실행에 필요한 개별 SHA-256, 엔진·컨테이너 식별값, 볼륨 레이블 및 파일 트리 해시는 이 기록만으로 확인할 수 없다. 사용자가 기존 검증 자료를 대조해 증거를 확보해야 한다. 출처를 증명할 수 없는 항목은 원본 백업의 신뢰 체크섬을 먼저 확보하고, 별도로 승인된 격리 복원에서 작업 시점의 증거를 기록한다. 기존 볼륨에 소급해서 레이블을 붙이거나 증거 없이 실행하지 않는다. 새 복원 대상을 사용해야 하는 경우 스크립트의 고정 복원 대상과 함께 별도 검토한다.
+
+```bash
+bash docs/ops/phase01-restore-app.sh --verify-archive "$ARCHIVE_CONTEXT" "$EVIDENCE_FILE" "$TRUSTED_SHA256"
+bash docs/ops/phase01-restore-app.sh --restore "$RESTORE_CONTEXT" "$EVIDENCE_FILE" "$TRUSTED_SHA256"
+bash docs/ops/phase01-restore-app.sh --cleanup "$RUN_ID" "$ORIGINAL_CONTEXT" "$EVIDENCE_FILE" "$TRUSTED_SHA256"
+```
+
+- **아카이브 모드.** private 작업 경로에 아카이브를 복사해 해당 바이트의 SHA-256을 확인한 뒤 전용 엔진에 로드한다. 예상 이미지 2개의 ID와 `linux/arm64` 플랫폼, 격리된 검사 컨테이너에서 JAR SHA-256을 대조한다. 로드한 이미지와 태그는 증거로 전용 엔진에 남긴다. 로드 이후 실패하여 다시 검증할 때도 빈 전용 엔진이 필요하다.
+- **앱 복원 모드.** 기존 복원 DB의 이미지·볼륨·loopback 격리와 백업·파일 해시를 확인한 뒤 실행 ID가 붙은 임시 `SELECT` 계정, 검사·앱 컨테이너, 설정 및 파일 복제본을 만든다. Spring 기동, Flyway 적용 전후 이력 일치, 필수 HTML, 공개 이미지의 상태·MIME·바이트, 비공개 파일 경로의 익명 401과 HTML 로그인 302가 모두 확인돼야 한다. 익명 차단은 기대 결과이며, 기동 로그의 DB 권한·읽기 전용 파일·스케줄 작업 오류는 실패로 처리한다. 계정 소유권·PIN 동작 및 DB와 파일의 동일 복구 시점은 별도 검증 항목으로 남긴다.
+- **정리와 보고서.** 스크립트는 정상 또는 오류 종료 시 실행 ID가 일치하는 컨테이너와 임시 계정만 제거하고, `~/tripbora-backups/phase01-runs/<RUN_ID>/private`의 설정·자격 증명·파일 복제본을 정리한다. 원본 백업, 기존 복원 DB·볼륨·파일과 아카이브 엔진에 로드한 이미지는 삭제하지 않는다. 실행 기록과 비밀값·개인정보를 제외한 `result.txt`를 남긴다. 강제 종료나 Docker 응답 단절 시 원래 실행이 끝난 뒤 같은 증거·context로 `--cleanup`을 실행한다. 정리가 실패하면 해당 리소스가 있는 엔진과 복원 DB를 확인한 뒤 같은 정리 명령을 다시 실행한다. 정리 실패가 있으면 본 검증도 통과로 기록하지 않는다.
+
+macOS의 실제 복원과 정리 동작은 미검증이다. 운영 배포 전 필수 검증 6건은 미완료 상태를 유지한다.
+
+Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한다. 이후 사용자는 기존 DEV의 테스트 회원·여행 데이터·파일을 복제한 `dev-20261212t203855z-3c391cd9`를 8181 환경에 연결하고 외부 API 정상 동작을 확인했다. 현재 구성, 자격 증명 범위, 검증 결과와 잔여 위험은 [Windows 독립 리팩토링 DEV](../ops/production-architecture.md#61-windows-독립-리팩토링-dev)에 기록한다. 운영 배포 전 여섯 항목은 Phase 10에서 증거를 확인한다.
 
 ### Phase 02 — 기능·디자인·SEO·성능 기준선 확보
 - [ ] 전체 기능 및 URL, 페이지, API, 권한, 예외 상황, 화면 상태, DB 결과 목록 작성
 - [ ] 다이어리 자유배치·PDF·표지, 여행계획 공동 편집·채팅·투표·확정 스냅샷, 여행지/축제, 리뷰·사진·동의, 번역, 회원/관리자 등 복잡한 기능 세부 목록화
-- [ ] 기존 CSS/JS/템플릿 참조와 동적 이벤트/리소스 해시 기록
-- [ ] 고정 테스트 데이터·브라우저 환경의 스크린샷 기준선 확보(360, 390/393, 430, 768, 1440px 등)
-- [ ] 기존 HTML, title/meta, canonical, sitemap, robots, JSON-LD, hreflang, HTTP 상태 기록
-- [ ] 사용자 제공 Search Console/서치어드바이저 색인·클릭·노출 기준 기록
-- [ ] Java/JS/브라우저 테스트 재실행 및 기존 실패 원인 분류; 과거 결과와 신규 측정을 구분
+- [x] 템플릿 197개, CSS 104개, JS 184개와 명시적 리소스 참조 574개를 목록화했다. 대표 페이지의 실제 해시 URL·MIME·로드 결과와 메뉴·추천 클릭을 대조했다.
+- [x] 독립 DEV의 익명 홈·여행지·코스·여행정보·검색·로그인·다이어리 데모를 Chrome에서 360·390·430·768·1440px로 촬영했다. 35/35 HTTP 200, 문서 가로 넘침과 로컬 리소스 실패 0건.
+- [x] 익명 GET 27건과 대표 HTML의 title·meta·canonical·JSON-LD·hreflang 유무를 기록했다. 검색과 다이어리 데모는 noindex, 로그인은 X-Robots-Tag로 noindex, robots.txt와 sitemap.xml은 200이다. 비회원 다이어리는 HTML 302·JSON 401, 여행계획·마이페이지·관리는 302다.
+- [ ] Search Console·서치어드바이저의 색인·클릭·노출은 자료 부재로 미측정이다. 사용자 결정에 따라 독립 DEV 기준으로 개발한다.
+- [x] 변경 전 Java 8,524건 중 통과 8,387·실패 134·건너뜀 3, JS 408건 중 통과 403·실패 5, Chrome fixture 14개 중 통과 9·실패 5. 실패한 suite·메서드·예외를 측정 시점별로 보존했다.
 - [ ] 대표 페이지 LCP/INP/CLS(가능한 측정 방식 명시), TTFB, API p50/p95, DB 쿼리 수/지연, 이미지 전송량, 서버 CPU/메모리 기준 측정
 완료 기준: 모든 주요 기존 동작의 비교 기준과 핵심 회귀 테스트 확보. 미검증 항목은 명시하고 해당 기능 전환 전에 보완.
 
+**독립 DEV 기준선 (2026-12-13, `2ec913f8`)**. 화면·네트워크·성능과 전체 테스트 결과는 `%LOCALAPPDATA%\TripBora-refactor\baselines\phase02-03-20261212T194437Z`에 보관한다. 루프백 예열 1회 후 20회 측정한 랜덤 여행 HTML TTFB p50/p95는 27.07/36.46ms, 국내 추천 API 응답은 5.40/24.06ms다. 실사용 INP·DB 쿼리 수/지연·외부 CDN·로그인 세션을 사용한 공동 편집은 미측정이다.
+
+**별도 기존 결함 3건**. `AttractionInfoSchemaContractTest`의 관광지 및 체험·쇼핑 테스트 2건은 레퍼런스의 `admission_fee text`에서 명시적 `DEFAULT NULL`을 찾고, 번역 테스트 1건은 레퍼런스에 없는 mysqldump 종료 주석을 찾는다. 위 Java 실패 134건에 포함된다. 관련 기능의 기존 실패로 `RandomTravelControllerTest`의 공통 메뉴·레이아웃 기대값 2건도 기록했다.
+
 ### Phase 03 — 코드 품질 및 기술 부채 감사 (분석 전용)
-- [ ] Controller/Service/Mapper/XML/DTO 및 프론트엔드 의존성, 기존 REST/HTML 엔드포인트 지도 작성
+- [x] 컴파일된 Controller 106개에서 HTTP 매핑 491개(응답 본문·ResponseEntity 195개 포함), STOMP 매핑 9개를 식별했다. MyBatis XML 82개·statement 989개 및 선언 필드 타입과 템플릿 자산 연결을 목록화했다.
 - [ ] 깊은 if 중첩, 반복 분기, 복잡도, 대형 클래스/메서드, 중복, 순환 참조, 예외 삼킴, 하드코딩, 임시 우회 코드 조사
 - [ ] Java/JS/CSS/템플릿/SQL/의존성의 데드 코드 후보 조사; Spring DI, reflection, MyBatis XML, 동적 DOM 호출 등을 포함해 확인
 - [ ] IntelliJ 검사, SonarQube 등 필요한 정적 분석 도구 검토 및 기준 측정; 기존 테스트 커버리지·보안 위험 파악
 - [ ] 각 문제의 증거, 영향, 위험도, 개선 후보, 검증 방법 및 우선순위 기록
 완료 기준: 실제 근거에 기반한 기술 부채 목록. 추측으로 코드 변경·삭제하지 않음.
 
+| 기능 경계 | 보존할 업무 계약과 전환 순서 |
+| --- | --- |
+| 추천·공개 카탈로그 | 랜덤 여행의 범위·이전 지역 제외·공개 노출·번역은 `RandomRecommendService`와 Mapper가 소유한다. 다음 읽기 후보는 필터·정렬·페이지를 이미 함께 처리하는 `CourseCatalogService.browse`다. 전역 HTML 검색과 `/api/search`의 여행지 자동완성은 각각의 계약을 유지한다. |
+| 여행지·축제·번역 | `DestinationController`의 전체 페이지와 두 fragment가 국내 루트 `7L`·지역 선택 로직을 반복한다. 지역/언어·페이지 경계값을 먼저 고정한다. destination↔kto 양방향 필드 참조는 공개 조회와 외부 가져오기 경계를 나눌 후보다. |
+| 다이어리·표지·파일 | PIN/소유권, 비공개 저장소, 자유배치·PDF를 한 시나리오로 검증한다. `DiaryPinAccessTest` 5건과 `DiaryPinGuardTest` 6건 통과. diary→file 필드 7개, `FileUploadService` 1,754줄에서 저장·실패 정리 책임을 추적할 수 있다. |
+| 여행계획 | 편집 권한·채팅·투표·확정 스냅샷은 HTTP와 STOMP에 걸친다. 기존 Chat/Poll/Finalize 서비스 테스트 56/93/36건 통과. 실제 두 세션의 권한·메시지 순서는 해당 기능 전환 전에 검증한다. |
+| 리뷰·회원·관리자 | 사진의 공개 동의·출처, 탈퇴·소셜 계정 연계, 관리자 권한·CSRF를 서버에 둔다. 관리자와 회원 Controller의 직접 Mapper 참조 4곳은 소유 서비스에 옮기기 전 권한·rollback 테스트가 필요하다. |
+
+기능 간 Service/Mapper 필드 참조 188개(방향 78개)를 측정했다. `route-dependencies.tsv`는 HTTP 491개 매핑을 선언 Controller·직접 Service·Mapper XML·동명 테스트 및 실제 관측한 익명 GET과 연결한다. 479개 매핑의 Controller에서 직접 Service 필드를 찾았다. 비공개 파일·회원·여행계획 쓰기는 해당 기능의 전환 전에 별도로 검증한다.
+
 ### Phase 04 — 목표 아키텍처 및 전환 설계
 - [ ] 도메인 경계 및 공개 인터페이스 설계, 순환 의존성 제거 방향 수립
 - [ ] REST 리소스·HTTP 메서드·상태코드·DTO·Validation·오류·페이지네이션·호환성·OpenAPI 계약 설계
 - [ ] 웹/앱 인증·인가 설계 (세션/토큰 선택은 근거 기반, 기존 웹 보안 유지, WebSocket 인증 포함)
-- [ ] 확정된 Next.js + TypeScript로 대표 페이지의 기존 기능·디자인 보존 가능성, 렌더링·캐시 전략, SEO, 기존 CSS·JavaScript·DOM 이벤트 이전 방식과 Docker 자원 부담 검증
+- [x] 독립 클론의 `poc/random-travel/`에 Next.js + TypeScript로 랜덤 여행 본문을 구현했다. `127.0.0.1:8183/random-travel`의 익명 GET은 8181 독립 Spring DEV의 추천 REST를 사용한다. 검토 시 POC 파일은 `refactor/tripbora-2.0` 작업 트리의 미추적 상태였다. 운영 및 기존 8081 DEV의 라우팅 전환은 별도 승인 대상이다.
 - [ ] 기존 URL 유지 및 구/신규 화면 병행 라우팅, 장애·롤백 설계
 - [ ] 적용할 패턴/검증 도구를 실제 문제에 맞춰 선정; ADR에 결정 이유 및 대안 기록
 완료 기준: 사용자가 승인한 설계 및 기능별 전환 순서와 Next.js 보존·이전 검증 결과를 확보한다. 중대한 기술적 문제가 확인된 경우에만 근거와 영향을 제시하고 사용자에게 기술 결정 재검토를 요청한다.
+
+기존 실행에서 `npm run build`와 `npm run verify`가 통과했다. 한국어 5개 폭 및 390px의 영어·일본어·중국어 간체/번체를 합친 9개 조건에서 본문 DOM·배치, 원본 해시 CSS/JS, 메타데이터·소셜 미리보기·JSON-LD, 터치·키보드·다시 뽑기를 대조했다. 루프백 API의 빈 결과 204·잘못된 범위 400을 확인했고, 추천 200·오류 500 화면은 브라우저 fixture로 비교했다. 추천 영역 상단 23쌍·결과 카드 14쌍은 픽셀 단위로 일치했다. 전체 본문 캡처 23쌍 중 13쌍이 완전히 일치했다. 차이가 남은 10쌍의 원인과 허용 범위는 Phase 04 재개 시 확인한다.
+
+현재 POC는 번역 문구와 자산 URL을 익명 Spring HTML에서 읽는다. 두 포트를 번갈아 20회 조회한 HTML TTFB p50/p95는 Spring 30.24/33.73ms, Next 40.97/54.12ms였다. 추천 업무 정책은 Spring에 둔다. 미리보기는 noindex이며 공통 헤더·푸터와 회원 세션은 기존 Spring 화면에서 제공한다. 전체 페이지 교체, 독립 표시용 API, 인증, 운영 라우팅은 후속 설계 범위다.
+
+#### Phase 04 재개 순서
+
+1. 8181 복제본을 기준으로 POC의 실행 시점·커밋·브라우저·폭을 다시 기록한다. 기존 Java 실패 134건·건너뜀 3건, JS 실패 5건, Chrome fixture 실패 5건을 기준선에 남기고 신규 실패와 구분한다. 본문 캡처 차이, 실제 추천 API 200과 모바일 터치·해시 자산, 통제된 오류 500 시나리오를 확인한다. 외부 연동의 사용자 확인 결과는 POC 재검증과 별도로 유지한다.
+2. 추천·공개 카탈로그의 도메인 소유권과 순환 의존성 정리 방향을 정의한다. 리스트·필터·정렬·페이지네이션을 포함하는 REST 리소스, DTO, Validation, 상태 코드, 오류, 기존 HTML/URL 호환 및 OpenAPI 계약을 설계한다. `CourseCatalogService.browse`를 다음 공개 읽기 설계 후보로 검토한다.
+3. 공통 헤더·푸터, 렌더링·캐시·SEO, 원본 CSS/JS 자산과 DOM 이벤트, Docker 자원 사용량의 검증 범위를 확정한다. 웹 세션·CSRF, 앱 인증·인가 및 WebSocket을 설계하고, 기존 URL에서의 병행 라우팅·장애 시 롤백·기능별 전환 순서를 ADR에 정리해 사용자 승인을 받는다.
 
 ### Phase 05 — REST API 전환 (기존 화면 유지)
 - [ ] 읽기 전용 여행지 조회 등 저위험 기능으로 시범 적용
@@ -153,9 +238,11 @@ Phase 00은 사용자 최종 검증 승인과 GitHub 반영으로 완료됐다. 
 - [ ] 인증/권한/소유권/CSRF/XSS/파일 저장·다운로드/비밀정보·의존성 점검
 - [ ] API 및 웹 성능을 기준선과 동일 조건에서 비교, 개선되지 않은 항목도 기록
 - [ ] 건강 상태 점검, 로그·모니터링, CI 검증 및 롤백 절차 개선 검토
+- [ ] 운영 Docker 이미지 빌드 시 빌드 입력의 전체 Git SHA를 `org.opencontainers.image.revision`에 자동 기록하고, 실행 이미지 ID·JAR SHA-256·배포 시점과 함께 대조해 배포 이력에 남기는 절차 검증
 완료 기준: 실제 수치로 개선 효과 확인, 보안·기능·화면 회귀 없음. 필요성이 확인되지 않은 Redis 등 추가 금지.
 
 ### Phase 10 — 통합 검증 및 TripBora 2.0 배포
+- [ ] 운영 배포에 앞서 Phase 01에서 이관한 복원·추적·안정 태그 필수 검증 6건의 결과와 증거 확인
 - [ ] 전체 기능·UI·권한·DB·SEO 회귀 테스트, 지원 브라우저 및 모바일 확인
 - [ ] 기존 실패 및 신규 실패 구분; 새로 발생한 회귀는 0건을 배포 기준으로 삼고 기존 실패도 위험 검토
 - [ ] 운영과 격리된 백업 복제 환경에서 사용자 주도로 migration 및 롤백 리허설
@@ -194,7 +281,7 @@ Phase 00은 사용자 최종 검증 승인과 GitHub 반영으로 완료됐다. 
 - Phase 00에서 Claude 규칙을 AGENTS.md, Codex 스킬 및 기존 문서로 이전했다. 과거 Spring Boot 3.4.3, Workbench 수동 적용, launchd 절차는 이력으로 보존한다.
 - 과거 Codex 감사 기준 SHA는 678ffd66이었다. 당시 Java 8,524건 중 71건 실패·3건 건너뜀, JS 408건 중 5건 실패, Chrome 14개 스크립트 중 2개 실패였다. 이는 과거 측정이며 현재 운영 배포 SHA나 테스트 상태는 재확인해야 한다.
 - 사용자가 기존 버전 재배포를 정상 완료했다고 확인했다. 실제 운영 서버와 전체 저장소, .claude/ 내부 파일은 이 로드맵 작성 시 직접 검증하지 않았다.
-- 현재 범위는 확정 기술 스택의 로드맵 반영과 승인된 Phase 01의 단계별 실행·검증이다. Git 반영과 운영 확인·백업은 사용자가 수행하며 각 실행 결과를 확인한 뒤 다음 작업으로 진행한다.
+- 현재는 Windows 독립 DEV 검토와 문서 갱신까지 진행했다. Phase 02·03의 기능별 잔여 검증과 Phase 04 재개 순서는 위에 기록했다. 운영 배포 전 필수 검증 여섯 항목은 미검증·이관 상태다.
 
 ## 5. 최초 읽기 전용 감사 요청 (이력)
 

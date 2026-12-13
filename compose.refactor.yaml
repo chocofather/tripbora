@@ -1,0 +1,152 @@
+
+name: tripbora-refactor
+
+# Docker Desktop의 사용자 프록시 설정을 실행 컨테이너에 상속하지 않는다.
+x-no-proxy: &no-proxy
+  HTTP_PROXY: ""
+  HTTPS_PROXY: ""
+  ALL_PROXY: ""
+  FTP_PROXY: ""
+  NO_PROXY: "*"
+  http_proxy: ""
+  https_proxy: ""
+  all_proxy: ""
+  ftp_proxy: ""
+  no_proxy: "*"
+
+services:
+  mysql:
+    image: mysql:9.2.0
+    command: ["--event-scheduler=OFF"]
+    networks: [private]
+    environment:
+      <<: *no-proxy
+      MYSQL_DATABASE: tripbora_refactor
+      MYSQL_USER: tripbora_refactor_app
+      MYSQL_PASSWORD: ${TB_REF_DB_PASSWORD:?run Prepare}
+      MYSQL_ROOT_PASSWORD: ${TB_REF_ROOT_PASSWORD:?run Prepare}
+      MYSQL_ROOT_HOST: localhost
+    volumes:
+      - db:/var/lib/mysql
+      - type: bind
+        source: ${TB_REF_DATA:?run Prepare}/schema.sql
+        target: /docker-entrypoint-initdb.d/10-refactor-schema.sql
+        read_only: true
+        bind: {create_host_path: false}
+    configs:
+      - source: schema_ready
+        target: /docker-entrypoint-initdb.d/99-refactor-ready.sh
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /var/lib/mysql/.tripbora-refactor-20261014 && mysqladmin --protocol=TCP -h 127.0.0.1 --silent ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 45
+      start_period: 30s
+
+  mail:
+    image: axllent/mailpit:v1.27.4
+    environment: *no-proxy
+    networks: [private]
+
+  app:
+    build: .
+    image: tripbora-refactor-app:local
+    pull_policy: never
+    networks: [private, ingress]
+    depends_on:
+      mysql: {condition: service_healthy}
+      mail: {condition: service_started}
+    environment:
+      <<: *no-proxy
+      SPRING_PROFILES_ACTIVE: refactor
+      TRIPBORA_SCHEDULING_ENABLED: "${TB_REF_SCHEDULING:-true}"
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/etc/tripbora/refactor.properties
+      DB_URL: "jdbc:mysql://mysql:3306/tripbora_refactor?connectionTimeZone=LOCAL&characterEncoding=UTF-8&allowPublicKeyRetrieval=true"
+      DB_USERNAME: tripbora_refactor_app
+      DB_PASSWORD: ${TB_REF_DB_PASSWORD:?run Prepare}
+      FLYWAY_BASELINE_ON_MIGRATE: "${TB_REF_FIRST_START:-false}"
+      EMAIL_HASH_SECRET: ${TB_REF_EMAIL_HASH_SECRET:?run Prepare}
+      GOOGLE_TRANSLATION_DAILY_IP_HMAC_SECRET: ${TB_REF_IP_HASH_SECRET:?run Prepare}
+      TRAVEL_PLAN_INVITE_ENCRYPTION_KEY: ${TB_REF_INVITE_KEY:?run Prepare}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:?missing Google ID}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:?missing Google Secret}
+      NAVER_OAUTH_CLIENT_ID: ${NAVER_OAUTH_CLIENT_ID:?missing Naver ID}
+      NAVER_OAUTH_CLIENT_SECRET: ${NAVER_OAUTH_CLIENT_SECRET:?missing Naver Secret}
+      KAKAO_OAUTH_CLIENT_ID: ${KAKAO_OAUTH_CLIENT_ID:?missing Kakao ID}
+      KAKAO_OAUTH_CLIENT_SECRET: ${KAKAO_OAUTH_CLIENT_SECRET:?missing Kakao Secret}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      KTO_TOUR_API_KEY: ${KTO_TOUR_API_KEY:-}
+      PIXABAY_API_KEY: ${PIXABAY_API_KEY:-}
+      MAIL_USERNAME: refactor@example.invalid
+      CONTACT_EMAIL: refactor@example.invalid
+      OPERATOR_NAME: TripBora DEV
+      APP_BASE_URL: "http://127.0.0.1:8181"
+      SEO_SITE_BASE_URL: "http://127.0.0.1:8181"
+      UPLOAD_PATH: /data/uploads/
+      DIARY_PRIVATE_PATH: /data/diary-private
+      COVER_LIBRARY_PRIVATE_PATH: /data/cover-library-private
+    volumes:
+      - type: bind
+        source: ./dev/refactor/application-refactor.properties
+        target: /etc/tripbora/refactor.properties
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${TB_REF_DATA:?run Prepare}/uploads
+        target: /data/uploads
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${TB_REF_DATA:?run Prepare}/diary-private
+        target: /data/diary-private
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${TB_REF_DATA:?run Prepare}/cover-library-private
+        target: /data/cover-library-private
+        bind: {create_host_path: false}
+    healthcheck:
+      test: ["CMD", "curl", "--noproxy", "*", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:8081/login"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 30s
+
+  # Windows 포트는 이 TCP 프록시만 게시한다.
+  # 앱의 HTTP와 WebSocket을 그대로 전달한다.
+  gateway:
+    image: haproxy:3.2-alpine
+    depends_on:
+      app: {condition: service_healthy}
+      mail: {condition: service_started}
+    networks: [ingress, private]
+    ports: ["127.0.0.1:8181:8181", "127.0.0.1:8182:8182"]
+    environment: *no-proxy
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    sysctls: {net.ipv4.ip_forward: "0"}
+    volumes:
+      - type: bind
+        source: ./dev/refactor/haproxy.cfg
+        target: /usr/local/etc/haproxy/haproxy.cfg
+        read_only: true
+        bind: {create_host_path: false}
+
+configs:
+  schema_ready:
+    content: |
+      #!/bin/sh
+      touch /var/lib/mysql/.tripbora-refactor-20261014
+
+volumes:
+  db:
+    name: ${TB_REF_DB_VOLUME:-tripbora_refactor_mysql92_data}
+
+networks:
+  ingress:
+    name: tripbora_refactor_ingress
+  private:
+    name: tripbora_refactor_private
+    internal: true
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated

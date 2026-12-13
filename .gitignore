@@ -86,3 +86,15 @@ docs/course-comment-images-analysis.txt
 
 destination-import-master*.json
 /local-data/destination-imports/
+
+### Refactor DEV / private runtime files ###
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+**/application-local.yaml
+**/application-local.properties
+tripbora-backups/
+diary-private/
+cover-library-private/

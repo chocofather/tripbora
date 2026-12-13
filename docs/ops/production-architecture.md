@@ -171,6 +171,31 @@ MySQL 호스트 포트는 운영과 개발이 다르다. 둘 다 `127.0.0.1`에�
 - `prod`라는 이름만 보고 별도 클라우드 서버가 있다고 추정하지 않는다.
 - 이전 launchd 배포와 Workbench/DBeaver 수동 SQL은 개발 이력이다. 현재 배포 절차는 이 문서와 `compose.prod.yaml`을 따른다.
 
+### 6.1 Windows 독립 리팩토링 DEV
+
+Phase 04에서 사용하는 8181은 별도 Windows 클론 `TripBora-refactor`의 `refactor/tripbora-2.0` 작업 트리에 둔다. 기존 DEV는 `TripBora`의 `compose.yaml`로 8081을 사용한다. 아래 Compose와 스크립트는 독립 클론의 경로다.
+
+| 항목 | 8181 구성 |
+| --- | --- |
+| Compose와 프로필 | `compose.refactor.yaml`, 프로젝트 `tripbora-refactor`, Spring 프로필 `refactor`. `dev/refactor/application-refactor.properties`를 `/etc/tripbora/refactor.properties`에 읽기 전용으로 마운트한다. |
+| HTTP·Mailpit | HAProxy만 `127.0.0.1:8181`에서 Spring `app:8081`, `127.0.0.1:8182`에서 Mailpit `mail:8025`를 전달한다. 앱의 SMTP는 `mail:1025`로 연결한다. 랜덤 여행 POC의 별도 미리보기 포트는 8183이다. |
+| 네트워크 | MySQL과 Mailpit은 `tripbora_refactor_private`에만 연결되고 호스트 포트를 게시하지 않는다. 이 네트워크는 `internal: true`, IPv4 `isolated`다. Spring과 HAProxy는 `private`와 외부 통신이 가능한 `tripbora_refactor_ingress`에 모두 연결된다. |
+| DB와 복제본 | 앱의 DB는 `mysql:3306/tripbora_refactor`, 복제본 ID는 `dev-20261212t203855z-3c391cd9`, MySQL 볼륨은 `tripbora_refactor_mysql92_dev-20261212t203855z-3c391cd9`다. MySQL 초기화 입력은 해당 복제본의 `schema.sql`을 읽기 전용으로 마운트한다. |
+| 파일 저장소 | `%LOCALAPPDATA%\TripBora-refactor\replicas\dev-20261212t203855z-3c391cd9` 아래 `uploads`, `diary-private`, `cover-library-private`를 앱 `/data`의 동명 디렉터리에 쓰기 가능으로 마운트한다. `schema.sql`과 `schema.sanitized.sha256`도 해당 복제본 디렉터리에 보관한다. |
+| 프로필 동작 | 복제본을 지정하면 `dev.ps1`이 Spring 스케줄러를 비활성화한다. MySQL 이벤트 스케줄러도 꺼져 있다. Flyway 검증과 clean 금지를 유지하고 복제본의 `baseline-on-migrate` 기본값은 `false`다. Google 번역은 비활성이다. |
+
+사용자가 기존 DEV의 테스트 회원, 여행 데이터와 세 파일 저장소의 복제를 완료했다. `dev/refactor/replica.ps1`에는 원본 DEV 조회·덤프 및 임시 DB 작업이 포함되므로 기존 복제본 점검에는 실행하지 않는다. `dev/refactor/dev.ps1`에서 `-Replica`를 생략하면 기본 저장소·볼륨을 선택한다. 기본 환경과 개별 복제본은 파일과 DB 볼륨이 분리되어 있으나 같은 Compose 프로젝트·네트워크·호스트 포트를 사용하므로 동시에 실행하는 구성이 아니다. `Stop`도 공유 프로젝트에 적용된다.
+
+**설정 검증.** 독립 클론에서 `./dev/refactor/dev.ps1 Config -Replica dev-20261212t203855z-3c391cd9`로 Compose 설정을 점검할 수 있다. 이 작업에서 Compose `config --quiet`, 두 PowerShell 스크립트 파싱, 복제본 SQL 파일 체크섬, 실행 중인 8181 프로젝트의 포트·네트워크·볼륨·파일 마운트를 확인했다. 앱·MySQL·Mailpit은 `healthy`, HAProxy는 `running`이었다. 복제 데이터와 업로드 내용의 동일성은 사용자 확인을 근거로 기록한다.
+
+#### 외부 연동과 인증정보
+
+- 사용자 확인 기준으로 Google Maps, Kakao Maps, Tour API, Wikidata, Pixabay 및 Google/Naver/Kakao OAuth가 동작한다. `application-refactor.properties`에서 offline OAuth provider 재정의를 제거해 기본 OAuth 설정을 사용한다. `dev.ps1 Verify`의 외부 검사는 Spring 컨테이너에서 `https://www.google.com` 한 곳의 HTTP 200을 확인한다. 개별 서비스와 OAuth 콜백을 다시 확인할 때는 테스트 계정과 8181을 사용한다.
+- `%LOCALAPPDATA%\TripBora-refactor\.env.refactor.local`은 독립 클론과 Docker 빌드 컨텍스트 바깥에 두고 Windows 사용자 권한으로 보호한다. Compose는 Google Maps·Tour API·Pixabay 키와 세 OAuth 공급자의 클라이언트 설정을 앱 환경변수로 전달한다. OAuth 항목이 비면 Compose에서 오류가 발생한다. Maps·Tour API·Pixabay 항목은 빈 값도 허용하므로 `config --quiet` 통과만으로 해당 연동의 자격 증명을 확인할 수 없다. `TB_REF_OAUTH_SECRET`은 현재 Compose가 참조하지 않는다.
+- `dev.ps1`은 셸에 이미 설정된 `TB_REF_*`를 거부한다. Google·Naver·Kakao·Tour API·Pixabay 관련 셸 변수는 Compose 보간 시 env 파일 값보다 우선할 수 있으므로 해당 변수도 상속하지 않는 셸을 사용한다. 값이 포함된 `docker compose config`, `config --environment`, 전체 `docker inspect` 출력은 공유하지 않는다. [Compose 변수 보간](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)
+- Kakao Maps의 브라우저 SDK 키는 기존 `map-init.js`, `destination/detail.html`, `test-map.html`에 포함되어 있어 외부 env 파일로 분리된 범위에서 빠져 있다. 운영과 독립된 DEV용 Maps 키 및 OAuth 앱의 발급·제한 상태를 확인한다. 브라우저 키에는 허용 사이트와 API 제한을 적용하고, 서버 API는 별도 키와 서비스별 권한·쿼터를 사용한다. OAuth 콜백은 공급자별로 8181의 `/login/oauth2/code/{registrationId}`와 정확히 일치하도록 확인한다. 운영과의 키·클라이언트 공유 여부 및 공급자 설정은 미확인이다. [Google Maps 키 제한](https://developers.google.com/maps/api-security-best-practices), [Kakao JavaScript SDK 도메인](https://developers.kakao.com/docs/en/app-setting/app), [Google OAuth 콜백](https://developers.google.com/identity/protocols/oauth2/web-server)
+- `ingress`는 외부 HTTPS 연결을 허용하며 Compose에 목적지·포트 허용 목록은 없다. 지도 SDK의 브라우저 요청과 Spring의 외부 요청은 별개다. OAuth 연결 해제·토큰 폐기는 실제 공급자 상태를 변경할 수 있으므로, 복제 DB를 사용하더라도 운영 계정 대신 DEV 전용 테스트 계정으로 검증한다. 같은 호스트명으로 8081과 8181을 사용할 때는 포트만으로 쿠키가 분리되지 않으므로 별도 브라우저 프로필을 사용한다. [Compose 네트워크](https://docs.docker.com/compose/how-tos/networking/), [RFC 6265 §8.5](https://datatracker.ietf.org/doc/html/rfc6265#section-8.5)
+
 ---
 
 ## 7. 운영 상태 확인 명령

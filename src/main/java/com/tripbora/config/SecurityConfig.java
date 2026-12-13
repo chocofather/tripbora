@@ -1,5 +1,6 @@
 package com.tripbora.config;
 
+import com.tripbora.controller.course.api.PublicCourseCatalogController;
 import com.tripbora.security.RestrictedAccountFilter;
 import com.tripbora.security.LoginThrottle;
 import com.tripbora.security.LoginThrottleFilter;
@@ -98,6 +99,11 @@ public class SecurityConfig {
         */
         http.authorizeHttpRequests(auth -> auth
 
+                        // v1 경로는 기존 /api/** 공개 규칙보다 먼저 메서드별로 제한한다.
+                        .requestMatchers(HttpMethod.GET, PublicCourseCatalogController.PATH).permitAll()
+                        .requestMatchers(PublicCourseCatalogController.API_PREFIX,
+                                PublicCourseCatalogController.API_PREFIX + "/**").denyAll()
+
                         // 에디터 이미지 업로드는 로그인 사용자만. 아래 /api/** 공개 규칙보다 먼저 와야 한다.
                         .requestMatchers("/api/upload/**").authenticated()
 
@@ -109,7 +115,7 @@ public class SecurityConfig {
                         */
                         .requestMatchers(publicUploadPatterns()).permitAll()
                         // 메인 여행지 카드 썸네일. 공개 여행지 사진(destinations)을 줄인 것뿐이다.
-                        .requestMatchers(HttpMethod.GET, "/thumbnails/destinations/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, WebConfig.PUBLIC_DESTINATION_THUMBNAIL_PREFIX + "**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/review-photo-terms").permitAll()
 
                         /* === 비회원도 접근 가능한 공개 영역 === */

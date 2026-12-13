@@ -20,8 +20,9 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class CourseCatalogService {
-    private static final int PAGE_SIZE = 12;
-    private static final String FALLBACK_IMAGE_URL = "/images/default.png";
+    /** HTML 목록과 공개 API가 공유하는 코스 페이지 크기와 기본 이미지다. */
+    public static final int PAGE_SIZE = 12;
+    public static final String FALLBACK_IMAGE_URL = "/images/default.png";
     private final CourseCatalogMapper mapper;
     private final CourseThemeService themes;
     private final DestinationImageService images;

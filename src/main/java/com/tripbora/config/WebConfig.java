@@ -17,6 +17,8 @@ import java.util.List;
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
+    static final String PUBLIC_DESTINATION_THUMBNAIL_PREFIX = "/thumbnails/destinations/";
+
     /**
      * 주소만 알면 누구나 열어도 되는 업로드 폴더. 여기 적힌 폴더만 정적으로 열린다.
      *
@@ -39,6 +41,12 @@ public class WebConfig implements WebMvcConfigurer {
             "profiles",        // 프로필 이미지 (공개 프로필이 비로그인 공개다)
             "diary-stickers",  // 관리자 스티커 카탈로그 (공용 asset)
             "icons");          // 사이트 아이콘과 편의시설 아이콘(icons/amenities)
+
+    /** 정규화된 이미지 경로가 기존 공개 정적 매핑 또는 공개 썸네일에 속하는지 확인한다. */
+    public static boolean isPublicImagePath(String path) {
+        return path.startsWith("/images/") || path.startsWith(PUBLIC_DESTINATION_THUMBNAIL_PREFIX)
+                || PUBLIC_UPLOAD_DIRECTORIES.stream().anyMatch(directory -> path.startsWith("/uploads/" + directory + "/"));
+    }
 
     /**
      * 배포에 함께 나가는 정적 리소스 폴더. 여기 적힌 것만 브라우저 캐시를 허용한다.

@@ -103,7 +103,7 @@ public class SecurityConfig {
                         // v1 경로는 기존 /api/** 공개 규칙보다 먼저 메서드별로 제한한다.
                         .requestMatchers(HttpMethod.GET, PublicCourseCatalogController.PATH,
                                 PublicCourseCatalogController.DETAIL_PATH, PublicCourseCatalogController.FILTERS_PATH).permitAll()
-                        .requestMatchers(CourseMemberApiSecurity.GET_ROUTES).access(CourseMemberApiSecurity.memberSession())
+                        .requestMatchers(CourseMemberApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
                         .requestMatchers(PublicCourseCatalogController.API_PREFIX,
                                 PublicCourseCatalogController.API_PREFIX + "/**").denyAll()
 
@@ -284,8 +284,8 @@ public class SecurityConfig {
                 )
                 .exceptionHandling(exception -> exception
                         .defaultAccessDeniedHandlerFor((request, response, denied) ->
-                                        CourseMemberApiSecurity.respond(response, CourseMemberApiSecurity.Rejection.FORBIDDEN),
-                                CourseMemberApiSecurity.GET_ROUTES)
+                                        CourseMemberApiSecurity.respond(response, CourseMemberApiSecurity.accessDenied(request, denied)),
+                                CourseMemberApiSecurity.MEMBER_ROUTES)
                         .authenticationEntryPoint((request, response, authException) -> {
                             if (CourseMemberApiSecurity.respondIfMatched(request, response,
                                     CourseMemberApiSecurity.Rejection.UNAUTHENTICATED)) {

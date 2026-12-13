@@ -288,7 +288,8 @@ class CourseServiceImplTest {
 
     @Test
     void createsCourseAndPassesScheduleInRequestOrderWithoutLegacyWrites() {
-        CourseCreateRequest request = request("  서울 여행  ", "<p>코스 소개</p>", List.of(12L, 7L, 30L));
+        CourseCreateRequest request = request("  서울 여행  ",
+                "<p onclick=\"alert(1)\">코스 소개</p><script>alert(1)</script>", List.of(12L, 7L, 30L));
         when(courseMapper.countExistingDestinations(List.of(12L, 7L, 30L))).thenReturn(3);
         when(courseMapper.findDestinationCountries(List.of(12L, 7L, 30L)))
                 .thenReturn(destinationCountries(List.of(12L, 7L, 30L), 7L, "대한민국"));
@@ -296,6 +297,8 @@ class CourseServiceImplTest {
             Course course = invocation.getArgument(0);
             assertThat(course.getTitle()).isEqualTo("서울 여행");
             assertThat(course.getContent()).isEqualTo("<p>코스 소개</p>");
+            assertThat(course.getCourseKind()).isEqualTo("TRAVELER");
+            assertThat(course.getStatus()).isEqualTo("PUBLISHED");
             assertThat(course.getUserId()).isEqualTo(5L);
             assertThat(course.getCountryId()).isEqualTo(7L);
             assertThat(course.getTitleSourceLanguage()).isEqualTo("ko");

@@ -9,6 +9,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
@@ -18,12 +21,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.stream.Stream;
 
-/** 회원용 코스 GET만 기존 세션과 JSON 오류 응답에 연결한다. */
+/** 승인된 회원용 코스 경로를 기존 세션 및 JSON 오류에 연결한다. */
 public final class CourseMemberApiSecurity {
-    private static final String COURSE_PATH = "/api/v1/courses/{courseId}";
-    public static final String EDIT = COURSE_PATH + "/edit";
-    public static final String VIEWER = COURSE_PATH + "/viewer";
-    public static final String PLAN_PREVIEW = COURSE_PATH + "/plan-preview";
+    public static final String COURSE_COLLECTION = "/api/v1/courses";
+    public static final String COURSE_RESOURCE = COURSE_COLLECTION + "/{courseId}";
+    public static final String EDIT = COURSE_RESOURCE + "/edit";
+    public static final String VIEWER = COURSE_RESOURCE + "/viewer";
+    public static final String PLAN_PREVIEW = COURSE_RESOURCE + "/plan-preview";
     public static final String MY_COURSES = "/api/v1/me/courses";
     public static final String MY_BOOKMARKS = MY_COURSES + "/bookmarks";
     public static final String MY_COMMENTS = MY_COURSES + "/comments";
@@ -34,19 +38,38 @@ public final class CourseMemberApiSecurity {
                     .<RequestMatcher>map(path -> PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, path))
                     .toList());
 
+    private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
+    public static final RequestMatcher WRITE_ROUTES = new OrRequestMatcher(
+            PATHS.matcher(HttpMethod.POST, COURSE_COLLECTION),
+            PATHS.matcher(HttpMethod.PUT, COURSE_RESOURCE),
+            PATHS.matcher(HttpMethod.DELETE, COURSE_RESOURCE));
+    public static final RequestMatcher MEMBER_ROUTES = new OrRequestMatcher(GET_ROUTES, WRITE_ROUTES);
+
     private CourseMemberApiSecurity() {}
 
     public static AuthorizationManager<RequestAuthorizationContext> memberSession() {
-        return (authentication, context) -> {
-            var session = authentication.get();
-            return new AuthorizationDecision(session != null && session.isAuthenticated()
-                    && session.getPrincipal() instanceof CustomUserDetails member && member.getId() != null);
-        };
+        return (authentication, context) -> new AuthorizationDecision(isMember(authentication.get()));
+    }
+
+    public static Rejection accessDenied(HttpServletRequest request, Exception error) {
+        // 기본 CSRF 핸들러도 이 함수를 호출할 수 있으므로 쓰기 경로를 여기서 다시 제한한다.
+        if (WRITE_ROUTES.matches(request) && error instanceof CsrfException) {
+            if (isMember(SecurityContextHolder.getContext().getAuthentication())) {
+                return Rejection.INVALID_CSRF;
+            }
+            return Rejection.UNAUTHENTICATED;
+        }
+        return Rejection.FORBIDDEN;
+    }
+
+    private static boolean isMember(Authentication session) {
+        return session != null && session.isAuthenticated()
+                && session.getPrincipal() instanceof CustomUserDetails member && member.getId() != null;
     }
 
     public static boolean respondIfMatched(HttpServletRequest request, HttpServletResponse response,
                                            Rejection rejection) throws IOException {
-        if (!GET_ROUTES.matches(request)) {
+        if (!MEMBER_ROUTES.matches(request)) {
             return false;
         }
         respond(response, rejection);
@@ -67,6 +90,9 @@ public final class CourseMemberApiSecurity {
     public enum Rejection {
         UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
         FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
+        INVALID_CSRF(HttpStatus.FORBIDDEN, "CSRF 토큰이 유효하지 않습니다."),
+        PAYLOAD_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE, "업로드 용량을 초과했습니다."),
+        INVALID_INPUT(HttpStatus.BAD_REQUEST, "multipart 요청을 읽을 수 없습니다."),
         ACCOUNT_RESTRICTED(HttpStatus.FORBIDDEN, "계정 이용이 제한되어 있습니다."),
         EMAIL_VERIFICATION_REQUIRED(HttpStatus.FORBIDDEN, "이메일 인증이 필요합니다."),
         WITHDRAWAL_PENDING(HttpStatus.FORBIDDEN, "탈퇴 유예 중입니다."),

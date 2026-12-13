@@ -36,11 +36,11 @@
 
 | `GET /courses/new`, `/courses/{id}/edit` HTML · `POST /courses/new`, `/courses/{id}/edit`, `/courses/{id}/delete` 폼
 | `course/write`, `course/edit`, 일정·테마·표지 fragment, `course-write.js`, `course-themes.js`, `course-cover.js`, `course-location.js`. 로그인·CSRF 및 여행자 소유권 확인. 기존 바인딩, 제목·본문 정화, 일정 순서/범위·여행지와 국가 검증, 활성 테마·표지 검증을 사용한다. 등록은 게시, 수정은 잠금·구조와 테마 교체·이미지 교체, 삭제는 soft delete다. `CourseStructureService`와 `CourseThemeService`에는 기존 저장 트랜잭션이 전파된다.
-| 소유자 편집 조회는 `GET /api/v1/courses/{courseId}/edit`로 제공한다. 등록·수정·삭제와 multipart 파일 처리 이행은 별도 검증 후 진행한다.
+| 소유자 편집 조회는 `GET /api/v1/courses/{courseId}/edit`로 제공한다. 여행자 코스의 등록·전체 수정·논리 삭제는 아래 신규 쓰기 계약으로 연결한다.
 
 | `GET /api/search`, `GET /api/search/regions` JSON · `POST /api/upload/editor-image` multipart/JSON · 공개 `/images/**`, 지도 링크 및 `/uploads/course/cover/**` 등 이미지 GET
 | 코스 편집의 여행지·지역 자동완성, 에디터 이미지, 직접 입력 일정 지도 버튼. `DestinationSearchController`, `EditorImageUploadApi`, `CourseCoverStorageService`, 기존 지도 URL 계산과 공개 정적 매핑을 사용한다. 표지 저장 실패·rollback 시 신규 파일을 정리하고 수정 commit 뒤 기존 표지를 정리한다.
-| 기존 검색·업로드와 정적 경로를 소비한다. 공개 조회에서 별도 업로드·파일 읽기 프록시를 추가하지 않는다.
+| 기존 검색·에디터 업로드와 정적 경로를 재사용한다. 여행자 코스 표지는 새 multipart 쓰기 요청에서 기존 저장 서비스에 전달한다.
 
 | `POST /course-comments` multipart · `PUT /course-comments/{commentId}` JSON · `DELETE /course-comments/{commentId}` · `POST`/`DELETE /course-comments/{commentId}/likes`
 | 로그인·CSRF · 답글 대상과 공개 코스, 수정·삭제 소유권, 좋아요 대상 확인. 댓글과 최대 3장 첨부·번역 캐시·삭제/숨김 정책을 기존 서비스 트랜잭션이 처리한다.
@@ -149,7 +149,7 @@ Phase 08~10의 페이지 전환 전까지 기존 MVC·Thymeleaf·CSS/JS 및 cano
 
 마이페이지 세 API는 기존 크기 10과 페이지 순서를 사용한다. 빈 결과는 기존처럼 전체 페이지 0이며 범위 초과 요청은 빈 페이지로 제공한다. 미정의·중복 쿼리, 잘못된 ID·페이지는 400이다. 세션이 없으면 HTML 리다이렉트나 로그인 복귀 기록 대신 401 problem을 반환한다. 권한·계정 정책으로 접근이 막히면 403 problem을 반환한다. 없는 코스와 공개 범위를 벗어난 viewer·plan-preview는 동일한 404다. 기존 계정 제한·이메일 인증·탈퇴 필터의 판정과 세션 정리·만료 처리는 유지한다. 기존 HTML·OAuth2·CSRF 정책은 해당 경로에서 계속 적용된다. 코스 읽기 핸들러는 조회수, 세션 생성 토큰, 코스 및 여행계획을 변경하지 않는다.
 
-기존 공개 목록·상세·필터와 코스 댓글 및 번역의 JSON은 재사용한다. 북마크 생성·해제, 코스·댓글 변경, 파일 저장, 관리자 공식 코스·콘텐츠 처리, 여행계획 생성은 기존 경로와 별도 쓰기 작업에 둔다. `GET /travel-plans/course-template`과 `/travel-plans?sourceCourseId=...`는 세션을 변경하므로 신규 읽기 전환 여부와 구분한다.
+기존 공개 목록·상세·필터와 코스 댓글 및 번역의 JSON은 재사용한다. 북마크 생성·해제, 댓글 변경, 관리자 공식 코스·콘텐츠 처리, 여행계획 생성은 기존 경로와 별도 작업에 둔다. 여행자 코스의 핵심 쓰기와 표지는 아래 계약을 사용한다. `GET /travel-plans/course-template`과 `/travel-plans?sourceCourseId=...`는 세션을 변경하므로 신규 읽기 전환 여부와 구분한다.
 
 === 구현 검증 기록
 
@@ -253,3 +253,126 @@ curl.exe -sS -i "$base/api/v1/courses/filters?kind=OFFICIAL"
 - `200`의 DTO와 표시 언어, `400`·`404`의 problem 응답과 `no-store`를 계약과 대조한다. 비공개·초안·삭제 ID는 이미 존재하며 접근 권한이 있는 독립 DEV 증거가 확보될 때만 조회한다. 실데이터가 없으면 미검증으로 기록한다.
 - 같은 코스의 v1 상세를 반복 조회해 카운터가 안정적인지 확인한다. 외부 요청이 없는 상태에서 기존 HTML 상세를 한 번 열고 v1 상세의 저장 조회수가 1 늘었는지 관찰한다. HTML 상세 조회는 실제 집계가 발생한다.
 - 공식과 여행자 각각 브라우저에서 일정, 이미지 링크·표시, 지도 링크, 소개 또는 요약, 댓글·번역 버튼과 다국어를 확인한다. 언어 쿠키가 헤더보다 우선하는 표본도 확인한다. 기존 이미지가 v1 허용 범위와 다른 경우 URL 범주와 화면 영향을 기록한다.
+
+[[phase05-traveler-course-writes]]
+== Phase 05 여행자 코스 쓰기
+
+`684a58af`를 기준으로 기존 `CourseController`, `CourseServiceImpl`, `CourseStructureService`, `CourseThemeService`, `CourseMapper.xml`, edit/write 폼 및 `course-write.js`의 제출을 대조했다. MVC의 URL·폼·리다이렉트·편집 화면과 관리자 정책을 계속 사용한다.
+
+[cols="2,4",options="header"]
+|===
+| 경계
+| 현재 동작과 신규 API의 적용
+
+| 요청과 공개 상태
+| 여행자는 (기존 MVC의 `/courses/new`에서) 등록 즉시 `TRAVELER/PUBLISHED`가 된다. 전체 수정은 저장된 공개 상태를 보존한다. 새 본문에 작성자·공개 상태·코스 종류를 지정하면 400이다. 공식 코스의 초안·게시와 관리자 숨김·복원은 각각 기존 관리자 화면이 담당한다.
+
+| 일정·국가·테마
+| 저장 서비스는 1~90일, 하루 1~50곳, 연속 순서, 여행지 중복, 직접 일정 국가·유형·위경도·시간 및 메모를 검증한다. 연결 일정의 장소와 국가는 여행지 스냅샷에서 읽고, 전체 국가 및 대표 국가는 일정 순서에서 결정한다. 활성 테마 최대 3개를 순서대로 저장한다. 수정할 때 기존 Day ID는 해당 코스에 귀속된 값만 사용하고, 사라진 Day의 항목은 기존 FK와 서비스 규칙으로 정리한다.
+
+| 권한과 트랜잭션
+| 세션 사용자와 기존 CSRF 헤더를 사용한다. 수정·삭제는 미삭제 행을 잠근 뒤 소유자를 확인한다. 관리자도 일반 여행자 쓰기 경로에서 비소유자는 403이다. 공식·삭제·미존재 코스는 404다. 제목과 본문 검증, Jsoup 정화, 코스·일정·국가·테마의 저장은 기존 서비스에서 처리한다.
+
+| 대표 이미지와 본문 이미지
+| 선택 `coverImage`의 형식은 서버가 바이트로 확인한다. 기존 최대 10MB와 JPEG/PNG/WebP, 교체 시 새 파일 우선, 파일 없이 `removeCoverImage=true`면 제거, 두 값 모두 없으면 기존 표지 보존을 유지한다. 실패 시 새 표지의 rollback 정리, 커밋 후 기존 표지 정리를 기존 서비스에 맡긴다. 본문 에디터 업로드는 기존 `POST /api/upload/editor-image`를 재사용하며 코스 저장과는 별도 요청이다.
+
+| 논리 삭제
+| 기존 상태 열과 연관 레코드·이미지 보관 정책을 유지하며 `deleted`와 `deleted_at`을 갱신한다. 공개 목록·상세, 편집, 회원별 상태 조회는 기존 미삭제 조건을 사용한다.
+
+| 중복 처리
+| 기존 폼은 제출 버튼을 잠근다. 신규 API는 세션·회원별 `Idempotency-Key` UUID를 요구한다. 같은 요청을 같은 키로 재전송하면 성공 응답을 재사용한다. 진행 중이거나 내용·경로가 다른 재요청, 커밋 결과가 불확실한 쓰기의 재전송에는 409를 반환한다. 세션에서 키 128개까지 보관하고, 한도 초과는 429다. 권한·입력 오류로 롤백된 키는 다시 사용할 수 있다. 키·작업 식별자·해시와 성공 시 코스 ID만 보관한다. 별도 키를 가진 전체 수정은 기존 행 잠금과 저장 순서를 따른다. 세션 만료·서버 재시작·다중 서버 사이의 영속적 중복 방지는 후속 설계에서 다룬다. 응답 유실 후 새 키로 다시 보내기 전에 조회로 결과를 확인한다.
+|===
+
+`POST /api/v1/courses`는 201과 문자열 코스 ID, 신규 v1 상세의 `Location`을 반환한다. `PUT /api/v1/courses/{courseId}`는 제목·소개·일정·테마 전체를 저장하며 204를 반환한다. `DELETE /api/v1/courses/{courseId}`는 본문 없이 논리 삭제하고 204를 반환한다. POST·PUT은 `multipart/form-data`에서 `application/json`인 `course` 파트와 선택 `coverImage`만 사용한다. 쿼리 매개변수, 중복·미정의 파트와 JSON 필드, 숫자로 직렬화된 ID는 400이다. 공개·회원 GET 9건의 기존 계약과 보안 경계는 유지한다. link:phase04-openapi.json[OpenAPI 계약]
+
+대표 이미지와 DB는 서로 다른 저장소다. 파일 정리 콜백은 단위 테스트에서 확인할 수 있지만, 실제 커밋·롤백과 파일시스템 장애에서의 고아 파일 여부는 별도 실데이터 검증이 필요하다. 본문 이미지를 먼저 업로드하고 코스를 저장하지 않은 경우도 기존 에디터 파일 수명주기의 후속 범위다.
+
+=== 쓰기 구현 검증
+
+동일 클론의 변경 전 기준선은 Java 관련 267건 중 266건 통과였다. 최종 검증은 로그인 CSRF·로그아웃 케이스까지 포함해 305건 중 304건 통과했다. 두 실행 모두 `MyPageControllerTest.profileFormShowsCurrentValuesAndIncludesCsrf`의 `/js/mypage-profile.js` 경로 단언 한 건이 실패했다. 신규 MockMvc 25건과 동시·재전송 단위 테스트 2건, 코스 JavaScript 47건은 통과했다. 등록 시 일정 저장 실패와 수정 파일 교체 후 오류의 파일 정리는 임시 디렉터리, 모의 Mapper와 테스트 트랜잭션 관리자로 확인했다. 기존 GET 9개의 OpenAPI 연산과 스키마가 기준 커밋과 일치한다. `compileJava`와 `git diff --check`도 통과했다.
+
+[[phase05-traveler-course-write-live]]
+=== 8181 여행자 코스 쓰기 실데이터 검증
+
+`684a58af`와 쓰기 구현 작업 트리를 기준으로, 사용자가 재빌드한 독립 8181에서 먼저 GET만 검증했다. 회원 전용 GET 6개의 비로그인 응답 18건이 401과 비공유 캐시 계약에 맞았다. 공개 GET 3종의 성공·오류 응답 32건을 OpenAPI와 비교했다. 기존 목록과 공식·여행자 2종 × 5개 언어의 카드, 필터 5개 언어, 공개 상세 12개의 목록 필드를 대조했고, 기존 마이페이지·편집의 비로그인 로그인 이동도 확인했다. 이번 읽기 전용 단계에서는 조회수를 올리는 기존 상세 화면에 접근하지 않았다.
+
+계정이 필요한 검증을 위해 `TripBora-refactor/build/phase05-course-write-live/verify-course-write.js`에 원문을 준비했다. 원문을 불러오면 실행 함수만 등록된다. 승인된 소유자 계정으로 코스 `Phase 05 검증 c45b781e` 1개를 생성하고, 공개 여행지 49·99와 활성 테마 1·2는 일정 선택값으로만 사용한다. 새로 만든 PNG 두 장으로 등록·교체·제거를 확인한다. 수정·삭제는 이번 POST가 반환한 ID에 한하며, 별도로 승인된 비소유자 계정은 해당 ID의 403 응답만 확인한다. 기존 MVC 상세 비교 시 발생하는 조회수 집계도 해당 새 코스에만 적용된다.
+
+스크립트는 8181의 허용 경로에만 요청하고 외부 리다이렉트를 따라가지 않는다. 브라우저의 기존 세션과 CSRF 헤더를 사용하며 비밀번호·쿠키·토큰을 출력하지 않는다. 응답이 불확실하면 자동으로 다시 쓰지 않고 현재 회원 목록과 확인된 ID의 상세를 조회한다. 완료한 검증 코스는 기존 방식으로 논리 삭제한다. 브라우저 실행 전에 문법과 요청 허용 범위를 점검했고, 모의 HTTP로 소유자 등록·수정, 비소유자 차단, 논리 삭제의 실행 흐름을 확인했다.
+
+==== 사용자 브라우저 실데이터 결과
+
+사용자가 승인된 소유자와 비소유자 계정으로 실행 `c45b781e`를 완료했다. 이번 실행에서 생성된 코스는 문자열 ID `"17"` 한 건이다. 사용자가 보고한 결과는 세 흐름 모두 `result=pass`, 모든 `checks=true`이며 HTTP 응답 계약은 총 48/48 통과했다.
+
+[cols="1,1,4",options="header"]
+|===
+| 실행
+| 응답 계약
+| 검증 결과
+
+| 소유자
+| 35/35
+| 비로그인 쓰기 401, CSRF 누락·오류 403, 등록 201과 문자열 ID·`Location`, 기존 상세 화면의 제목·본문·일정 링크 일치, 전체 수정 204와 게시 상태 유지, 제목·본문·일정·테마 변경을 확인했다. 새 표지의 HTTP 접근과 교체·제거한 표지 URL의 404를 확인했다. 동일 키·동일 요청이 동일 등록 ID와 수정 결과를 반환했고, 동일 등록 키에 다른 본문을 보낸 요청은 409였다. 공개·회원 GET 9개의 표본을 함께 확인했다.
+
+| 비소유자
+| 5/5
+| 같은 코스의 수정·삭제가 각각 403이었으며, 요청 전후 공개 상세가 일치했다.
+
+| 논리 삭제
+| 8/8
+| 소유자 삭제와 동일 키 재전송 모두 204였다. 삭제 이후 공개 상세·편집·회원별 상태 조회는 404였고 내 코스 목록에서 제외됐다.
+|===
+
+최초 정리 단계는 브라우저에 보관된 검증 기록을 확인하는 단계에서 중단됐다. 소유자 검증을 실행한 브라우저에서 `owner-verified` 상태를 확인한 뒤 정리가 완료됐다. 코스 17번은 논리 삭제됐으며 사용자가 보고한 최종 실행 결과에 추가 쓰기 요청은 필요하지 않다.
+
+DB 트랜잭션과 파일의 실제 rollback, 커밋 경계의 장애 동작, 실패 시 고아 파일 및 논리 삭제 이후 보관 데이터의 내부 상태는 미검증이다. 표지 URL 응답과 삭제 후 조회 차단은 HTTP에서 확인했다. 이전의 마이페이지 프로필 JavaScript 경로 단언 실패와 공개·회원 조회의 기존 미검증 항목도 유지한다.
+
+[[phase05-traveler-course-write-dev]]
+=== 사용자 승인 후 8181 검증 절차
+
+별도 승인 후 사용자가 승인된 테스트 계정으로 실행한다. 독립 복제본과 작업 경로를 확인한 다음 8181 앱을 재빌드한다.
+
+[source,powershell]
+----
+cd C:\Users\cjg03\IdeaProjects\TripBora-refactor
+.\dev\refactor\dev.ps1 Up -Replica dev-20261212t203855z-3c391cd9
+----
+
+승인된 소유자 계정의 8181 페이지에서 아래 요청 형태를 사용한다. 예시의 여행지 식별자는 기존 공개 여행지에서 확인한 값으로 치환한다. 새 코스 식별자와 요청 키는 검증 종료까지 추적한다. 같은 키는 같은 요청을 재확인할 때만 사용한다.
+
+[source,javascript]
+----
+const base = '/api/v1/courses';
+if (location.origin !== 'http://localhost:8181') throw new Error('8181 DEV only');
+const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+if (!csrfHeader || !csrfToken) throw new Error('Sign in on 8181 first');
+const destinationId = 'APPROVED_EXISTING_DESTINATION_ID';
+if (!/^[1-9][0-9]*$/.test(destinationId)) throw new Error('Select an existing public destination');
+const draft = {
+  title: 'Phase 05 검증용 ' + new Date().toISOString(),
+  content: '<p>독립 DEV 검증용 코스</p>',
+  themeIds: [],
+  days: [{ dayNumber: 1, items: [{ destinationId, displayOrder: 1 }] }]
+};
+function courseRequest(method, url, key, course, cover) {
+  const headers = { [csrfHeader]: csrfToken, 'Idempotency-Key': key, Accept: 'application/json' };
+  const body = course === undefined ? undefined : new FormData();
+  if (body) {
+    body.append('course', new Blob([JSON.stringify(course)], { type: 'application/json' }));
+    if (cover) body.append('coverImage', cover);
+  }
+  return fetch(url, { method, headers, body, credentials: 'same-origin', redirect: 'error' });
+}
+const createKey = crypto.randomUUID();
+const created = await courseRequest('POST', base, createKey, draft);
+if (created.status !== 201) throw new Error('Creation failed: ' + created.status);
+const { id } = await created.json();
+console.log('검증 코스', id, 'Location', created.headers.get('Location'));
+----
+
+. 동일한 `createKey`·본문으로 재요청해 동일 ID와 201을 확인하고, 소유자 목록에서 새 검증 코스가 하나인지 확인한다. 같은 키에 다른 내용을 사용하면 409여야 한다. `Location`의 상세와 `/edit` 응답을 확인한다.
+. 새로운 키로 `courseRequest('PUT', base + '/' + id, 새_키, 수정_데이터, 선택_표지)`를 호출하고 204와 새 표시값을 검증한다. 표지 교체 또는 제거를 확인할 때 이 코스의 파일만 확인한다. 검증용 파일과 기존 파일의 경로를 기록하고 서로 다른지 확인한다.
+. 승인된 비소유자 계정에서 같은 검증 코스의 수정·삭제 요청이 403인지 확인한다. 소유자 세션에서 CSRF 헤더를 빼거나 잘못된 값을 보낸 요청도 403이어야 한다. 소유자 조회로 검증 코스와 파일이 유지됐는지 확인한다.
+. 처음 생성한 ID가 맞는지 확인한 뒤 소유자로 새 키를 사용해 `courseRequest('DELETE', base + '/' + id, 삭제_키)`를 호출한다. 204와 이후 공개 상세·편집의 404, 목록 제외를 확인한다. 같은 삭제 키는 204를 재사용한다. 기존 보관 정책에 따라 로컬 검증 데이터를 논리 삭제로 정리하며 파일을 수동 삭제하지 않는다.
+. 실제 트랜잭션 오류로 새 표지가 정리되고 이전 파일이 보존되는지에 대한 검증은 재현 가능한 장애 조건과 승인된 독립 환경을 확보한 뒤 진행한다. 일반 입력 오류의 거부 결과는 트랜잭션 rollback 증거와 구분한다.

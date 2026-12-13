@@ -70,6 +70,24 @@ class CourseCoverLifecycleTest {
     }
 
     @Test
+    void failedScheduleAfterCreateRemovesTheNewCoverOnRollback() throws Exception {
+        when(mapper.insertCourse(any())).thenAnswer(call -> {
+            Course row = call.getArgument(0);
+            row.setId(10L);
+            savedCover.set(row.getCoverImageUrl());
+            return 1;
+        });
+        doThrow(new IllegalStateException("schedule failed")).when(structure).replaceSchedule(eq(10L), eq(7L), any());
+        var request = create();
+        request.setCoverImage(image());
+
+        assertThatThrownBy(() -> transaction.execute(status -> service.createCourse(request, 5L)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(savedCover.get()).isNotNull();
+        assertThat(path(savedCover.get())).doesNotExist();
+    }
+
+    @Test
     void editReturnsTheStoredCoverForPreview() throws Exception {
         Course current = owned(files.saveFile(image(), "course/cover/5"));
         when(mapper.findActiveCourse(10L)).thenReturn(current);

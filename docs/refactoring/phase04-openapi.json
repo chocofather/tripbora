@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "TripBora — 코스 읽기 API 계약",
-    "version": "0.3.0",
-    "description": "Phase 05의 공개 목록·상세·필터 및 Spring 세션 기반 회원 전용 코스 읽기 계약이다."
+    "title": "TripBora — 코스 API 계약",
+    "version": "0.4.0",
+    "description": "Phase 05 공개·회원 조회와 세션 및 CSRF 기반 여행자 코스 쓰기 계약이다."
   },
   "tags": [
     {
@@ -223,6 +223,118 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "createTravelerCourse",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "여행자 코스 등록",
+        "description": "새 코스는 PUBLISHED로 생성한다. 작성자, 공개 상태, 대표 국가는 서버가 결정한다. Day ID는 새 일정에서 생략하거나 null로 보낸다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "동일 오리진의 기존 Spring 세션에 발급된 CSRF 토큰."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}$"
+            },
+            "description": "논리 쓰기 한 건마다 생성한 UUID. 같은 회원 세션에서 동일 메서드·대상·내용과 키를 사용하면 이미 성공한 응답을 다시 받는다. 진행 중, 결과 불확실 또는 다른 내용에는 409. 새 세션이나 프로세스 재시작 뒤에는 먼저 조회로 결과를 확인한다."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "course": {
+                    "$ref": "#/components/schemas/CourseCreateBody"
+                  },
+                  "coverImage": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "선택 대표 이미지. JPEG/PNG/WebP와 실제 바이트를 기존 파일 서비스에서 검증한다."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "course"
+                ]
+              },
+              "encoding": {
+                "course": {
+                  "contentType": "application/json"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "새 여행자 코스가 게시됐다.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "format": "uri-reference"
+                },
+                "description": "신규 공개 상세 API URL."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CourseWriteBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CourseWriteForbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/CourseWriteReplayConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/CourseWritePayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/CourseWriteUnsupportedMedia"
+          },
+          "429": {
+            "$ref": "#/components/responses/CourseWriteKeyLimit"
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
+          }
+        }
       }
     },
     "/api/v1/courses/{courseId}": {
@@ -352,6 +464,187 @@
                 }
               }
             }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceTravelerCourse",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "여행자 코스 전체 수정",
+        "description": "현재 제목·소개·일정·테마 전체를 받는다. Day ID는 같은 코스의 기존 Day만 유지한다. 기존 상태를 유지한다. 대표 이미지는 새 파일이 우선하며, 파일이 없을 때 removeCoverImage가 true이면 삭제한다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PublicId"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "동일 오리진의 기존 Spring 세션에 발급된 CSRF 토큰."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}$"
+            },
+            "description": "논리 쓰기 한 건마다 생성한 UUID. 같은 회원 세션에서 동일 메서드·대상·내용과 키를 사용하면 이미 성공한 응답을 다시 받는다. 진행 중, 결과 불확실 또는 다른 내용에는 409. 새 세션이나 프로세스 재시작 뒤에는 먼저 조회로 결과를 확인한다."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "course": {
+                    "$ref": "#/components/schemas/CourseReplaceBody"
+                  },
+                  "coverImage": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "선택 대표 이미지. JPEG/PNG/WebP와 실제 바이트를 기존 파일 서비스에서 검증한다."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "course"
+                ]
+              },
+              "encoding": {
+                "course": {
+                  "contentType": "application/json"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "처리가 완료됐다. 응답 본문은 없다.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CourseWriteBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CourseWriteForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/MemberNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/CourseWriteReplayConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/CourseWritePayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/CourseWriteUnsupportedMedia"
+          },
+          "429": {
+            "$ref": "#/components/responses/CourseWriteKeyLimit"
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTravelerCourse",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "여행자 코스 논리 삭제",
+        "description": "본인이 작성한 미삭제 여행자 코스를 논리 삭제한다. 기존 일정·댓글·파일은 현재 보관 정책을 유지한다. 요청 본문은 없다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PublicId"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "동일 오리진의 기존 Spring 세션에 발급된 CSRF 토큰."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}$"
+            },
+            "description": "논리 쓰기 한 건마다 생성한 UUID. 같은 회원 세션에서 동일 메서드·대상·내용과 키를 사용하면 이미 성공한 응답을 다시 받는다. 진행 중, 결과 불확실 또는 다른 내용에는 409. 새 세션이나 프로세스 재시작 뒤에는 먼저 조회로 결과를 확인한다."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "처리가 완료됐다. 응답 본문은 없다.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CourseWriteBadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/CourseWriteForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/MemberNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/CourseWriteReplayConflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/CourseWriteKeyLimit"
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
           }
         }
       }
@@ -2018,6 +2311,201 @@
           "courseUrl"
         ],
         "additionalProperties": false
+      },
+      "CourseCreateBody": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "content": {
+            "type": "string",
+            "description": "코스 소개 HTML. 기존 정화 후 텍스트 또는 허용 이미지가 있어야 한다."
+          },
+          "themeIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicId"
+            },
+            "maxItems": 3,
+            "uniqueItems": true,
+            "description": "활성 테마. 생략·빈 배열은 테마 없음."
+          },
+          "days": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 90,
+            "items": {
+              "$ref": "#/components/schemas/CourseWriteDay"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "content",
+          "days"
+        ]
+      },
+      "CourseReplaceBody": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "content": {
+            "type": "string",
+            "description": "코스 소개 HTML. 기존 정화 후 텍스트 또는 허용 이미지가 있어야 한다."
+          },
+          "themeIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicId"
+            },
+            "maxItems": 3,
+            "uniqueItems": true,
+            "description": "활성 테마. 생략·빈 배열은 테마 없음."
+          },
+          "days": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 90,
+            "items": {
+              "$ref": "#/components/schemas/CourseWriteDay"
+            }
+          },
+          "removeCoverImage": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "content",
+          "days"
+        ]
+      },
+      "CourseWriteDay": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/NullablePublicId",
+            "description": "수정 시 같은 코스의 기존 Day ID만 허용. 새 Day는 생략 또는 null."
+          },
+          "dayNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int32",
+            "maximum": 2147483647
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/CourseWriteItem"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "dayNumber",
+          "items"
+        ]
+      },
+      "CourseWriteItem": {
+        "type": "object",
+        "properties": {
+          "destinationId": {
+            "$ref": "#/components/schemas/NullablePublicId",
+            "description": "연결 여행지 ID. 없거나 null이면 직접 입력이며 countryId, itemType, placeName이 필요하다."
+          },
+          "countryId": {
+            "$ref": "#/components/schemas/NullablePublicId",
+            "description": "직접 일정의 유효한 국가. 연결 일정의 국가는 서버에서 조회한다."
+          },
+          "itemType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "직접 일정은 PLACE, STAY, FOOD, TRANSPORT, ETC 중 하나. 연결 일정은 서버가 결정한다."
+          },
+          "placeName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "displayOrder": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int32",
+            "maximum": 2147483647
+          },
+          "startTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$|^$"
+          },
+          "memo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "displayOrder"
+        ]
+      },
+      "CourseCreated": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PublicId"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ]
       }
     },
     "headers": {
@@ -2148,6 +2636,132 @@
               "title": "서버 오류",
               "status": 500,
               "code": "INTERNAL_ERROR"
+            }
+          }
+        }
+      },
+      "CourseWriteBadRequest": {
+        "description": "알 수 없거나 중복된 JSON/파트, 잘못된 ID·키 또는 기존 입력 검증 실패. 쿼리 매개변수는 허용하지 않는다.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/PrivateNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "잘못된 요청",
+              "status": 400,
+              "code": "INVALID_INPUT"
+            }
+          }
+        }
+      },
+      "CourseWriteForbidden": {
+        "description": "비소유자·계정 제한 또는 CSRF 누락·불일치. CSRF 차단 코드는 INVALID_CSRF다.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/PrivateNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "접근 권한이 없습니다.",
+              "status": 403,
+              "code": "FORBIDDEN"
+            }
+          }
+        }
+      },
+      "CourseWriteReplayConflict": {
+        "description": "같은 키로 다른 요청, 처리 중, 또는 성공 여부를 재실행 없이 확인해야 하는 요청.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/PrivateNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "요청을 다시 실행할 수 없습니다.",
+              "status": 409,
+              "code": "WRITE_REPLAY_CONFLICT"
+            }
+          }
+        }
+      },
+      "CourseWritePayloadTooLarge": {
+        "description": "Spring multipart 제한을 초과했다.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/PrivateNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "업로드 용량을 초과했습니다.",
+              "status": 413,
+              "code": "PAYLOAD_TOO_LARGE"
+            }
+          }
+        }
+      },
+      "CourseWriteUnsupportedMedia": {
+        "description": "multipart/form-data 요청과 application/json course 파트가 필요하다.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/PrivateNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "지원하지 않는 요청 형식입니다.",
+              "status": 415,
+              "code": "UNSUPPORTED_MEDIA_TYPE"
+            }
+          }
+        }
+      },
+      "CourseWriteKeyLimit": {
+        "description": "현재 세션에 보관할 수 있는 쓰기 키 128개를 모두 사용했다. 완료 또는 불확실한 키는 세션 중 제거하지 않는다.",
+        "headers": {
+          "Cache-Control": {
+            "$ref": "#/components/headers/PrivateNoStore"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "현재 세션의 쓰기 요청 한도에 도달했습니다.",
+              "status": 429,
+              "code": "WRITE_KEY_LIMIT"
             }
           }
         }

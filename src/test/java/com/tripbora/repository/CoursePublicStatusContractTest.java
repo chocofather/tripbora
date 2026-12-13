@@ -30,6 +30,17 @@ class CoursePublicStatusContractTest {
     }
 
     @Test
+    void travelerWritesKeepOwnershipLockAndSoftDeletion() throws Exception {
+        assertThat(sql("CourseMapper", "findActiveCourseForUpdate")).contains("deleted = 0", "FOR UPDATE");
+        assertThat(sql("CourseMapper", "updateCourse"))
+                .contains("user_id = ?", "course_kind = 'TRAVELER'", "deleted = 0")
+                .doesNotContain("status =", "deleted_at =");
+        assertThat(sql("CourseMapper", "softDeleteCourse"))
+                .contains("UPDATE courses", "SET deleted = 1", "deleted_at = NOW()", "user_id = ?", "course_kind = 'TRAVELER'")
+                .doesNotContain("DELETE FROM");
+    }
+
+    @Test
     void memberQueriesRetainExistingVisibilityAndScopeToTheSessionUser() throws Exception {
         var member = params();
         member.put("currentUserId", 7L);

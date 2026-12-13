@@ -74,6 +74,39 @@ class CourseServiceImplTest {
     }
 
     @Test
+    void viewerUsesOnlyTheTargetAndMemberOnThePublishedQueryWithoutIncrementingViews() {
+        var course = new CourseDetailDto();
+        course.setCourseKind("TRAVELER");
+        course.setUserId(7L);
+        course.setBookmarked(true);
+        when(courseMapper.findCourseDetail(10L, 7L)).thenReturn(course);
+
+        assertThat(service.findViewerState(10L, 7L)).contains(new CourseService.ViewerState(true, true));
+        course.setCourseKind("OFFICIAL");
+        assertThat(service.findViewerState(10L, 7L)).contains(new CourseService.ViewerState(true, false));
+        assertThat(service.findViewerState(11L, 7L)).isEmpty();
+        verify(courseMapper, never()).incrementViews(any());
+        org.mockito.Mockito.verifyNoInteractions(courseStructureService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PUBLISHED", "DRAFT", "HIDDEN"})
+    void travelerEditKeepsOwnerAccessAcrossNonDeletedStatuses(String status) {
+        Course course = activeCourse(10L, 7L);
+        course.setCourseKind("TRAVELER");
+        course.setStatus(status);
+        when(courseMapper.findActiveCourse(10L)).thenReturn(course);
+
+        assertThat(service.getCourseForEdit(10L, 7L, SupportedLanguage.KOREAN).getStatus()).isEqualTo(status);
+        assertThatThrownBy(() -> service.getCourseForEdit(10L, 8L, SupportedLanguage.KOREAN))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                        assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> service.getCourseForEdit(11L, 7L, SupportedLanguage.KOREAN))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                        assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
     void publicDetailReusesSanitizingAndItineraryWithoutIncreasingViews() {
         var course = new CourseDetailDto();
         course.setContent("<p>공개 본문</p><script>ignored()</script>");

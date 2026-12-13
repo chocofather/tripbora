@@ -17,7 +17,7 @@ record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort
     private static final Pattern DECIMAL = Pattern.compile("[0-9]+");
 
     static CourseCatalogQuery parse(MultiValueMap<String, String> parameters) {
-        parameters.forEach(CourseCatalogQuery::validateParameter);
+        parameters.forEach((name, values) -> validateParameter(PARAMETERS, name, values));
         String kind = parameters.getOrDefault(KIND, List.of("OFFICIAL")).get(0);
         if (!"OFFICIAL".equals(kind) && !"TRAVELER".equals(kind)) {
             throw new InvalidParameter(KIND, "INVALID_VALUE");
@@ -32,8 +32,8 @@ record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort
                 (int) positiveDecimal(page, Integer.MAX_VALUE, PAGE));
     }
 
-    private static void validateParameter(String name, List<String> values) {
-        if (!PARAMETERS.contains(name)) {
+    private static void validateParameter(Set<String> allowed, String name, List<String> values) {
+        if (!allowed.contains(name)) {
             throw new InvalidParameter("query", "UNKNOWN_PARAMETER");
         }
         if (values.size() != 1) {
@@ -42,6 +42,11 @@ record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort
         if (values.get(0).isBlank()) {
             throw new InvalidParameter(name, "INVALID_VALUE");
         }
+    }
+
+    static int memberPage(MultiValueMap<String, String> parameters) {
+        parameters.forEach((name, values) -> validateParameter(Set.of(PAGE), name, values));
+        return (int) positiveDecimal(parameters.getOrDefault(PAGE, List.of("1")).get(0), Integer.MAX_VALUE, PAGE);
     }
 
     static void rejectQueryParameters(MultiValueMap<String, String> parameters) {

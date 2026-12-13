@@ -24,6 +24,11 @@ public interface CourseService {
     /** 게시·미삭제 코스의 공개 상세 정보만 읽는다. 조회수와 회원별 상태는 건드리지 않는다. */
     Optional<CourseDetailDto> findPublicCourseDetail(Long courseId, SupportedLanguage requestedLanguage);
 
+    /** 공개 코스의 로그인 회원 상태만 조회한다. 조회수와 저장 상태를 변경하지 않는다. */
+    Optional<ViewerState> findViewerState(Long courseId, Long userId);
+
+    record ViewerState(boolean bookmarked, boolean owned) {}
+
     CourseEditDto getCourseForEdit(Long courseId, Long userId,
                                    SupportedLanguage requestedLanguage);
 

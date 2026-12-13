@@ -1,7 +1,6 @@
 package com.tripbora.controller.user;
 
 import com.tripbora.config.i18n.SupportedLanguage;
-import com.tripbora.dto.BoardListDto;
 import com.tripbora.dto.MyPageCommentPageDto;
 import com.tripbora.dto.MyPageBookmarkPageDto;
 import com.tripbora.dto.MyPageProfileDto;
@@ -40,7 +39,6 @@ import java.util.Set;
 @RequestMapping("/mypage")
 public class MyPageController {
 
-    private static final int POSTS_PAGE_SIZE = 10;
     private static final Set<String> POST_FILTER_TYPES =
             Set.of("all", "question", "tip", "course");
 
@@ -64,18 +62,12 @@ public class MyPageController {
                         @RequestParam(defaultValue = "1") int page,
                         Model model) {
         String safeType = normalizePostFilter(type);
-        int safePage = Math.max(page, 1);
-        Long userId = userDetails.getId();
+        var posts = boardService.getMyPostsPage(userDetails.getId(), safeType, page);
 
-        List<BoardListDto> posts = boardService.getBoardListByUserId(
-                userId, safeType, safePage, POSTS_PAGE_SIZE);
-        int totalCount = boardService.getBoardCountByUserId(userId, safeType);
-        int totalPages = (int) Math.ceil((double) totalCount / POSTS_PAGE_SIZE);
-
-        model.addAttribute("posts", posts);
+        model.addAttribute("posts", posts.posts());
         model.addAttribute("type", safeType);
-        model.addAttribute("currentPage", safePage);
-        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("currentPage", posts.currentPage());
+        model.addAttribute("totalPages", posts.totalPages());
         model.addAttribute("pageTitle", message("mypage.posts.pageTitle"));
         return "mypage/posts";
     }

@@ -15,7 +15,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class MyPageCommentService {
 
-    private static final int PAGE_SIZE = 10;
+    public static final int PAGE_SIZE = 10;
     private static final Set<String> COMMENT_TYPES =
             Set.of("all", "destination", "post", "course");
 

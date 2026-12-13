@@ -71,6 +71,10 @@ public class MissingEmailAccountFilter extends OncePerRequestFilter {
             return;
         }
 
+        if (CourseMemberApiSecurity.respondIfMatched(request, response,
+                CourseMemberApiSecurity.Rejection.EMAIL_VERIFICATION_REQUIRED)) {
+            return;
+        }
         if (wantsJson(request)) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.setContentType("application/json;charset=UTF-8");

@@ -15,5 +15,7 @@ public class MyPageCommentDto {
     private boolean reply;
     private Long targetId;
     private String targetTitle;
+    // 내 댓글 활동을 유지하면서 공개 가능한 코스에만 v1 이동 링크를 제공한다.
+    private boolean targetPublished;
     private String postType;
 }

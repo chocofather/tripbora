@@ -1,6 +1,6 @@
 = Phase 05 — 여행 코스 REST API 전환
 
-분석 기준은 독립 DEV 클론의 `refactor/tripbora-2.0` · `e268f450`이다. link:phase04-architecture.adoc[승인된 ADR]과 link:phase04-openapi.json[공개 코스 OpenAPI]를 따른다. 공개 코스 상세와 목록 필터 선택값을 이번 Phase 05에서 구현한다. 인증이 필요한 조회와 변경 요청은 전환 계획에 포함한다.
+분석 기준은 독립 DEV 클론의 `refactor/tripbora-2.0` · `e268f450`이다. link:phase04-architecture.adoc[승인된 ADR]과 link:phase04-openapi.json[공개 코스 OpenAPI]를 따른다. Phase 05 공개 읽기와 회원 전용 읽기 경계를 기록한다. 변경 요청은 기능별 승인 후 진행한다.
 
 == 기존 경로와 전환 대응
 
@@ -36,7 +36,7 @@
 
 | `GET /courses/new`, `/courses/{id}/edit` HTML · `POST /courses/new`, `/courses/{id}/edit`, `/courses/{id}/delete` 폼
 | `course/write`, `course/edit`, 일정·테마·표지 fragment, `course-write.js`, `course-themes.js`, `course-cover.js`, `course-location.js`. 로그인·CSRF 및 여행자 소유권 확인. 기존 바인딩, 제목·본문 정화, 일정 순서/범위·여행지와 국가 검증, 활성 테마·표지 검증을 사용한다. 등록은 게시, 수정은 잠금·구조와 테마 교체·이미지 교체, 삭제는 soft delete다. `CourseStructureService`와 `CourseThemeService`에는 기존 저장 트랜잭션이 전파된다.
-| 이후 읽기 전용 편집 모델과 등록·수정·삭제 계약을 구체화한다. 본문과 메타데이터, multipart 표지의 실패·복구부터 검증한다.
+| 소유자 편집 조회는 `GET /api/v1/courses/{courseId}/edit`로 제공한다. 등록·수정·삭제와 multipart 파일 처리 이행은 별도 검증 후 진행한다.
 
 | `GET /api/search`, `GET /api/search/regions` JSON · `POST /api/upload/editor-image` multipart/JSON · 공개 `/images/**`, 지도 링크 및 `/uploads/course/cover/**` 등 이미지 GET
 | 코스 편집의 여행지·지역 자동완성, 에디터 이미지, 직접 입력 일정 지도 버튼. `DestinationSearchController`, `EditorImageUploadApi`, `CourseCoverStorageService`, 기존 지도 URL 계산과 공개 정적 매핑을 사용한다. 표지 저장 실패·rollback 시 신규 파일을 정리하고 수정 commit 뒤 기존 표지를 정리한다.
@@ -46,13 +46,13 @@
 | 로그인·CSRF · 답글 대상과 공개 코스, 수정·삭제 소유권, 좋아요 대상 확인. 댓글과 최대 3장 첨부·번역 캐시·삭제/숨김 정책을 기존 서비스 트랜잭션이 처리한다.
 | 기존 API 유지. 쓰기 이행 시 이미지 정리, 동일 댓글·좋아요 재시도, 정책 분기를 검증한다.
 
-| `POST`/`DELETE /bookmarks/courses/{courseId}` · `GET /mypage/bookmarks` HTML · `GET /mypage/posts` HTML
-| 상세 북마크·내 글. 로그인·CSRF, 공개 코스 확인 및 회원별 데이터. 상세의 현재 북마크/소유 상태는 MVC에서 얻는다.
-| 북마크 쓰기 경로를 재사용한다. 개인화 상세와 편집 권한은 이후 별도의 인증 조회 설계에서 다룬다.
+| `POST`/`DELETE /bookmarks/courses/{courseId}` · `GET /mypage/bookmarks`, `GET /mypage/posts`, `GET /mypage/comments` HTML
+| 상세 북마크·내 글·댓글 이력. 로그인·CSRF, 공개 코스 확인 및 회원별 데이터. 상세의 현재 북마크/소유 상태는 MVC에서 얻는다.
+| `GET /api/v1/courses/{courseId}/viewer`와 `GET /api/v1/me/courses` 하위의 내 코스·북마크·댓글 읽기를 제공한다. 기존 북마크 변경·댓글 변경 경로는 유지한다.
 
 | `GET /travel-plans?sourceCourseId=...` HTML · `GET /travel-plans/course-template?sourceCourseId=...` JSON · `POST /travel-plans` 폼 또는 XHR JSON
 | `course-plan-create.js`와 가져오기 모달. `TravelPlanController`/서비스가 로그인, 공개 원본과 일정 복사, 세션 생성 토큰 및 중복 생성 방지를 관리한다. 원본 조회수를 올리지 않는다.
-| 일정 도메인의 기존 API와 토큰을 재사용한다. 공개 코스 상세에 토큰이나 가져오기 쓰기를 포함하지 않는다.
+| `GET /api/v1/courses/{courseId}/plan-preview`는 기존 서비스로 공개 원본 요약만 읽는다. 세션 토큰을 발급하는 기존 JSON과 여행계획 생성은 기존 흐름에서 수행한다.
 
 | `GET /admin/courses`, `/admin/courses/new`, `/admin/courses/{id}/edit`, `/admin/courses/{id}/preview` HTML · `POST /admin/courses`, `/admin/courses/{id}/edit` 폼
 | `AdminCourseController` · `OfficialCourseAdminService`. ADMIN과 CSRF, 공식 코스 구분, 게시/초안, 표지·일정·테마 트랜잭션을 관리한다. 미리보기는 공개 상세와 별개이며 조회수를 올리지 않는다.
@@ -110,6 +110,125 @@ Phase 08~10의 페이지 전환 전까지 기존 MVC·Thymeleaf·CSS/JS 및 cano
 기존 여행자 상세의 공개 작성자 프로필 링크는 HTML의 링크값을 확인했다. API는 공개 표시 이름을 제공하므로 Phase 08~10 화면 전환 전에 프로필 이동을 별도로 검증한다. 지도 링크는 목적지 URL을 비교했으며 외부 사이트에는 접속하지 않았다.
 
 실제 비공개·초안·삭제 코스, 탈퇴 작성자 및 소개 본문의 삽입 이미지는 확인할 표본이 없어 미검증으로 둔다. 미존재 ID의 404와 기존 격리 테스트는 각각 기록한다. 목록의 실제 다중 페이지·조회수 동률 같은 앞선 미검증 항목과 Phase 04 전체 완료 보류를 유지한다.
+
+[[phase05-member-course-reads]]
+== Phase 05 회원 전용 코스 읽기
+
+기준은 `refactor/tripbora-2.0`의 `3a7d269e`다. 같은 오리진의 Spring Security 세션에서 회원을 확인하고, 계약에 정의된 GET 여섯 개만 허용한다. 요청에서 조회 대상 회원 ID나 소유 상태를 입력받지 않는다. 모든 정의된 응답에 `Cache-Control: no-store, private`를 적용하고 성공에는 기존 언어 선택의 `Content-Language`를 제공한다.
+
+[cols="2,3,4",options="header"]
+|===
+| 신규 GET 경로
+| 기존 서비스 / 대응 기능
+| 접근 범위
+
+| `/api/v1/courses/{courseId}/edit`
+| `CourseService.getCourseForEdit` · 기존 편집 폼
+| 삭제되지 않은 여행자 코스 소유자. 게시·초안·숨김 상태를 기존 서비스처럼 처리한다. 비소유자는 관리자도 403이며, 공식·삭제·미존재 코스는 404다. 본문은 기존 정화 결과를 편집용으로 유지하며 표지·썸네일은 확인된 공개 URL만 반환한다. 일정 복원에 필요한 Day ID와 목적지 ID를 문자열로 전달한다. 활성 테마 선택값은 기존 공개 필터를 사용한다.
+
+| `/api/v1/courses/{courseId}/viewer`
+| `CourseMapper.findCourseDetail`의 회원별 북마크와 상세 서비스의 소유 정책 · 기존 상세 개인화
+| 게시·미삭제 코스의 세션 회원 본인 상태 두 값만 반환한다. 공식 코스는 소유 상태가 false다. 조회수는 변경하지 않는다.
+
+| `/api/v1/courses/{courseId}/plan-preview`
+| `CourseService.getCourseForPlan` · 기존 모달의 공개 원본 읽기
+| 게시·미삭제 코스 제목·지역·기간. 기존 미리보기의 한국어 지역 기준을 유지한다. 세션 토큰 발급과 여행계획 저장은 기존 가져오기 흐름에 둔다.
+
+| `/api/v1/me/courses`
+| `BoardService.getMyPostsPage` · `/mypage/posts?type=course`
+| 세션 회원의 미삭제 여행자 코스. 본인의 초안·숨김을 포함하며 기존 마이페이지와 목록 및 집계 서비스를 공유한다.
+
+| `/api/v1/me/courses/bookmarks`
+| `MyPageBookmarkService.getBookmarks` · `/mypage/bookmarks?section=community&type=course`
+| 세션 회원의 코스 북마크 중 게시·미삭제 대상. 기존 정렬, 공식 작성자 표시, 탈퇴 표시 정책을 사용한다.
+
+| `/api/v1/me/courses/comments`
+| `MyPageCommentService.getMyComments` · `/mypage/comments?type=course`
+| 세션 회원의 미삭제 코스 댓글 이력. 댓글의 대상이 비공개로 전환되면 본인 미리보기는 유지하고 대상 ID·제목·이동 URL은 가린다. 기존 HTML의 처리 범위는 유지한다.
+|===
+
+마이페이지 세 API는 기존 크기 10과 페이지 순서를 사용한다. 빈 결과는 기존처럼 전체 페이지 0이며 범위 초과 요청은 빈 페이지로 제공한다. 미정의·중복 쿼리, 잘못된 ID·페이지는 400이다. 세션이 없으면 HTML 리다이렉트나 로그인 복귀 기록 대신 401 problem을 반환한다. 권한·계정 정책으로 접근이 막히면 403 problem을 반환한다. 없는 코스와 공개 범위를 벗어난 viewer·plan-preview는 동일한 404다. 기존 계정 제한·이메일 인증·탈퇴 필터의 판정과 세션 정리·만료 처리는 유지한다. 기존 HTML·OAuth2·CSRF 정책은 해당 경로에서 계속 적용된다. 코스 읽기 핸들러는 조회수, 세션 생성 토큰, 코스 및 여행계획을 변경하지 않는다.
+
+기존 공개 목록·상세·필터와 코스 댓글 및 번역의 JSON은 재사용한다. 북마크 생성·해제, 코스·댓글 변경, 파일 저장, 관리자 공식 코스·콘텐츠 처리, 여행계획 생성은 기존 경로와 별도 쓰기 작업에 둔다. `GET /travel-plans/course-template`과 `/travel-plans?sourceCourseId=...`는 세션을 변경하므로 신규 읽기 전환 여부와 구분한다.
+
+=== 구현 검증 기록
+
+`compileJava`, `git diff --check` 및 공개 OpenAPI 연산·스키마의 기준 커밋 대조를 통과했다. DB를 사용하지 않는 전체 관련 회귀는 426건 중 425건 통과했다. `MyPageControllerTest.profileFormShowsCurrentValuesAndIncludesCsrf`의 `/js/mypage-profile.js` 경로 단언 실패는 변경 전 `3a7d269e`에서도 재현됐다. 최종 OpenAPI와 세션·OAuth2를 포함한 집중 검증은 96건 통과(신규 회원 API 23건 포함), 코스 JavaScript는 47건 통과했다.
+
+[[phase05-member-live-validation]]
+=== 2026-12-14 8181 회원 전용 읽기 검증
+
+사용자가 최신 코드로 재빌드한 독립 8181의 `dev-20261212t203855z-3c391cd9` 복제본에서 확인했다. 검증 기준은 `3a7d269e`와 회원 전용 읽기 작업 트리다.
+
+[cols="1,3",options="header"]
+|===
+| 검증 항목
+| 결과
+
+| 비로그인 계약
+| 6개 경로에 기본 Accept, JSON, HTML 요청을 한 번씩 보내 총 18건을 대조했다. 모두 `401 UNAUTHENTICATED`, `application/problem+json`, `Cache-Control: no-store, private`였다. 리다이렉트와 신규 세션 쿠키 발급이 관찰되지 않았다.
+
+| 공개 API 회귀
+| OpenAPI로 공개 응답 32건을 검증했다. 기존 목록과 공식·여행자 2종 × 5개 언어의 카드 10개 조건, 5개 언어의 국가·테마 선택값, 공식 1개 및 여행자 11개의 공개 상세와 목록 간 식별자·제목·종류·상세 링크를 대조했다. 기존 HTML 상세는 조회수를 증가시키므로 이번 요청에서 호출하지 않았다.
+
+| 로그인·OAuth2·CSRF 경계
+| 비로그인 마이페이지 및 기존 편집 HTML은 로그인 화면으로 이동했다. 로그인 폼의 CSRF 입력이 존재했고, CSRF 없이 보낸 로그인·로그아웃 POST는 각각 403이었다. Google·Kakao·Naver의 8181 OAuth2 진입 경로는 승인 코드 방식의 제공자 인증 주소로 302를 반환했다. 외부 리다이렉트는 따라가지 않았다.
+|===
+
+사용자가 승인된 소유자 테스트 계정으로 8181에 정상 로그인하고 GET 전용 `verify-signed-in.js`를 실행했다. 다음은 사용자 브라우저의 실행 결과다.
+
+[cols="1,3",options="header"]
+|===
+| 검증 항목
+| 결과
+
+| 응답 계약과 캐시
+| OpenAPI 대조 17/17, `Cache-Control: no-store, private` 17/17, `userId` 파라미터 조작 차단 6/6이 통과했다. 실패는 0건이었다.
+
+| 편집 권한과 데이터
+| 공개 여행자 코스의 편집 조회는 소유자 200, 해당 계정이 소유하지 않은 코스는 403, 공식 코스 편집은 404였다. 소유 코스의 제목·본문·표지·테마·국가 선택값·날짜별 일정 등 스크립트의 비교 항목이 모두 기존 편집 화면과 일치했다.
+
+| 마이페이지
+| 내 코스 6개, 북마크 1개, 댓글 3개가 기존 마이페이지의 대응 목록과 일치했다.
+
+| 여행계획 미리보기
+| 반복 호출의 응답이 일치했고, 응답에 생성 토큰이 없었으며 조회수가 증가하지 않았다.
+|===
+
+관리자 세션, 실제 초안·숨김·삭제 코스의 접근 권한, 비공개 댓글 대상의 정보 차단, 반복 미리보기 시 서버 내부 세션 상태 비변경은 미검증으로 유지한다. 정상 로그아웃과 OAuth2 콜백도 미검증이다. 기존 격리 테스트 결과와 마이페이지 프로필 JS 경로 검증 실패 1건을 유지한다.
+
+=== 사용자 실행용 회원 전용 DEV 검증
+
+독립 클론에서 기존 복제본과 외부 로컬 설정을 확인한 후 사용자가 재빌드한다. 비로그인 요청이 401 problem과 비공유 캐시 헤더를 반환하는지 먼저 확인한다.
+
+[source,powershell]
+----
+cd C:\Users\cjg03\IdeaProjects\TripBora-refactor
+.\dev\refactor\dev.ps1 Up -Replica dev-20261212t203855z-3c391cd9
+curl.exe -i 'http://localhost:8181/api/v1/me/courses'
+----
+
+같은 8181의 브라우저에서 테스트 회원으로 로그인하고 DevTools Network 또는 Console에서 아래처럼 상태·헤더를 확인한다. `courseId`는 해당 회원 소유의 기존 여행자 코스 ID로 치환한다. 브라우저의 기존 로그인 세션을 사용하므로 인증정보를 복사할 필요가 없다.
+
+[source,javascript]
+----
+const courseId = 'OWNER_COURSE_ID';
+for (const path of [
+  '/api/v1/me/courses',
+  '/api/v1/me/courses/bookmarks',
+  '/api/v1/me/courses/comments',
+  `/api/v1/courses/${courseId}/edit`,
+  `/api/v1/courses/${courseId}/viewer`,
+  `/api/v1/courses/${courseId}/plan-preview`
+]) {
+  const response = await fetch(path, { headers: { Accept: 'application/json' } });
+  console.log(path, response.status, response.headers.get('cache-control'));
+}
+----
+
+* 본인·일반 비소유자·관리자 세션에서 편집 접근 차이와 공개 viewer의 각 회원별 북마크를 확인한다. `?userId=...`를 붙이면 400이어야 한다. 여러 계정의 실제 내 글·북마크·댓글 결과는 각각 기존 마이페이지와 대조한다.
+* 이미 존재하는 초안·숨김·삭제 표본이 있으면 공개 상세·viewer·plan-preview의 404와 소유자 편집 허용 여부를 비교한다. 댓글 이력에서 비공개 대상 정보가 null인지 확인한다. 표본이 없으면 미검증으로 기록한다.
+* 공개 상세의 조회수와 기존 모달을 기준으로 plan-preview 반복 호출이 증가·생성 토큰 발급을 유발하지 않는지 확인한다. 실제 계정 교차 테스트, 소셜 로그인과 프록시/캐시 경계는 독립 DEV 검증에 남겨 둔다.
 
 == 사용자 실행용 독립 DEV 검증
 

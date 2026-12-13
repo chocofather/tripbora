@@ -254,10 +254,9 @@ class MyPageControllerTest {
 
     @Test
     void userAndAdminCanOpenPostsUsingOnlyTheirPrincipalId() throws Exception {
-        when(boardService.getBoardListByUserId(7L, "all", 1, 10)).thenReturn(List.of());
-        when(boardService.getBoardCountByUserId(7L, "all")).thenReturn(0);
-        when(boardService.getBoardListByUserId(99L, "all", 1, 10)).thenReturn(List.of());
-        when(boardService.getBoardCountByUserId(99L, "all")).thenReturn(0);
+        var empty = new BoardService.MyPostsPage(List.of(), 1, 0, 0);
+        when(boardService.getMyPostsPage(7L, "all", 1)).thenReturn(empty);
+        when(boardService.getMyPostsPage(99L, "all", 1)).thenReturn(empty);
 
         mockMvc.perform(get("/mypage/posts")
                         .param("userId", "999")
@@ -272,10 +271,8 @@ class MyPageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("mypage/posts"));
 
-        verify(boardService).getBoardListByUserId(7L, "all", 1, 10);
-        verify(boardService).getBoardCountByUserId(7L, "all");
-        verify(boardService).getBoardListByUserId(99L, "all", 1, 10);
-        verify(boardService).getBoardCountByUserId(99L, "all");
+        verify(boardService).getMyPostsPage(7L, "all", 1);
+        verify(boardService).getMyPostsPage(99L, "all", 1);
     }
 
     @Test
@@ -283,14 +280,15 @@ class MyPageControllerTest {
         CustomUserDetails member = principal(7L, UserRole.USER);
 
         for (String type : List.of("all", "question", "tip", "course")) {
+            when(boardService.getMyPostsPage(7L, type, 1))
+                    .thenReturn(new BoardService.MyPostsPage(List.of(), 1, 0, 0));
             mockMvc.perform(get("/mypage/posts")
                             .param("type", type)
                             .with(user(member)))
                     .andExpect(status().isOk())
                     .andExpect(model().attribute("type", type));
 
-            verify(boardService).getBoardListByUserId(7L, type, 1, 10);
-            verify(boardService).getBoardCountByUserId(7L, type);
+            verify(boardService).getMyPostsPage(7L, type, 1);
         }
 
         mockMvc.perform(get("/mypage/posts")
@@ -299,13 +297,16 @@ class MyPageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("type", "all"));
 
-        verify(boardService, times(2)).getBoardListByUserId(7L, "all", 1, 10);
-        verify(boardService, times(2)).getBoardCountByUserId(7L, "all");
+        verify(boardService, times(2)).getMyPostsPage(7L, "all", 1);
     }
 
     @Test
-    void postsCorrectsNonPositivePageAndKeepsTheFixedPageSize() throws Exception {
+    void postsKeepsThePageCorrectedByTheSharedService() throws Exception {
         CustomUserDetails member = principal(7L, UserRole.USER);
+
+        var empty = new BoardService.MyPostsPage(List.of(), 1, 0, 0);
+        when(boardService.getMyPostsPage(7L, "question", 0)).thenReturn(empty);
+        when(boardService.getMyPostsPage(7L, "tip", -3)).thenReturn(empty);
 
         mockMvc.perform(get("/mypage/posts")
                         .param("type", "question")
@@ -322,8 +323,8 @@ class MyPageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("currentPage", 1));
 
-        verify(boardService).getBoardListByUserId(7L, "question", 1, 10);
-        verify(boardService).getBoardListByUserId(7L, "tip", 1, 10);
+        verify(boardService).getMyPostsPage(7L, "question", 0);
+        verify(boardService).getMyPostsPage(7L, "tip", -3);
     }
 
     @Test
@@ -333,8 +334,8 @@ class MyPageControllerTest {
                 boardItem(12L, "post", "TIP", "부산 여행 팁", 31),
                 boardItem(13L, "course", null, "서울 당일치기 코스", 52)
         );
-        when(boardService.getBoardListByUserId(7L, "all", 1, 10)).thenReturn(posts);
-        when(boardService.getBoardCountByUserId(7L, "all")).thenReturn(12);
+        when(boardService.getMyPostsPage(7L, "all", 1))
+                .thenReturn(new BoardService.MyPostsPage(posts, 1, 2, 12));
 
         mockMvc.perform(get("/mypage/posts")
                         .with(user(principal(7L, UserRole.USER))))
@@ -362,8 +363,8 @@ class MyPageControllerTest {
 
     @Test
     void postsShowsEmptyStateWhenThereAreNoResults() throws Exception {
-        when(boardService.getBoardListByUserId(7L, "question", 1, 10)).thenReturn(List.of());
-        when(boardService.getBoardCountByUserId(7L, "question")).thenReturn(0);
+        when(boardService.getMyPostsPage(7L, "question", 1))
+                .thenReturn(new BoardService.MyPostsPage(List.of(), 1, 0, 0));
 
         mockMvc.perform(get("/mypage/posts")
                         .param("type", "question")
@@ -382,8 +383,8 @@ class MyPageControllerTest {
     @Test
     void postsPaginationKeepsTheSelectedFilter() throws Exception {
         BoardListDto item = boardItem(12L, "post", "QUESTION", "두 번째 페이지 질문", 3);
-        when(boardService.getBoardListByUserId(7L, "question", 2, 10)).thenReturn(List.of(item));
-        when(boardService.getBoardCountByUserId(7L, "question")).thenReturn(12);
+        when(boardService.getMyPostsPage(7L, "question", 2))
+                .thenReturn(new BoardService.MyPostsPage(List.of(item), 2, 2, 12));
 
         mockMvc.perform(get("/mypage/posts")
                         .param("type", "question")

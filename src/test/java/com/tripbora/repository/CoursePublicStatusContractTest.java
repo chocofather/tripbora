@@ -30,6 +30,18 @@ class CoursePublicStatusContractTest {
     }
 
     @Test
+    void memberQueriesRetainExistingVisibilityAndScopeToTheSessionUser() throws Exception {
+        var member = params();
+        member.put("currentUserId", 7L);
+        assertThat(sql("CourseMapper", "findCourseDetail", member))
+                .contains("c.deleted = 0", "c.status = 'PUBLISHED'", "b.user_id = ?", "b.target_type = 'COURSE'");
+        assertThat(sql("CourseMapper", "findActiveCourse", member))
+                .contains("c.deleted = 0").doesNotContain("c.status = 'PUBLISHED'");
+        assertThat(sql("MyPageCommentMapper", "findMyComments", member))
+                .contains("cc.user_id = ?", "cc.deleted = 0", "c.deleted = 0", "(c.status = 'PUBLISHED') AS targetPublished");
+    }
+
+    @Test
     void publicSearchSitemapBookmarksAndCommentsRequirePublished() throws Exception {
         for (String[] query : List.of(
                 new String[]{"GlobalSearchMapper", "search"},

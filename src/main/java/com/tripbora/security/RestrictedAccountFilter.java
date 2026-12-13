@@ -105,6 +105,10 @@ public class RestrictedAccountFilter extends OncePerRequestFilter {
 
     private void blockRequest(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
+        if (CourseMemberApiSecurity.respondIfMatched(request, response,
+                CourseMemberApiSecurity.Rejection.ACCOUNT_RESTRICTED)) {
+            return;
+        }
         String accept = request.getHeader("Accept");
         if (accept != null && accept.contains("application/json")) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);

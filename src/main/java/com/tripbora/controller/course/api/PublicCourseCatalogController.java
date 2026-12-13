@@ -1,6 +1,5 @@
 package com.tripbora.controller.course.api;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseDetailDto;
@@ -162,13 +161,13 @@ public class PublicCourseCatalogController {
     }
 
     @ExceptionHandler(CourseCatalogQuery.InvalidParameter.class)
-    public ResponseEntity<Problem> invalidParameter(CourseCatalogQuery.InvalidParameter error) {
+    public ResponseEntity<CourseApiProblem> invalidParameter(CourseCatalogQuery.InvalidParameter error) {
         return problem(HttpStatus.BAD_REQUEST, "잘못된 요청", "INVALID_INPUT",
-                List.of(new Violation(error.field, error.code)));
+                List.of(new CourseApiProblem.Violation(error.field, error.code)));
     }
 
     @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Problem> internalError(RuntimeException error) {
+    public ResponseEntity<CourseApiProblem> internalError(RuntimeException error) {
         if (error instanceof AuthenticationException || error instanceof AccessDeniedException) {
             throw error;
         }
@@ -176,14 +175,8 @@ public class PublicCourseCatalogController {
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류", "INTERNAL_ERROR", null);
     }
 
-    private static ResponseEntity<Problem> problem(HttpStatus status, String title, String code, List<Violation> violations) {
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-                .body(new Problem("about:blank", title, status.value(), code, violations));
+    private static ResponseEntity<CourseApiProblem> problem(HttpStatus status, String title, String code,
+                                                            List<CourseApiProblem.Violation> violations) {
+        return CourseApiProblem.response(CacheControl.noStore(), status, title, code, violations);
     }
-
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Problem(String type, String title, int status, String code, List<Violation> violations) {}
-
-    public record Violation(String field, String code) {}
 }

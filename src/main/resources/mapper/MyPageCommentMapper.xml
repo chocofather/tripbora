@@ -14,6 +14,7 @@
             CASE WHEN dc.parent_comment_id IS NOT NULL THEN 1 ELSE 0 END AS reply,
             dc.destination_id AS targetId,
             dt.name AS targetTitle,
+            TRUE AS targetPublished,
             CAST(NULL AS CHAR) AS postType
         FROM destination_comments dc
         JOIN destinations d ON d.id = dc.destination_id
@@ -33,6 +34,7 @@
             CASE WHEN pc.parent_comment_id IS NOT NULL THEN 1 ELSE 0 END AS reply,
             pc.post_id AS targetId,
             p.title AS targetTitle,
+            TRUE AS targetPublished,
             p.post_type AS postType
         FROM post_comments pc
         JOIN user_posts p ON p.id = pc.post_id
@@ -51,6 +53,7 @@
             CASE WHEN cc.parent_comment_id IS NOT NULL THEN 1 ELSE 0 END AS reply,
             cc.course_id AS targetId,
             c.title AS targetTitle,
+            (c.status = 'PUBLISHED') AS targetPublished,
             CAST(NULL AS CHAR) AS postType
         FROM course_comments cc
         JOIN courses c ON c.id = cc.course_id
@@ -75,6 +78,7 @@
             my_comments.reply,
             my_comments.targetId,
             my_comments.targetTitle,
+            my_comments.targetPublished,
             my_comments.postType
         FROM (
             <include refid="unifiedMyCommentSelect"/>

@@ -114,6 +114,13 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<ViewerState> findViewerState(Long courseId, Long userId) {
+        return Optional.ofNullable(courseMapper.findCourseDetail(courseId, userId))
+                .map(course -> new ViewerState(course.isBookmarked(), isOwnedTraveler(course, userId)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public CourseDetailDto getCourseForPlan(Long courseId) {
         CourseDetailDto course = courseId == null || courseId <= 0 ? null
                 : courseMapper.findCourseDetail(courseId, null);
@@ -139,8 +146,12 @@ public class CourseServiceImpl implements CourseService {
         course.setRepresentativeImageUrl(representativeImage(course.getCoverImageUrl(), days));
         boolean official = "OFFICIAL".equals(course.getCourseKind());
         if (official) course.setTranslationAvailable(false);
-        course.setMyCourse(!official && currentUserId != null && Objects.equals(course.getUserId(), currentUserId));
+        course.setMyCourse(isOwnedTraveler(course, currentUserId));
         return course;
+    }
+
+    private boolean isOwnedTraveler(CourseDetailDto course, Long userId) {
+        return !"OFFICIAL".equals(course.getCourseKind()) && userId != null && Objects.equals(course.getUserId(), userId);
     }
 
     @Override

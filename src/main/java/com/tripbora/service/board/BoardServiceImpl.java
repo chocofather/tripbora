@@ -5,6 +5,7 @@ import com.tripbora.repository.board.BoardMapper;
 import com.tripbora.service.course.CourseThemeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Locale;
@@ -45,6 +46,16 @@ public class BoardServiceImpl implements BoardService {
                 "all",
                 null
         );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MyPostsPage getMyPostsPage(Long userId, String type, int page) {
+        int currentPage = Math.max(page, 1);
+        var posts = getBoardListByUserId(userId, type, currentPage, MY_POSTS_PAGE_SIZE);
+        int totalCount = getBoardCountByUserId(userId, type);
+        int totalPages = (int) Math.ceil((double) totalCount / MY_POSTS_PAGE_SIZE);
+        return new MyPostsPage(posts, currentPage, totalPages, totalCount);
     }
 
     @Override

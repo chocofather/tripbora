@@ -70,6 +70,18 @@ class BoardServiceImplTest {
     }
 
     @Test
+    void myPostsPageUsesTheSameAuthorFiltersAndFixedPageSize() {
+        org.mockito.Mockito.when(boardMapper.countBoardByUserId(7L, "course", null)).thenReturn(11);
+
+        var page = service.getMyPostsPage(7L, "course", 0);
+
+        org.assertj.core.api.Assertions.assertThat(page.currentPage()).isEqualTo(1);
+        org.assertj.core.api.Assertions.assertThat(page.totalPages()).isEqualTo(2);
+        org.assertj.core.api.Assertions.assertThat(page.totalCount()).isEqualTo(11);
+        verify(boardMapper).findBoardListByUserId(7L, "course", null, 0L, BoardService.MY_POSTS_PAGE_SIZE);
+    }
+
+    @Test
     void profileQuestionFilterUsesDedicatedAuthorQueryAndPagination() {
         service.getBoardListByUserId(7L, "QUESTION", 2, 10);
 

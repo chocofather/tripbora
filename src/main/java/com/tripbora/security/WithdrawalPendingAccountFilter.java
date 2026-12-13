@@ -104,6 +104,10 @@ public class WithdrawalPendingAccountFilter extends OncePerRequestFilter {
 
     private void blockRequest(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
+        if (CourseMemberApiSecurity.respondIfMatched(request, response,
+                CourseMemberApiSecurity.Rejection.WITHDRAWAL_PENDING)) {
+            return;
+        }
         if (wantsJson(request)) {
             respondForbidden(response, "WithdrawalPending");
             return;
@@ -116,6 +120,10 @@ public class WithdrawalPendingAccountFilter extends OncePerRequestFilter {
             throws IOException {
         boolean json = wantsJson(request);
         ExpiredWithdrawalResponse.endSession(request, response);
+        if (CourseMemberApiSecurity.respondIfMatched(request, response,
+                CourseMemberApiSecurity.Rejection.WITHDRAWAL_EXPIRED)) {
+            return;
+        }
         if (json) {
             respondForbidden(response, "WithdrawalExpired");
             return;

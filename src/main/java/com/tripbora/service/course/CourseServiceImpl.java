@@ -40,6 +40,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 @Service
@@ -102,6 +103,13 @@ public class CourseServiceImpl implements CourseService {
         }
 
         return prepareDetail(courseId, course, currentUserId, requestedLanguage);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CourseDetailDto> findPublicCourseDetail(Long courseId, SupportedLanguage requestedLanguage) {
+        return Optional.ofNullable(courseMapper.findCourseDetail(courseId, null))
+                .map(course -> prepareDetail(courseId, course, null, requestedLanguage));
     }
 
     @Override

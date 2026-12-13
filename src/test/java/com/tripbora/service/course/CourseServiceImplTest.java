@@ -74,6 +74,33 @@ class CourseServiceImplTest {
     }
 
     @Test
+    void publicDetailReusesSanitizingAndItineraryWithoutIncreasingViews() {
+        var course = new CourseDetailDto();
+        course.setContent("<p>공개 본문</p><script>ignored()</script>");
+        course.setCourseKind("TRAVELER");
+        course.setTitleSourceLanguage("ko");
+        var stop = new CourseStopDto();
+        stop.setName("저장 일정");
+        when(courseMapper.findCourseDetail(10L, null)).thenReturn(course);
+        when(courseMapper.findCourseStops(10L)).thenReturn(List.of(stop));
+
+        var result = service.findPublicCourseDetail(10L, SupportedLanguage.ENGLISH).orElseThrow();
+        assertThat(result.getContent()).isEqualTo("<p>공개 본문</p>");
+        assertThat(result.getDays().get(0).getItems()).containsExactly(stop);
+        assertThat(result.isTranslationAvailable()).isTrue();
+        assertThat(result.isMyCourse()).isFalse();
+        verify(courseMapper, never()).incrementViews(10L);
+    }
+
+    @Test
+    void publicDetailStopsBeforeReadingItineraryWhenThePublicMapperFindsNothing() {
+        assertThat(service.findPublicCourseDetail(10L, SupportedLanguage.KOREAN)).isEmpty();
+        verify(courseMapper).findCourseDetail(10L, null);
+        verify(courseMapper, never()).incrementViews(10L);
+        org.mockito.Mockito.verifyNoInteractions(courseStructureService);
+    }
+
+    @Test
     void officialDetailNeverOffersTravelerControlsOrTranslation() {
         CourseDetailDto detail = new CourseDetailDto();
         detail.setCourseKind("OFFICIAL"); detail.setUserId(5L);

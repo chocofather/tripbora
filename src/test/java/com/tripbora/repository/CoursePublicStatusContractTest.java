@@ -23,6 +23,13 @@ class CoursePublicStatusContractTest {
     }
 
     @Test
+    void publicDetailAlsoRequiresNotDeletedAndOmitsTheViewerBookmarkJoin() throws Exception {
+        assertThat(sql("CourseMapper", "findCourseDetail")).contains("c.deleted = 0", "c.status = 'PUBLISHED'")
+                .doesNotContain("FROM bookmarks");
+        assertThat(sql("CourseMapper", "incrementViews")).contains("deleted = 0", "status = 'PUBLISHED'");
+    }
+
+    @Test
     void publicSearchSitemapBookmarksAndCommentsRequirePublished() throws Exception {
         for (String[] query : List.of(
                 new String[]{"GlobalSearchMapper", "search"},

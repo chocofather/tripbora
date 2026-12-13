@@ -14,6 +14,7 @@ import com.tripbora.dto.CourseCatalogPage;
 import com.tripbora.dto.CourseThemeDto;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.course.CourseCatalogService;
+import com.tripbora.service.course.CourseService;
 import com.tripbora.service.recommend.RandomRecommendService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
@@ -56,6 +57,7 @@ class PublicCourseCatalogApiTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @MockitoBean CourseCatalogService catalog;
+    @MockitoBean CourseService courses;
     @MockitoBean RandomRecommendService recommendations;
     @MockitoBean CustomLoginSuccessHandler login;
     @MockitoBean CustomLogoutSuccessHandler logout;

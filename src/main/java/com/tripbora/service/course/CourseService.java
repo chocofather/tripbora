@@ -9,6 +9,7 @@ import com.tripbora.dto.HomePopularCourseDto;
 import com.tripbora.dto.CourseThemeDto;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface CourseService {
     /** 공개 코스의 일정 복사 전용 조회. 조회수나 원본 코스를 변경하지 않는다. */
@@ -19,6 +20,9 @@ public interface CourseService {
     /** STOP 이름은 요청 언어로 바꿔 담는다. 코스 제목·소개·작성자는 원문 그대로 둔다. */
     CourseDetailDto getCourseDetail(Long courseId, Long currentUserId,
                                     SupportedLanguage requestedLanguage);
+
+    /** 게시·미삭제 코스의 공개 상세 정보만 읽는다. 조회수와 회원별 상태는 건드리지 않는다. */
+    Optional<CourseDetailDto> findPublicCourseDetail(Long courseId, SupportedLanguage requestedLanguage);
 
     CourseEditDto getCourseForEdit(Long courseId, Long userId,
                                    SupportedLanguage requestedLanguage);

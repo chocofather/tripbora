@@ -1,10 +1,14 @@
 package com.tripbora.controller.course.api;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.tripbora.config.WebConfig;
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.CourseCardDto;
+import com.tripbora.dto.CourseDetailDto;
+import com.tripbora.dto.CourseStopDto;
+import com.tripbora.dto.CourseThemeDto;
 import com.tripbora.service.course.CourseCatalogService;
+import com.tripbora.service.course.CourseService;
+import com.tripbora.web.CourseUrls;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
@@ -18,10 +22,12 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.net.URI;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 
@@ -30,17 +36,21 @@ import java.util.Locale;
 @RestController
 public class PublicCourseCatalogController {
     public static final String API_PREFIX = "/api/v1";
-    public static final String PATH = API_PREFIX + "/courses";
+    public static final String PATH = API_PREFIX + CourseUrls.LIST;
+    public static final String DETAIL_PATH = PATH + "/{courseId}";
+    public static final String FILTERS_PATH = PATH + "/filters";
 
     private final CourseCatalogService catalog;
+    private final CourseService courses;
     private final MessageSource messages;
-    private final URI publicSite;
+    private final CoursePublicMedia media;
 
-    public PublicCourseCatalogController(CourseCatalogService catalog, MessageSource messages,
+    public PublicCourseCatalogController(CourseCatalogService catalog, CourseService courses, MessageSource messages,
                                          @Value("${seo.site-base-url:}") String publicSiteBaseUrl) {
         this.catalog = catalog;
+        this.courses = courses;
         this.messages = messages;
-        this.publicSite = parseUri(publicSiteBaseUrl.strip());
+        this.media = new CoursePublicMedia(publicSiteBaseUrl);
     }
 
     @GetMapping(path = PATH, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -48,72 +58,103 @@ public class PublicCourseCatalogController {
             @RequestParam MultiValueMap<String, String> parameters, Locale locale) {
         CourseCatalogQuery query = CourseCatalogQuery.parse(parameters);
         var result = catalog.browse(query.kind(), query.countryId(), query.themeId(), query.sort(), query.page());
-        var language = SupportedLanguage.fromLocale(locale).orElse(SupportedLanguage.KOREAN);
+        var language = language(locale);
         var items = result.getCourses().stream().map(card -> summary(card, language.getLocale())).toList();
         var paging = new CourseCatalogResponse.Paging(query.page(), result.getCurrentPage(),
                 CourseCatalogService.PAGE_SIZE, result.getTotalCount(), result.getTotalPages());
         var filters = new CourseCatalogResponse.Filters(result.getKind(), publicId(result.getCountryId()),
                 publicId(result.getThemeId()), result.getSort());
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.CONTENT_LANGUAGE, language.getLanguageTag())
-                .body(new CourseCatalogResponse(items, paging, filters));
+        return ok(new CourseCatalogResponse(items, paging, filters), language);
+    }
+
+    @GetMapping(path = DETAIL_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> getPublicCourseDetail(@PathVariable String courseId,
+            @RequestParam MultiValueMap<String, String> parameters, Locale locale) {
+        CourseCatalogQuery.rejectQueryParameters(parameters);
+        long id = CourseCatalogQuery.requiredPublicId(courseId, "courseId");
+        var language = language(locale);
+        var detail = courses.findPublicCourseDetail(id, language);
+        if (detail.isEmpty()) {
+            return problem(HttpStatus.NOT_FOUND, "여행 코스를 찾을 수 없습니다.", "NOT_FOUND", null);
+        }
+        return ok(detail(detail.get(), language.getLocale()), language);
+    }
+
+    @GetMapping(path = FILTERS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<CourseFilterOptionsResponse> listPublicCourseFilterOptions(
+            @RequestParam MultiValueMap<String, String> parameters, Locale locale) {
+        CourseCatalogQuery.rejectQueryParameters(parameters);
+        var language = language(locale);
+        var countries = courses.getCourseCountries(language).stream()
+                .map(country -> new CourseFilterOptionsResponse.Country(publicId(country.getId()), country.getRegionName()))
+                .toList();
+        return ok(new CourseFilterOptionsResponse(countries, themes(courses.getCourseThemes())), language);
+    }
+
+    private CourseDetailResponse detail(CourseDetailDto course, Locale locale) {
+        boolean official = "OFFICIAL".equals(course.getCourseKind());
+        String detailUrl = CourseUrls.detail(course.getId());
+        String image = course.getRepresentativeImageUrl();
+        var days = course.getDays().stream()
+                .map(day -> new CourseDetailResponse.Day(day.getDayNumber(), day.getTitle(),
+                        day.getItems().stream().map(this::stop).toList()))
+                .toList();
+        return new CourseDetailResponse(publicId(course.getId()), course.getTitle(), course.getCourseKind(),
+                publicAuthorName(course.getCourseKind(), course.getNickname(), course.isWriterWithdrawn(), locale),
+                official ? course.getSummary() : null, official ? null : media.filterContent(course.getContent(), detailUrl),
+                media.isPublicImage(image) && !CourseCatalogService.FALLBACK_IMAGE_URL.equals(image) ? image : null,
+                course.getCountryNames(), course.getRegionSummary(), themes(course.getThemes()), course.getDayCount(),
+                course.getDurationLabel(), course.getViews(), instant(course.getCreatedAt()), instant(course.getUpdatedAt()),
+                detailUrl, course.isTranslationAvailable() ? CourseUrls.translation(course.getId()) : null, days);
+    }
+
+    private CourseDetailResponse.Stop stop(CourseStopDto stop) {
+        String destinationId = publicId(stop.getDestinationId());
+        boolean publicImage = destinationId != null && media.isPublicImage(stop.getImageUrl());
+        String image = publicImage ? stop.getImageUrl()
+                : destinationId == null ? null : CourseCatalogService.FALLBACK_IMAGE_URL;
+        return new CourseDetailResponse.Stop(destinationId, destinationId == null ? null : "/destinations/" + destinationId,
+                stop.getItemType(), stop.getVisitOrder(), stop.getName(), stop.getStartTime(),
+                stop.getMemo(), stop.getShortDescription(), stop.getLocationLabel(), image,
+                publicImage && stop.isImageNoDerivatives(), stop.getGoogleMapsUrl());
     }
 
     private CourseCatalogResponse.CourseSummary summary(CourseCardDto card, Locale locale) {
-        var themes = card.getThemes().stream()
-                .map(theme -> new CourseCatalogResponse.ThemeSummary(theme.getId().toString(), theme.getCode(), theme.getName()))
-                .toList();
         String storedImage = card.getRepresentativeImageUrl();
-        boolean publicImage = isPublicImage(storedImage);
+        boolean publicImage = media.isPublicImage(storedImage);
         String image = publicImage ? storedImage : CourseCatalogService.FALLBACK_IMAGE_URL;
         return new CourseCatalogResponse.CourseSummary(card.getId().toString(), card.getTitle(), card.getCourseKind(),
-                publicAuthorName(card, locale), image, publicImage && card.isImageNoDerivatives(),
-                card.getCountryNames(), card.getRegionSummary(), themes, card.getDayCount(),
+                publicAuthorName(card.getCourseKind(), card.getNickname(), card.isWriterWithdrawn(), locale),
+                image, publicImage && card.isImageNoDerivatives(),
+                card.getCountryNames(), card.getRegionSummary(), themes(card.getThemes()), card.getDayCount(),
                 card.getDurationLabel(), card.getViews(), card.getDetailUrl());
     }
 
-    private String publicAuthorName(CourseCardDto card, Locale locale) {
-        // 기존 코스 카드의 표기와 동일하게 공식 코스 및 탈퇴 작성자의 내부 닉네임을 가린다.
-        if ("OFFICIAL".equals(card.getCourseKind())) {
+    private String publicAuthorName(String kind, String nickname, boolean withdrawn, Locale locale) {
+        if ("OFFICIAL".equals(kind)) {
             return "TripBora";
         }
-        if (card.isWriterWithdrawn()) {
-            return messages.getMessage("member.withdrawn", null, locale);
-        }
-        return card.getNickname();
+        return withdrawn ? messages.getMessage("member.withdrawn", null, locale) : nickname;
     }
 
-    private boolean isPublicImage(String value) {
-        URI image = parseUri(value);
-        if (image == null || image.getRawQuery() != null || image.getRawFragment() != null) {
-            return false;
-        }
-        String path = image.getRawPath();
-        // 브라우저나 서버가 다시 해석할 수 있는 경로 표현은 공개 URL로 내보내지 않는다.
-        if (path == null || !path.startsWith("/") || path.endsWith("/") || path.contains("%")
-                || path.contains(";") || !path.equals(image.normalize().getRawPath())
-                || !WebConfig.isPublicImagePath(path)) {
-            return false;
-        }
-        if (!image.isAbsolute()) {
-            return value.startsWith("/") && !value.startsWith("//");
-        }
-        return publicSite != null && image.getUserInfo() == null && image.getHost() != null
-                && ("https".equalsIgnoreCase(image.getScheme()) || "http".equalsIgnoreCase(image.getScheme()))
-                && image.getScheme().equalsIgnoreCase(publicSite.getScheme())
-                && image.getHost().equalsIgnoreCase(publicSite.getHost()) && port(image) == port(publicSite);
+    private static List<CourseCatalogResponse.ThemeSummary> themes(List<CourseThemeDto> themes) {
+        return themes.stream()
+                .map(theme -> new CourseCatalogResponse.ThemeSummary(publicId(theme.getId()), theme.getCode(), theme.getName()))
+                .toList();
     }
 
-    private static int port(URI url) {
-        return url.getPort() != -1 ? url.getPort() : "https".equalsIgnoreCase(url.getScheme()) ? 443 : 80;
+    private static Instant instant(Timestamp value) {
+        return value == null ? null : value.toInstant();
     }
 
-    private static URI parseUri(String value) {
-        try {
-            return value == null || value.isBlank() ? null : URI.create(value);
-        } catch (IllegalArgumentException ignored) {
-            return null;
-        }
+    private static SupportedLanguage language(Locale locale) {
+        return SupportedLanguage.fromLocale(locale).orElse(SupportedLanguage.KOREAN);
+    }
+
+    private static <T> ResponseEntity<T> ok(T body, SupportedLanguage language) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_LANGUAGE, language.getLanguageTag())
+                .body(body);
     }
 
     private static String publicId(Long id) {
@@ -131,7 +172,7 @@ public class PublicCourseCatalogController {
         if (error instanceof AuthenticationException || error instanceof AccessDeniedException) {
             throw error;
         }
-        log.error("공개 코스 목록 조회 실패 ({}).", error.getClass().getSimpleName());
+        log.error("공개 코스 조회 실패 ({}).", error.getClass().getSimpleName());
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류", "INTERNAL_ERROR", null);
     }
 

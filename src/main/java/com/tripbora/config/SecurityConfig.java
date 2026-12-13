@@ -100,7 +100,8 @@ public class SecurityConfig {
         http.authorizeHttpRequests(auth -> auth
 
                         // v1 경로는 기존 /api/** 공개 규칙보다 먼저 메서드별로 제한한다.
-                        .requestMatchers(HttpMethod.GET, PublicCourseCatalogController.PATH).permitAll()
+                        .requestMatchers(HttpMethod.GET, PublicCourseCatalogController.PATH,
+                                PublicCourseCatalogController.DETAIL_PATH, PublicCourseCatalogController.FILTERS_PATH).permitAll()
                         .requestMatchers(PublicCourseCatalogController.API_PREFIX,
                                 PublicCourseCatalogController.API_PREFIX + "/**").denyAll()
 

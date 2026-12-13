@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "TripBora Phase 04 — 공개 코스 목록 계약",
-    "version": "0.1.0-review",
-    "description": "ADR-04-01~06의 조건부 승인 방향을 반영한 구현 전 계약이다. Phase 05 첫 작업 착수는 별도 사용자 승인을 받는다. 기존 HTML과 API 계약을 유지한다."
+    "title": "TripBora — 공개 코스 읽기 API 계약",
+    "version": "0.2.0",
+    "description": "ADR-04-01~06의 설계를 바탕으로 한 Phase 05 공개 목록·상세·필터 계약이다. 기존 HTML과 API 계약을 유지한다."
   },
   "tags": [
     {
@@ -219,6 +219,238 @@
             "headers": {
               "Cache-Control": {
                 "$ref": "#/components/headers/NoStore"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/{courseId}": {
+      "get": {
+        "operationId": "getPublicCourseDetail",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "공개 코스 상세 조회",
+        "security": [],
+        "description": "게시·미삭제 코스만 반환한다. 익명과 로그인 사용자의 공개 응답은 같다. 조회수는 저장값을 읽으며 이 GET은 증가시키지 않는다. 기존 HTML 상세 화면의 조회수 집계는 유지한다. 제목·소개·요약과 직접 입력 일정은 원문이다. 기존 언어 정책으로 여행지 이름·지역·국가 및 탈퇴 작성자 표시를 결정한다. 쿼리 매개변수는 받지 않는다.",
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "path",
+            "required": true,
+            "description": "양의 signed 64비트 10진 문자열 ID. 범위·형식 위반은 INVALID_INPUT의 courseId INVALID_VALUE.",
+            "schema": {
+              "$ref": "#/components/schemas/PublicId"
+            }
+          },
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "description": "기존 Spring 언어 협상과 원문 대체 정책을 따른다. 웹의 유효한 언어 쿠키가 우선하며 모바일은 헤더를 사용한다.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "ko"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "기존 공개 상세 화면을 렌더링하는 코스와 날짜별 일정 정보.",
+            "headers": {
+              "Content-Language": {
+                "description": "Spring이 선택한 표시 언어. 번역이 없는 필드는 기존 대체 규칙을 적용한다.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "ko",
+                    "en",
+                    "ja",
+                    "zh-CN",
+                    "zh-TW"
+                  ]
+                },
+                "required": true
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 ID 또는 미정의 쿼리.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "잘못된 요청",
+                  "status": 400,
+                  "code": "INVALID_INPUT",
+                  "violations": [
+                    {
+                      "field": "query",
+                      "code": "UNKNOWN_PARAMETER"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "존재하지 않거나 공개 조회할 수 없는 코스. 비공개·임시·숨김·삭제 구분을 노출하지 않는다.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "여행 코스를 찾을 수 없습니다.",
+                  "status": 404,
+                  "code": "NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "처리 중 예상하지 못한 오류.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "서버 오류",
+                  "status": 500,
+                  "code": "INTERNAL_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/courses/filters": {
+      "get": {
+        "operationId": "listPublicCourseFilterOptions",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "공개 코스 목록의 필터 선택값",
+        "security": [],
+        "description": "기존 /courses 화면과 같은 국가와 활성 테마를 같은 순서로 반환한다. 국가명은 기존 지역 기준값 언어 정책을 따른다. 결과 건수에 따라 옵션을 바꾸지 않으며 쿼리 매개변수는 받지 않는다.",
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "description": "기존 Spring 언어 협상과 원문 대체 정책을 따른다. 웹의 유효한 언어 쿠키가 우선하며 모바일은 헤더를 사용한다.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "ko"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "기존 목록 화면의 국가와 테마 선택값.",
+            "headers": {
+              "Content-Language": {
+                "description": "Spring이 선택한 표시 언어. 번역이 없는 필드는 기존 대체 규칙을 적용한다.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "ko",
+                    "en",
+                    "ja",
+                    "zh-CN",
+                    "zh-TW"
+                  ]
+                },
+                "required": true
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseFilterOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 ID 또는 미정의 쿼리.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "잘못된 요청",
+                  "status": 400,
+                  "code": "INVALID_INPUT",
+                  "violations": [
+                    {
+                      "field": "query",
+                      "code": "UNKNOWN_PARAMETER"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "처리 중 예상하지 못한 오류.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/NoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "서버 오류",
+                  "status": 500,
+                  "code": "INTERNAL_ERROR"
+                }
               }
             }
           }
@@ -506,6 +738,293 @@
           "title",
           "status",
           "code"
+        ],
+        "additionalProperties": false
+      },
+      "CourseDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PublicId"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "OFFICIAL",
+              "TRAVELER"
+            ]
+          },
+          "authorDisplayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "공식 코스는 서비스 표시명, 공개 여행자 코스는 공개 닉네임, 탈퇴한 여행자 코스는 선택 언어의 탈퇴 문구. 공개 표시 이름을 제공할 수 없는 경우 null."
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "공식 코스 공개 요약. 여행자 코스는 null."
+          },
+          "contentHtml": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "기존 Jsoup 정화 정책을 거친 여행자 코스 소개. 공개가 확인되지 않은 파일 참조는 제거한다. 공식 코스는 null."
+          },
+          "representativeImageUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "공개 상세 대표 이미지. 미설정·기본 대체 이미지 또는 공개 경로 검증 실패 시 null."
+          },
+          "countryNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "regionSummary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "themes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThemeSummary"
+            }
+          },
+          "dayCount": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int32"
+          },
+          "durationLabel": {
+            "type": "string",
+            "description": "기존 상세 화면의 일정 기간 문구."
+          },
+          "views": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int32",
+            "description": "현재 저장된 조회수. 이 요청으로 증가하지 않는다."
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "detailUrl": {
+            "type": "string",
+            "format": "uri-reference",
+            "description": "기존 상세 URL."
+          },
+          "translationUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri-reference",
+            "description": "번역 표시 조건에 맞을 때 기존 JSON 번역 경로. 호출은 사용자가 번역을 선택할 때만 수행한다."
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseDetailDay"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "authorDisplayName",
+          "summary",
+          "contentHtml",
+          "representativeImageUrl",
+          "countryNames",
+          "regionSummary",
+          "themes",
+          "dayCount",
+          "durationLabel",
+          "views",
+          "createdAt",
+          "updatedAt",
+          "detailUrl",
+          "translationUrl",
+          "days"
+        ],
+        "additionalProperties": false
+      },
+      "CourseDetailDay": {
+        "type": "object",
+        "properties": {
+          "dayNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseDetailStop"
+            }
+          }
+        },
+        "required": [
+          "dayNumber",
+          "title",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "CourseDetailStop": {
+        "type": "object",
+        "properties": {
+          "destinationId": {
+            "$ref": "#/components/schemas/NullablePublicId"
+          },
+          "destinationUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri-reference"
+          },
+          "itemType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "visitOrder": {
+            "type": "integer",
+            "minimum": 1,
+            "format": "int32"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startTime": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "memo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shortDescription": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locationLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "연결된 여행지의 공개 이미지. 이미지가 없으면 기존 대체 이미지 URL을 쓰며 직접 입력 일정은 null."
+          },
+          "imageNoDerivatives": {
+            "type": "boolean"
+          },
+          "googleMapsUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          }
+        },
+        "required": [
+          "destinationId",
+          "destinationUrl",
+          "itemType",
+          "visitOrder",
+          "name",
+          "startTime",
+          "memo",
+          "shortDescription",
+          "locationLabel",
+          "imageUrl",
+          "imageNoDerivatives",
+          "googleMapsUrl"
+        ],
+        "additionalProperties": false
+      },
+      "CourseFilterOptions": {
+        "type": "object",
+        "properties": {
+          "countries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseFilterCountry"
+            }
+          },
+          "themes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThemeSummary"
+            }
+          }
+        },
+        "required": [
+          "countries",
+          "themes"
+        ],
+        "additionalProperties": false
+      },
+      "CourseFilterCountry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PublicId"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ],
         "additionalProperties": false
       }

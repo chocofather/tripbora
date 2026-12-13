@@ -1,0 +1,136 @@
+= Phase 05 — 여행 코스 REST API 전환
+
+분석 기준은 독립 DEV 클론의 `refactor/tripbora-2.0` · `e268f450`이다. link:phase04-architecture.adoc[승인된 ADR]과 link:phase04-openapi.json[공개 코스 OpenAPI]를 따른다. 공개 코스 상세와 목록 필터 선택값을 이번 Phase 05에서 구현한다. 인증이 필요한 조회와 변경 요청은 전환 계획에 포함한다.
+
+== 기존 경로와 전환 대응
+
+[cols="2,4,3",options="header"]
+|===
+| 기존 경로와 형식
+| 호출 화면·업무 정책·저장 경계
+| 이번 처리 및 후속 전환
+
+| `GET /courses` HTML · `GET /api/v1/courses` JSON
+| `CourseCatalogController` · `course/list` · 카드 fragment · `course-catalog-filters.js`. `CourseCatalogService.browse`와 `CourseCatalogMapper`가 종류·국가·테마 교집합, 최신/조회수 정렬, 페이지 보정, 공개·게시·미삭제 및 공식·탈퇴 작성자 표시를 처리한다.
+| 기존 목록과 v1을 유지한다. 새 `GET /api/v1/courses/filters`는 HTML이 쓰는 국가와 활성 테마의 원래 순서를 제공한다.
+
+| `GET /courses/{id}` HTML
+| `CourseController` · `course/detail` · `course-detail.js`. `CourseServiceImpl.getCourseDetail`에서 기존 조회수 증가와 상세 조회가 한 트랜잭션이다. `CourseMapper`가 게시·미삭제를 제한하고 HTML은 canonical, 구조화 데이터, 소유자 메뉴와 북마크 상태를 조립한다.
+| `GET /api/v1/courses/{courseId}`를 추가한다. 일정과 공개 문구만 반환하며 조회수는 읽는다. 현재 HTML 방문 단위의 집계를 유지한다.
+
+| `GET /course/{id}`, `/course/write`, `/course/{id}/edit`, `/course/{id}/translation` 301 · `POST /course/write`, `/course/{id}/edit`, `/course/{id}/delete` 307
+| `LegacyCourseController`. 기존 query/deep link와 canonical 경로, POST 메서드를 보존한다.
+| 전환 후에도 호환 경로로 추적한다. POST를 재전송하는 복구 규칙을 추가하지 않는다.
+
+| `GET /courses/{id}/translation` JSON
+| `user-post-translation.js` · `CourseTranslationController` · 번역 서비스와 `CourseMapper`. 원문 언어와 공개 여부를 검사한다. 요청 시 번역 기록·쿼터·제공자 호출이 발생할 수 있다. 기존 200/202·`Retry-After`·오류 계약을 사용한다.
+| 기존 API를 재사용한다. 상세 DTO의 `translationUrl`은 표시 조건을 만족할 때만 제공한다. 사용자 선택으로만 요청한다.
+
+| `GET /course-comments?courseId`, `/course-comments/page?courseId&page&size&sort`, `/course-comments/{commentId}/location?courseId` JSON
+| `course-comments.js`와 댓글 deep link. `CourseCommentServiceImpl`의 읽기 트랜잭션과 `CourseCommentMapper`의 공개 코스 확인, 스레드·답글 순서, 삭제/숨김/탈퇴 표시, 댓글 위치 계산을 사용한다. 페이지 요청과 위치 응답의 시작값이 다르며 로그인하면 회원별 상태도 포함한다.
+| 기존 API를 재사용한다. 댓글 전환 단계에서 공개 필드와 내 좋아요·소유 상태를 검토한다.
+
+| `GET /course-comments/{commentId}/translation` JSON
+| 댓글 번역 UI·`ContentTranslationService`. 공개 소스 여부, 분량, 한도, 비동기 처리와 재시도를 관리한다.
+| 기존 API 재사용. 자동 요청을 추가하지 않는다.
+
+| `GET /courses/new`, `/courses/{id}/edit` HTML · `POST /courses/new`, `/courses/{id}/edit`, `/courses/{id}/delete` 폼
+| `course/write`, `course/edit`, 일정·테마·표지 fragment, `course-write.js`, `course-themes.js`, `course-cover.js`, `course-location.js`. 로그인·CSRF 및 여행자 소유권 확인. 기존 바인딩, 제목·본문 정화, 일정 순서/범위·여행지와 국가 검증, 활성 테마·표지 검증을 사용한다. 등록은 게시, 수정은 잠금·구조와 테마 교체·이미지 교체, 삭제는 soft delete다. `CourseStructureService`와 `CourseThemeService`에는 기존 저장 트랜잭션이 전파된다.
+| 이후 읽기 전용 편집 모델과 등록·수정·삭제 계약을 구체화한다. 본문과 메타데이터, multipart 표지의 실패·복구부터 검증한다.
+
+| `GET /api/search`, `GET /api/search/regions` JSON · `POST /api/upload/editor-image` multipart/JSON · 공개 `/images/**`, 지도 링크 및 `/uploads/course/cover/**` 등 이미지 GET
+| 코스 편집의 여행지·지역 자동완성, 에디터 이미지, 직접 입력 일정 지도 버튼. `DestinationSearchController`, `EditorImageUploadApi`, `CourseCoverStorageService`, 기존 지도 URL 계산과 공개 정적 매핑을 사용한다. 표지 저장 실패·rollback 시 신규 파일을 정리하고 수정 commit 뒤 기존 표지를 정리한다.
+| 기존 검색·업로드와 정적 경로를 소비한다. 공개 조회에서 별도 업로드·파일 읽기 프록시를 추가하지 않는다.
+
+| `POST /course-comments` multipart · `PUT /course-comments/{commentId}` JSON · `DELETE /course-comments/{commentId}` · `POST`/`DELETE /course-comments/{commentId}/likes`
+| 로그인·CSRF · 답글 대상과 공개 코스, 수정·삭제 소유권, 좋아요 대상 확인. 댓글과 최대 3장 첨부·번역 캐시·삭제/숨김 정책을 기존 서비스 트랜잭션이 처리한다.
+| 기존 API 유지. 쓰기 이행 시 이미지 정리, 동일 댓글·좋아요 재시도, 정책 분기를 검증한다.
+
+| `POST`/`DELETE /bookmarks/courses/{courseId}` · `GET /mypage/bookmarks` HTML · `GET /mypage/posts` HTML
+| 상세 북마크·내 글. 로그인·CSRF, 공개 코스 확인 및 회원별 데이터. 상세의 현재 북마크/소유 상태는 MVC에서 얻는다.
+| 북마크 쓰기 경로를 재사용한다. 개인화 상세와 편집 권한은 이후 별도의 인증 조회 설계에서 다룬다.
+
+| `GET /travel-plans?sourceCourseId=...` HTML · `GET /travel-plans/course-template?sourceCourseId=...` JSON · `POST /travel-plans` 폼 또는 XHR JSON
+| `course-plan-create.js`와 가져오기 모달. `TravelPlanController`/서비스가 로그인, 공개 원본과 일정 복사, 세션 생성 토큰 및 중복 생성 방지를 관리한다. 원본 조회수를 올리지 않는다.
+| 일정 도메인의 기존 API와 토큰을 재사용한다. 공개 코스 상세에 토큰이나 가져오기 쓰기를 포함하지 않는다.
+
+| `GET /admin/courses`, `/admin/courses/new`, `/admin/courses/{id}/edit`, `/admin/courses/{id}/preview` HTML · `POST /admin/courses`, `/admin/courses/{id}/edit` 폼
+| `AdminCourseController` · `OfficialCourseAdminService`. ADMIN과 CSRF, 공식 코스 구분, 게시/초안, 표지·일정·테마 트랜잭션을 관리한다. 미리보기는 공개 상세와 별개이며 조회수를 올리지 않는다.
+| 관리 경로와 공개 계약을 분리한 채 유지한다. 필요 시 관리자 조회·쓰기 전환을 별도 설계한다.
+
+| `GET /admin/contents` · `POST /admin/contents/{targetType}/{targetId}/hide` 또는 `/restore`
+| `AdminContentModerationController`와 상세 숨김 모달. 보고 사유·ADMIN·CSRF·공개 상태를 관리한다.
+| 공개 v1은 기존 게시·미삭제 조건으로 차단하고 관리 처리는 기존 경로를 사용한다.
+
+| `GET /users/{userId}`, `GET /search`, `GET /sitemap.xml` 및 여행지 연동
+| 기존 공개 프로필·검색·SEO 및 여행지의 연관 코스가 각각의 정책으로 공개 코스를 읽는다. 여행지 삭제 후 코스 STOP 재정렬은 `DestinationService`의 쓰기 트랜잭션과 연계한다. 홈 인기 코스 읽기 서비스는 현재 `HomeController`의 호출 경로에 없다.
+| 주변 도메인의 검색·프로필·SEO 소유권을 유지한다. 현행 기능에 없는 홈 인기 코스 API를 도입하지 않는다.
+
+|===
+
+== 구현 계약과 공개 범위
+
+- 상세는 `CourseServiceImpl.findPublicCourseDetail`의 읽기 트랜잭션에서 기존 `CourseMapper.findCourseDetail(id, null)`과 `prepareDetail`을 사용한다. 게시·미삭제 여부, 기존 일정 전환 fallback, 일자 및 STOP 순서, 여행지·지역·국가 표시, 정화된 소개, 공개 대표 이미지 선택을 공유한다. 공식 코스는 공개 요약과 브랜드 표시만 제공한다.
+- 필터는 기존 목록이 쓰는 `CourseService.getCourseCountries`와 `CourseService.getCourseThemes`에서 공개 국가·활성 테마를 투영한다. 목록 JSON에는 이미 선택값만 담기므로 기존 목록 응답 형식을 유지하면서 옵션을 별도로 제공한다.
+- GET만 v1 보안 규칙에서 허용한다. 양의 signed 64비트 ID를 경로와 DTO에서 문자열로 전달한다. 미정의 query와 ID 형식 오류는 `400 INVALID_INPUT`이다. 공개 범위 밖 코스와 없는 코스는 동일한 `404 NOT_FOUND`를 반환한다. 예외는 기존 `500 INTERNAL_ERROR` 형식을 공유한다. 성공의 `Content-Language`와 전체 응답의 `no-store` 정책은 목록과 같다.
+- 계정 ID·소유/북마크 상태·소스 언어 내부값·일정 저장 행 ID를 직렬화하지 않는다. 공개 여행지 링크와 기존 공개 지도 URL만 제공한다. 정화된 사용자 소개의 파일 참조에는 공개 이미지 매핑과 출처 정책을 적용한다. 브라우저/프록시가 별도로 로드하는 댓글, 회원 메뉴, 인증, 지도 키 설정은 상세 DTO 외의 책임이다.
+
+== 병행 운영과 후속 이행
+
+Phase 08~10의 페이지 전환 전까지 기존 MVC·Thymeleaf·CSS/JS 및 canonical URL과 301/307을 운영한다. v1 상세 반복 호출, Next.js 프리패치·SSR·재시도는 조회수에 포함하지 않는다. 실제 페이지 전환의 선행 조건은 사용자 화면 방문당 기존 집계를 한 번만 수행하는 방법과 중복 방지 검증이다. 인프라 실패 후 기존 화면으로 복귀할 때 이미 집계가 시행된 요청을 다시 실행하지 않는지도 검증한다. 별도의 쓰기 계약이 필요한 경우 사용자 승인 후 결정한다.
+
+공개 작성자 프로필 링크, 로그인/소유자 메뉴, 댓글 인증 상태, 기존 지도·사진·대표 이미지, rich text, URL·메타데이터·구조화 데이터·언어·리다이렉트·CSRF를 기존 화면과 비교한다. 현재 공개 상세에는 회원 내부 ID를 담은 프로필 링크를 제공하지 않는다. 전환 전 공개 식별 계약과 기존 프로필 이동 동등성을 확인한다. 기존 화면으로 동일 URL에서 복귀할 수 있고 전환 검증을 마친 후에만 MVC·템플릿 코드를 소비자별로 정리한다. 실제 브라우저 비교와 파일 출처 표본은 사용자 DEV 검증에 남긴다.
+
+[[phase05-live-validation]]
+== 2026-12-14 8181 실데이터 검증
+
+사용자가 최신 공개 상세·필터 코드로 재빌드한 `dev-20261212t203855z-3c391cd9` 복제본에서 검증했다. 기준은 `refactor/tripbora-2.0`의 `e268f450`과 상세·필터 구현 작업 트리다. 요청 대상은 `http://localhost:8181`로 한정했다.
+
+[cols="1,4",options="header"]
+|===
+| 항목
+| 실제 결과
+
+| 상세 동등성
+| 한국어는 공식 1개(ID `16`)와 여행자 11개 전부, 영어·일본어·중국어 간체·번체는 공식 1개와 여행자 1개씩을 비교했다(20건). 제목, 공개 작성자 표시, 공식 요약, 여행자 소개 HTML, 날짜별 일정·여행지·이미지·지도 링크와 순서가 모두 일치했다. 한국어 12개 코스의 Day 17개와 일정 항목 54개(직접 입력 1개 포함), 지도 링크 54개, 변형 금지 이미지 표시 9건을 확인했다. HTML `lang`과 API `Content-Language`가 일치했다.
+
+| 필터와 목록 회귀
+| 5개 언어에서 국가 61개와 테마 10개의 ID·이름·순서가 기존 화면과 일치했고, 필터에서 기존 언어 쿠키 우선순위를 확인했다. 기본 목록, 공식·여행자 구분, 국가·테마 단독 및 교집합, 최신순·조회수순, 빈 결과와 초과 페이지 보정을 포함한 26조건에서 기존 목록과 카드 순서·표시가 일치했다.
+
+| 이미지 표시
+| 대표·일정 이미지의 고유 URL 31개가 HTTP 200과 `image/jpeg`를 반환했다. Chrome `159.0.8154.58`의 1440px에서 공개 상세 12개를 렌더링했고, 공식·여행자 대표 표본은 360·390·430·768px에서도 확인했다. 20회 렌더링에서 대표 이미지 20개와 일정 이미지 89개가 표시됐으며, 로드 실패와 문서 가로 넘침은 0건이었다. 브라우저에는 확보한 기존 HTML을 재사용해 조회수가 추가 집계되지 않도록 했다.
+
+| 조회수
+| 각 상세 비교에서 v1 GET 두 번 → 기존 HTML GET 한 번 → v1 GET 두 번 순으로 요청했다. 20건 모두 첫 반복에서 증가 0, 기존 상세 방문으로 증가 1, 이후 반복에서 증가 0이었다.
+
+| HTTP·OpenAPI·공개 범위
+| 오류 9건을 포함한 실제 응답 123건에서 상태, 미디어 타입, `no-store`, 성공 응답의 언어 헤더 및 중첩 DTO를 OpenAPI와 대조했다. 잘못된 상세 ID 5개는 `400 INVALID_INPUT`과 `courseId INVALID_VALUE`, 최대 양의 signed 64비트 범위의 미존재 ID는 `404 NOT_FOUND`였다. 새 상세·필터의 미정의 쿼리와 목록 `page=0`도 400이었다. 표본에서 내부 계정 필드·회원별 소유/북마크 상태·비공개 파일 경로는 확인되지 않았다.
+|===
+
+기존 여행자 상세의 공개 작성자 프로필 링크는 HTML의 링크값을 확인했다. API는 공개 표시 이름을 제공하므로 Phase 08~10 화면 전환 전에 프로필 이동을 별도로 검증한다. 지도 링크는 목적지 URL을 비교했으며 외부 사이트에는 접속하지 않았다.
+
+실제 비공개·초안·삭제 코스, 탈퇴 작성자 및 소개 본문의 삽입 이미지는 확인할 표본이 없어 미검증으로 둔다. 미존재 ID의 404와 기존 격리 테스트는 각각 기록한다. 목록의 실제 다중 페이지·조회수 동률 같은 앞선 미검증 항목과 Phase 04 전체 완료 보류를 유지한다.
+
+== 사용자 실행용 독립 DEV 검증
+
+독립 클론에서 기존 복제본·외부 로컬 설정을 확인한 후 사용자가 실행한다. 아래 숫자는 기존 공개 목록에서 확인한 코스 ID다. 여행자 표본은 목록 응답에서 실제 ID를 가져온다.
+
+[source,powershell]
+----
+cd C:\Users\cjg03\IdeaProjects\TripBora-refactor
+.\dev\refactor\dev.ps1 Up -Replica dev-20261212t203855z-3c391cd9
+
+$base = 'http://localhost:8181'
+$id = '16'
+curl.exe -fsS "$base/api/v1/courses"
+curl.exe -fsS "$base/api/v1/courses?kind=TRAVELER"
+curl.exe -fsS -D - -H "Accept-Language: en" "$base/api/v1/courses/filters"
+curl.exe -fsS -D - -H "Accept-Language: en" "$base/api/v1/courses/$id"
+curl.exe -sS -i "$base/api/v1/courses/0"
+curl.exe -sS -i "$base/api/v1/courses/9223372036854775807"
+curl.exe -sS -i "$base/api/v1/courses/filters?kind=OFFICIAL"
+----
+
+- `200`의 DTO와 표시 언어, `400`·`404`의 problem 응답과 `no-store`를 계약과 대조한다. 비공개·초안·삭제 ID는 이미 존재하며 접근 권한이 있는 독립 DEV 증거가 확보될 때만 조회한다. 실데이터가 없으면 미검증으로 기록한다.
+- 같은 코스의 v1 상세를 반복 조회해 카운터가 안정적인지 확인한다. 외부 요청이 없는 상태에서 기존 HTML 상세를 한 번 열고 v1 상세의 저장 조회수가 1 늘었는지 관찰한다. HTML 상세 조회는 실제 집계가 발생한다.
+- 공식과 여행자 각각 브라우저에서 일정, 이미지 링크·표시, 지도 링크, 소개 또는 요약, 댓글·번역 버튼과 다국어를 확인한다. 언어 쿠키가 헤더보다 우선하는 표본도 확인한다. 기존 이미지가 v1 허용 범위와 다른 경우 URL 범주와 화면 영향을 기록한다.

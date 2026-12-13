@@ -27,8 +27,8 @@ record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort
             throw new InvalidParameter(SORT, "INVALID_VALUE");
         }
         String page = parameters.getOrDefault(PAGE, List.of("1")).get(0);
-        return new CourseCatalogQuery(kind, publicId(parameters.getFirst(COUNTRY_ID), COUNTRY_ID),
-                publicId(parameters.getFirst(THEME_ID), THEME_ID), sort,
+        return new CourseCatalogQuery(kind, optionalPublicId(parameters.getFirst(COUNTRY_ID), COUNTRY_ID),
+                optionalPublicId(parameters.getFirst(THEME_ID), THEME_ID), sort,
                 (int) positiveDecimal(page, Integer.MAX_VALUE, PAGE));
     }
 
@@ -44,10 +44,17 @@ record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort
         }
     }
 
-    private static Long publicId(String value, String field) {
-        if (value == null) {
-            return null;
+    static void rejectQueryParameters(MultiValueMap<String, String> parameters) {
+        if (!parameters.isEmpty()) {
+            throw new InvalidParameter("query", "UNKNOWN_PARAMETER");
         }
+    }
+
+    private static Long optionalPublicId(String value, String field) {
+        return value == null ? null : requiredPublicId(value, field);
+    }
+
+    static long requiredPublicId(String value, String field) {
         if (value.startsWith("0")) {
             throw new InvalidParameter(field, "INVALID_VALUE");
         }

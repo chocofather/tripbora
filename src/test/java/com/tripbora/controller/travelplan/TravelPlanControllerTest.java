@@ -1,8 +1,11 @@
 package com.tripbora.controller.travelplan;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tripbora.config.CustomLoginSuccessHandler;
 import com.tripbora.config.CustomLogoutSuccessHandler;
 import com.tripbora.config.SecurityConfig;
+import com.tripbora.controller.course.api.CourseTravelPlanController;
+import com.tripbora.dto.CourseDetailDto;
 import com.tripbora.dto.TravelPlanDayDetailDto;
 import com.tripbora.dto.TravelPlanDetailDto;
 import com.tripbora.dto.TravelPlanListItemDto;
@@ -14,6 +17,7 @@ import com.tripbora.model.TravelPlanMember;
 import com.tripbora.model.TravelPlanRole;
 import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
+import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.travelplan.TravelPlanAccessNotice;
@@ -21,18 +25,28 @@ import com.tripbora.service.travelplan.TravelPlanConflictException;
 import com.tripbora.service.travelplan.TravelPlanInvitationService;
 import com.tripbora.service.travelplan.TravelPlanService;
 import com.tripbora.service.travelplan.TravelPlanValidationException;
+import com.tripbora.service.user.CustomUserDetailsService;
+import com.tripbora.service.user.MissingEmailRegistrationService;
+import com.tripbora.service.user.SocialLoginLinkService;
+import com.tripbora.service.user.UserSanctionService;
+import com.tripbora.service.user.WithdrawalGraceService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -46,10 +60,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
+import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -58,15 +77,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * 방 생성 폼과 처리. 검증은 Service 가 하고 Controller 는 바인딩과 오류 표시만 맡는다.
  */
-@WebMvcTest(TravelPlanController.class)
-@Import(SecurityConfig.class)
+@WebMvcTest({TravelPlanController.class, CourseTravelPlanController.class})
+@Import({SecurityConfig.class, CustomUserDetailsService.class, CustomLoginSuccessHandler.class, CustomLogoutSuccessHandler.class})
 class TravelPlanControllerTest {
 
     private static final String START = "2026-09-01";
     private static final String END = "2026-09-03";
+    private static final String COURSE_PLAN_API = "/api/v1/courses/9/travel-plans";
 
     @Autowired
     private MockMvc mockMvc;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @MockitoBean
     private TravelPlanService travelPlanService;
@@ -85,11 +107,180 @@ class TravelPlanControllerTest {
     private com.tripbora.service.travelplan.TravelPlanDeleteService
             travelPlanDeleteService;
     @MockitoBean
-    private CustomLoginSuccessHandler customLoginSuccessHandler;
-    @MockitoBean
-    private CustomLogoutSuccessHandler customLogoutSuccessHandler;
-    @MockitoBean
     private UserMapper userMapper;
+    @MockitoBean
+    private UserSanctionService userSanctionService;
+    @MockitoBean
+    private WithdrawalGraceService withdrawalGraceService;
+    @MockitoBean
+    private SocialLoginLinkService socialLoginLinkService;
+    @MockitoBean
+    private MissingEmailRegistrationService missingEmailRegistrationService;
+
+    @Test
+    void jsonCreationRequiresMemberSessionAndCsrf() throws Exception {
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, "unused"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, "unused").with(user(member())))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("INVALID_CSRF"));
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, "unused").with(user(member())).with(csrf().useInvalidToken()))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("INVALID_CSRF"));
+        verify(travelPlanService, never()).createPlan(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void issuedTokenSharesTheCreatedPlanBetweenJsonAndExistingModal() throws Exception {
+        var session = new MockHttpSession();
+        String token = issueCoursePlanToken(session);
+        when(travelPlanService.createPlan(7L, "제목", LocalDate.parse(START), LocalDate.parse(END), "나", 9L))
+                .thenReturn(9007199254740993L);
+
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token).session(session).with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isCreated()).andExpect(header().string("Location", "/travel-plans/9007199254740993"))
+                .andExpect(header().string("Cache-Control", "no-store, private"))
+                .andExpect(jsonPath("$.id").value("9007199254740993"));
+        mockMvc.perform(post("/travel-plans").session(session).with(user(member())).with(csrf())
+                        .header("X-Requested-With", "XMLHttpRequest").accept(MediaType.APPLICATION_JSON)
+                        .param("sourceCourseId", "9").param("creationToken", token).param("title", "제목")
+                        .param("startDate", START).param("endDate", END).param("displayName", "나"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.redirectUrl").value("/travel-plans/9007199254740993"));
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token).session(session).with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value("9007199254740993"));
+        verify(travelPlanService).createPlan(7L, "제목", LocalDate.parse(START), LocalDate.parse(END), "나", 9L);
+    }
+
+    @Test
+    void jsonCreationBindsTokenToSessionMemberAndSourceCourse() throws Exception {
+        var session = new MockHttpSession();
+        String token = issueCoursePlanToken(session);
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token).with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token).session(session).with(user(plainMember())).with(csrf().asHeader()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.violations[0].field").value("sourceCourseId"));
+        mockMvc.perform(jsonCoursePlan("/api/v1/courses/10/travel-plans", token).session(session)
+                        .with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.violations[0].field").value("sourceCourseId"));
+        verify(travelPlanService, never()).createPlan(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void logoutAndLoginRejectPreviouslyUsedTokenForTheSameMember() throws Exception {
+        String email = "course-session@example.test";
+        String password = UUID.randomUUID().toString();
+        User account = new User();
+        account.setId(7L);
+        account.setUserRole(UserRole.USER);
+        account.setStatus(UserStatus.ACTIVE);
+        account.setUserPassword(passwordEncoder.encode(password));
+        when(userMapper.findForAuthenticationByEmail(email)).thenReturn(account);
+        when(userMapper.findStatusById(7L)).thenReturn(UserStatus.ACTIVE);
+        when(travelPlanService.createPlan(7L, "제목", LocalDate.parse(START), LocalDate.parse(END), "나", 9L))
+                .thenReturn(42L);
+
+        MockHttpSession original = loginForCourseSessionTest(email, password);
+        String originalId = original.getId();
+        String token = issueCoursePlanToken(coursePlanTemplate().session(original));
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token).session(original).with(csrf().asHeader()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value("42"));
+
+        mockMvc.perform(post("/logout").session(original).with(csrf()))
+                .andExpect(redirectedUrl("/"))
+                .andExpect(cookie().maxAge("JSESSIONID", 0))
+                .andExpect(unauthenticated());
+        assertThat(original.isInvalid()).isTrue();
+        mockMvc.perform(coursePlanTemplate()).andExpect(status().isUnauthorized());
+
+        MockHttpSession next = loginForCourseSessionTest(email, password);
+        assertThat(next.getId()).isNotEqualTo(originalId);
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token).session(next).with(csrf().asHeader()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.violations[0].field").value("sourceCourseId"));
+        mockMvc.perform(post("/travel-plans").session(next).with(csrf())
+                        .header("X-Requested-With", "XMLHttpRequest").accept(MediaType.APPLICATION_JSON)
+                        .param("sourceCourseId", "9").param("creationToken", token).param("title", "제목")
+                        .param("startDate", START).param("endDate", END).param("displayName", "나"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("sourceCourseId"));
+        verify(travelPlanService).createPlan(any(), any(), any(), any(), any(), any());
+    }
+
+    private MockHttpSession loginForCourseSessionTest(String email, String password) throws Exception {
+        return (MockHttpSession) mockMvc.perform(post("/login").with(csrf())
+                        .param("email", email).param("password", password))
+                .andExpect(redirectedUrl("/"))
+                .andExpect(authenticated().withUsername("user:7"))
+                .andReturn().getRequest().getSession(false);
+    }
+
+    @Test
+    void jsonCreationRejectsUnsupportedMediaAndInvalidInputBeforeSaving() throws Exception {
+        mockMvc.perform(post(COURSE_PLAN_API).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isUnsupportedMediaType()).andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
+        mockMvc.perform(jsonCoursePlan("/api/v1/courses/09/travel-plans", "unused").with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.violations[0].field").value("courseId"));
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API + "?userId=8", "unused").with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.violations[0].code").value("UNKNOWN_PARAMETER"));
+        mockMvc.perform(post(COURSE_PLAN_API).contentType(MediaType.APPLICATION_JSON).with(user(member())).with(csrf().asHeader())
+                        .content("{\"title\":\"one\",\"title\":\"two\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.violations[0].field").value("body"));
+        mockMvc.perform(post(COURSE_PLAN_API).contentType(MediaType.APPLICATION_JSON).with(user(member())).with(csrf().asHeader())
+                        .content("""
+                                {"creationToken":"unused","title":"제목","startDate":"2026-02-30",
+                                 "endDate":"2026-09-03","displayName":"나"}
+                                """))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.violations[0].field").value("startDate"));
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, "unused").with(user(member())).with(csrf().asHeader())
+                        .content("""
+                                {"creationToken":"unused","title":"제목","startDate":"2026-09-01",
+                                 "endDate":"2026-09-03","displayName":"나","userId":"8"}
+                                """))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.violations[0].code").value("UNKNOWN_PROPERTY"));
+        verify(travelPlanService, never()).createPlan(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void failedJsonCreationAllowsTheSameTokenToBeRetried() throws Exception {
+        var session = new MockHttpSession();
+        String token = issueCoursePlanToken(session);
+        when(travelPlanService.createPlan(7L, "제목", LocalDate.parse(START), LocalDate.parse(START), "나", 9L))
+                .thenThrow(new TravelPlanValidationException("endDate", "여행 기간을 확인해 주세요."));
+        when(travelPlanService.createPlan(7L, "제목", LocalDate.parse(START), LocalDate.parse(END), "나", 9L))
+                .thenReturn(42L);
+
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token, START).session(session).with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.violations[0].field").value("endDate"));
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token).session(session).with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value("42"));
+    }
+
+    private String issueCoursePlanToken(MockHttpSession session) throws Exception {
+        return issueCoursePlanToken(coursePlanTemplate().session(session).with(user(member())));
+    }
+
+    private static MockHttpServletRequestBuilder coursePlanTemplate() {
+        return get("/travel-plans/course-template").param("sourceCourseId", "9").accept(MediaType.APPLICATION_JSON);
+    }
+
+    private String issueCoursePlanToken(MockHttpServletRequestBuilder request) throws Exception {
+        var course = new CourseDetailDto();
+        course.setTitle("원본 코스");
+        course.setDays(List.of());
+        course.setStops(List.of());
+        when(travelPlanService.getCourseTemplate(9L)).thenReturn(course);
+        var response = mockMvc.perform(request)
+                .andExpect(status().isOk()).andReturn().getResponse();
+        return new ObjectMapper().readTree(response.getContentAsByteArray()).get("creationToken").asText();
+    }
+
+    private static MockHttpServletRequestBuilder jsonCoursePlan(String path, String token) {
+        return jsonCoursePlan(path, token, END);
+    }
+
+    private static MockHttpServletRequestBuilder jsonCoursePlan(String path, String token, String endDate) {
+        return post(path).contentType(MediaType.APPLICATION_JSON).content("""
+                {"creationToken":"%s","title":"제목","startDate":"%s","endDate":"%s","displayName":"나"}
+                """.formatted(token, START, endDate));
+    }
 
     @Test
     void modalTemplateRequiresLoginAndRejectsUnavailableCourses() throws Exception {

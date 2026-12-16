@@ -19,6 +19,7 @@ import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.travelplan.TravelPlanInvitationService;
 import com.tripbora.service.travelplan.TravelPlanService;
 import com.tripbora.service.travelplan.TravelPlanValidationException;
+import com.tripbora.web.CoursePlanSubmission;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -48,8 +49,6 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.LinkedHashMap;
-import java.util.UUID;
 
 @Controller
 @RequestMapping("/travel-plans")
@@ -90,8 +89,6 @@ public class TravelPlanController {
     /** 폼에 실제로 있는 필드만 필드 오류로 남길 수 있다. */
     private static final Set<String> FORM_FIELDS =
             Set.of("title", "startDate", "endDate", "displayName", "sourceCourseId");
-    private static final String COURSE_SUBMISSIONS = TravelPlanController.class.getName() + ".courseSubmissions";
-    private record CourseSubmission(Long userId, Long courseId, Long planId) { }
 
     /** 날짜로 읽을 수 없는 값이 왔을 때 그 칸에 내보낼 말. */
     private static final Map<String, String> DATE_BIND_MESSAGES = Map.of(
@@ -129,7 +126,7 @@ public class TravelPlanController {
                 var form = new TravelPlanCreateForm();
                 form.setTitle(course.getTitle());
                 form.setSourceCourseId(courseId);
-                form.setCreationToken(issueCourseToken(session, userDetails.getId(), courseId));
+                form.setCreationToken(CoursePlanSubmission.issue(session, userDetails.getId(), courseId));
                 model.addAttribute(FORM_ATTRIBUTE, form);
                 model.addAttribute("sourceCourse", course);
             } catch (NumberFormatException | TravelPlanValidationException exception) {
@@ -149,19 +146,9 @@ public class TravelPlanController {
             return ResponseEntity.ok(Map.of(
                     "title", course.getTitle(), "regionLabel", course.getCountryLabel(),
                     "dayCount", course.getDayCount(), "durationLabel", course.getDurationLabel(),
-                    "creationToken", issueCourseToken(session, userDetails.getId(), sourceCourseId)));
+                    "creationToken", CoursePlanSubmission.issue(session, userDetails.getId(), sourceCourseId)));
         } catch (TravelPlanValidationException exception) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", exception.getMessage()));
-        }
-    }
-
-    private String issueCourseToken(HttpSession session, Long userId, Long courseId) {
-        synchronized (session) {
-            Map<String, CourseSubmission> submissions = courseSubmissions(session);
-            if (submissions.size() >= 20) submissions.remove(submissions.keySet().iterator().next());
-            String token = UUID.randomUUID().toString();
-            submissions.put(token, new CourseSubmission(userId, courseId, null));
-            return token;
         }
     }
 
@@ -366,29 +353,9 @@ public class TravelPlanController {
 
     /** 같은 폼의 재전송은 이미 생성한 방으로 보낸다. 실패한 요청은 재시도할 수 있다. */
     private Long createFromCourse(HttpSession session, Long userId, TravelPlanCreateForm form) {
-        synchronized (session) {
-            Map<String, CourseSubmission> submissions = courseSubmissions(session);
-            CourseSubmission submission = submissions.get(form.getCreationToken());
-            if (submission == null || !userId.equals(submission.userId())
-                    || !form.getSourceCourseId().equals(submission.courseId())) {
-                throw new TravelPlanValidationException("sourceCourseId", "코스 가져오기 화면이 만료되었습니다. 코스에서 다시 시작해 주세요.");
-            }
-            if (submission.planId() != null) return submission.planId();
-            Long planId = travelPlanService.createPlan(userId, form.getTitle(), form.getStartDate(),
-                    form.getEndDate(), form.getDisplayName(), form.getSourceCourseId());
-            submissions.put(form.getCreationToken(), new CourseSubmission(userId, submission.courseId(), planId));
-            return planId;
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, CourseSubmission> courseSubmissions(HttpSession session) {
-        var submissions = (Map<String, CourseSubmission>) session.getAttribute(COURSE_SUBMISSIONS);
-        if (submissions == null) {
-            submissions = new LinkedHashMap<>();
-            session.setAttribute(COURSE_SUBMISSIONS, submissions);
-        }
-        return submissions;
+        return CoursePlanSubmission.create(session, userId, form.getSourceCourseId(), form.getCreationToken(),
+                () -> travelPlanService.createPlan(userId, form.getTitle(), form.getStartDate(), form.getEndDate(),
+                        form.getDisplayName(), form.getSourceCourseId()));
     }
 
     // 방 기본 상세. 접근 권한은 Service 가 사용자 기준으로 확인한다.

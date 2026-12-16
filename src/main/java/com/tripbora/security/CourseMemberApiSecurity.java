@@ -28,6 +28,7 @@ public final class CourseMemberApiSecurity {
     public static final String EDIT = COURSE_RESOURCE + "/edit";
     public static final String VIEWER = COURSE_RESOURCE + "/viewer";
     public static final String PLAN_PREVIEW = COURSE_RESOURCE + "/plan-preview";
+    public static final String COURSE_TRAVEL_PLANS = COURSE_RESOURCE + "/travel-plans";
     public static final String MY_COURSES = "/api/v1/me/courses";
     public static final String MY_BOOKMARKS = MY_COURSES + "/bookmarks";
     public static final String MY_COMMENTS = MY_COURSES + "/comments";
@@ -41,6 +42,7 @@ public final class CourseMemberApiSecurity {
     private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
     public static final RequestMatcher WRITE_ROUTES = new OrRequestMatcher(
             PATHS.matcher(HttpMethod.POST, COURSE_COLLECTION),
+            PATHS.matcher(HttpMethod.POST, COURSE_TRAVEL_PLANS),
             PATHS.matcher(HttpMethod.PUT, COURSE_RESOURCE),
             PATHS.matcher(HttpMethod.DELETE, COURSE_RESOURCE));
     public static final RequestMatcher MEMBER_ROUTES = new OrRequestMatcher(GET_ROUTES, WRITE_ROUTES);

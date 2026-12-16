@@ -2,8 +2,8 @@
   "openapi": "3.1.2",
   "info": {
     "title": "TripBora — 코스 API 계약",
-    "version": "0.4.0",
-    "description": "Phase 05 공개·회원 조회와 세션 및 CSRF 기반 여행자 코스 쓰기 계약이다."
+    "version": "0.5.0",
+    "description": "Phase 05 공개·회원 조회, 여행자 코스 쓰기와 코스를 원본으로 하는 여행계획 생성 계약이다."
   },
   "tags": [
     {
@@ -1232,10 +1232,69 @@
           }
         }
       }
+    },
+    "/api/v1/courses/{courseId}/travel-plans": {
+      "post": {
+        "operationId": "createTravelPlanFromCourse",
+        "tags": ["Courses"],
+        "summary": "공개 코스를 가져와 여행계획 생성",
+        "description": "동일 오리진의 GET /travel-plans/course-template?sourceCourseId=...에서 발급받은 생성 토큰을 사용한다. 토큰은 발급 세션·회원·원본 코스에 묶인다. 같은 토큰으로 재전송하면 REST와 기존 폼 모두 최초 생성 결과를 재사용한다. 입력 검증 실패는 같은 토큰으로 수정 후 재시도할 수 있다. 쿼리 매개변수는 허용하지 않는다.",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {"name": "courseId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/PublicId"}},
+          {"name": "X-CSRF-TOKEN", "in": "header", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CourseTravelPlanCreate"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "생성 또는 동일 토큰의 재전송 성공. Location은 기존 여행계획 상세 URL이다.",
+            "headers": {
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"},
+              "Location": {"required": true, "schema": {"type": "string", "pattern": "^/travel-plans/[1-9][0-9]*$"}}
+            },
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CourseTravelPlanCreated"}}}
+          },
+          "400": {
+            "description": "잘못된 ID·쿼리·JSON·생성 토큰 또는 기존 여행계획 입력 검증 실패 (INVALID_INPUT). 토큰 오류와 사용 불가능해진 원본 코스도 입력 오류로 처리한다.",
+            "headers": {"Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}},
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "401": {"$ref": "#/components/responses/MemberUnauthorized"},
+          "403": {"$ref": "#/components/responses/CourseWriteForbidden"},
+          "413": {"$ref": "#/components/responses/CourseWritePayloadTooLarge"},
+          "415": {
+            "description": "application/json 이외의 요청 형식 (UNSUPPORTED_MEDIA_TYPE).",
+            "headers": {"Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}},
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+          },
+          "500": {"$ref": "#/components/responses/MemberInternalError"}
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CourseTravelPlanCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["creationToken", "title", "startDate", "endDate", "displayName"],
+        "properties": {
+          "creationToken": {"type": "string", "format": "uuid", "description": "기존 코스 가져오기 JSON에서 받은 생성 토큰."},
+          "title": {"type": "string"},
+          "startDate": {"type": "string", "format": "date"},
+          "endDate": {"type": "string", "format": "date"},
+          "displayName": {"type": "string"}
+        }
+      },
+      "CourseTravelPlanCreated": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {"id": {"$ref": "#/components/schemas/PublicId"}}
+      },
       "PublicId": {
         "type": "string",
         "pattern": "^[1-9][0-9]{0,18}$",

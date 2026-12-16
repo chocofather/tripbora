@@ -3,7 +3,6 @@ package com.tripbora.controller.course.api;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.CourseEditDto;
-import com.tripbora.dto.CourseStopDto;
 import com.tripbora.dto.MyPageCommentDto;
 import com.tripbora.dto.MyPageCommunityBookmarkDto;
 import com.tripbora.security.CustomUserDetails;
@@ -136,25 +135,14 @@ public class MemberCourseController {
     }
 
     private MemberCourseEditResponse editResponse(CourseEditDto course, SupportedLanguage language) {
-        var days = course.getDays().stream().map(day -> new MemberCourseEditResponse.Day(id(day.getId()), day.getDayNumber(),
-                day.getTitle(), day.getItems().stream().map(this::editItem).toList())).toList();
+        var days = course.getDays().stream().map(day -> MemberCourseEditResponse.Day.from(day, media)).toList();
         var countryOptions = courses.getCourseCountries(language).stream()
-                .map(country -> new MemberCourseEditResponse.Country(country.getId().toString(), country.getRegionName(),
-                        country.getCode(), country.getParentId() == null)).toList();
+                .map(MemberCourseEditResponse.Country::from).toList();
         String cover = course.getCoverImageUrl();
         return new MemberCourseEditResponse(course.getId().toString(), course.getTitle(), course.getStatus(),
                 course.getContent(),
                 id(course.getCountryId()), course.getCountryName(), media.isPublicImage(cover) ? cover : null,
                 course.getThemeIds().stream().map(Object::toString).toList(), days, countryOptions);
-    }
-
-    private MemberCourseEditResponse.Item editItem(CourseStopDto item) {
-        String image = item.getImageUrl();
-        boolean publicImage = media.isPublicImage(image);
-        return new MemberCourseEditResponse.Item(id(item.getDestinationId()), item.getItemType(),
-                item.getName(), item.getAddress(), item.getLatitude(), item.getLongitude(), item.getRegionName(),
-                item.getLocationLabel(), id(item.getCountryId()), item.getCountryCode(), item.getCountryName(),
-                publicImage ? image : null, publicImage && item.isImageNoDerivatives(), item.getStartTime(), item.getMemo());
     }
 
     private static MemberCourseActivityResponse.Comment comment(MyPageCommentDto comment) {

@@ -64,14 +64,14 @@ public final class CourseMemberApiSecurity {
         return Rejection.FORBIDDEN;
     }
 
-    private static boolean isMember(Authentication session) {
+    static boolean isMember(Authentication session) {
         return session != null && session.isAuthenticated()
                 && session.getPrincipal() instanceof CustomUserDetails member && member.getId() != null;
     }
 
     public static boolean respondIfMatched(HttpServletRequest request, HttpServletResponse response,
                                            Rejection rejection) throws IOException {
-        if (!MEMBER_ROUTES.matches(request)) {
+        if (!MEMBER_ROUTES.matches(request) && !AdminCourseApiSecurity.ROUTES.matches(request)) {
             return false;
         }
         respond(response, rejection);

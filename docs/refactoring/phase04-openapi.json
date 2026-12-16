@@ -1273,10 +1273,1423 @@
           "500": {"$ref": "#/components/responses/MemberInternalError"}
         }
       }
+    },
+    "/admin/api/v1/courses": {
+      "get": {
+        "operationId": "listAdminOfficialCourses",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "관리자 공식 코스 목록 조회",
+        "description": "ADMIN 세션에서 미삭제 공식 코스를 제목과 게시 상태로 검색한다. 생성일 및 ID 내림차순, 페이지당 20건이며 빈 결과는 1쪽이다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "제목 또는 기존 관리자 조치 검색 조건."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "PUBLISHED",
+                "HIDDEN"
+              ]
+            },
+            "description": "공식 코스의 공개 상태 필터."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "default": 1
+            },
+            "description": "1부터 시작한다. 초과하면 마지막 페이지를 반환한다."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "관리자 공식 코스 목록.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              },
+              "Content-Language": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "ko"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOfficialCoursePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 업무 정책 검증 실패 (INVALID_INPUT).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "description": "ADMIN 권한 또는 계정 정책 차단 (FORBIDDEN 계열), CSRF 누락·불일치 (INVALID_CSRF).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAdminOfficialCourse",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "관리자 공식 코스 등록",
+        "description": "ADMIN 세션과 CSRF가 필요하다. 기존 공식 코스 저장 서비스를 사용하며 등록 Day에 기존 ID를 받을 수 없다. 응답이 유실되면 목록을 조회해 확인한다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "course": {
+                    "$ref": "#/components/schemas/AdminOfficialCourseCreate"
+                  },
+                  "coverImage": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "course"
+                ],
+                "additionalProperties": false
+              },
+              "encoding": {
+                "course": {
+                  "contentType": "application/json"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "공식 코스가 생성됐다.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              },
+              "Location": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "pattern": "^/admin/api/v1/courses/[1-9][0-9]*$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 업무 정책 검증 실패 (INVALID_INPUT).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "description": "ADMIN 권한 또는 계정 정책 차단 (FORBIDDEN 계열), CSRF 누락·불일치 (INVALID_CSRF).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/CourseWritePayloadTooLarge"
+          },
+          "415": {
+            "description": "지원하지 않는 요청 형식 (UNSUPPORTED_MEDIA_TYPE).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/courses/options": {
+      "get": {
+        "operationId": "getAdminOfficialCourseOptions",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "공식 코스 작성 옵션 조회",
+        "description": "기존 관리자 폼에서 쓰는 한국어 국가와 활성 테마를 같은 순서로 반환한다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "작성 옵션.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              },
+              "Content-Language": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "ko"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOfficialCourseOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 업무 정책 검증 실패 (INVALID_INPUT).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "description": "ADMIN 권한 또는 계정 정책 차단 (FORBIDDEN 계열), CSRF 누락·불일치 (INVALID_CSRF).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/courses/{courseId}": {
+      "get": {
+        "operationId": "getAdminOfficialCourse",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "관리자 공식 코스 상세 및 편집 조회",
+        "description": "초안·게시·숨김 상태의 미삭제 공식 코스와 수정에 필요한 Day ID 및 순서대로 정렬된 장소를 반환한다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PublicId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "공식 코스 편집 데이터.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              },
+              "Content-Language": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "ko"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOfficialCourseEdit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 업무 정책 검증 실패 (INVALID_INPUT).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "description": "ADMIN 권한 또는 계정 정책 차단 (FORBIDDEN 계열), CSRF 누락·불일치 (INVALID_CSRF).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "미존재·삭제·여행자 코스의 공식 코스 관리 접근 (NOT_FOUND).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceAdminOfficialCourse",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "관리자 공식 코스 수정 및 공개 상태 변경",
+        "description": "전체 작성 데이터를 제출한다. 배열 순서대로 displayOrder를 1부터 쓰며, 기존 Day ID는 해당 코스 소속만 허용한다. 원작성자와 기존 파일·트랜잭션 정책을 따른다. HIDDEN은 편집 가능한 게시 상태다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PublicId"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "course": {
+                    "$ref": "#/components/schemas/AdminOfficialCourseReplace"
+                  },
+                  "coverImage": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "course"
+                ],
+                "additionalProperties": false
+              },
+              "encoding": {
+                "course": {
+                  "contentType": "application/json"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "공식 코스가 수정됐다.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 업무 정책 검증 실패 (INVALID_INPUT).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "description": "ADMIN 권한 또는 계정 정책 차단 (FORBIDDEN 계열), CSRF 누락·불일치 (INVALID_CSRF).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "미존재·삭제·여행자 코스의 공식 코스 관리 접근 (NOT_FOUND).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/CourseWritePayloadTooLarge"
+          },
+          "415": {
+            "description": "지원하지 않는 요청 형식 (UNSUPPORTED_MEDIA_TYPE).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/courses/{courseId}/preview": {
+      "get": {
+        "operationId": "previewAdminOfficialCourse",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "관리자 공식 코스 미리보기",
+        "description": "미삭제 공식 코스의 기존 미리보기 자료를 반환한다. 초안·숨김을 포함하고 조회수를 올리지 않는다. detailUrl은 기존 공개 URL이며 공개 상태에서만 공개 접근을 허용한다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PublicId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "공식 코스의 관리자 미리보기.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              },
+              "Content-Language": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "ko"
+                }
+              },
+              "X-Robots-Tag": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "noindex, nofollow"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 업무 정책 검증 실패 (INVALID_INPUT).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "description": "ADMIN 권한 또는 계정 정책 차단 (FORBIDDEN 계열), CSRF 누락·불일치 (INVALID_CSRF).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "미존재·삭제·여행자 코스의 공식 코스 관리 접근 (NOT_FOUND).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/course-moderations": {
+      "get": {
+        "operationId": "listAdminCourseModerations",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "코스와 코스 댓글의 활성 관리자 조치 조회",
+        "description": "선택한 코스 또는 코스 댓글 유형의 활성 숨김 조치만 조회한다. 빈 결과의 전체 쪽 수는 0이다. contentSnippet은 텍스트로 표시한다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "targetType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "COURSE",
+                "COURSE_COMMENT"
+              ],
+              "default": "COURSE"
+            },
+            "description": "코스 또는 코스 댓글을 선택한다."
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "제목 또는 기존 관리자 조치 검색 조건."
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "default": 1
+            },
+            "description": "1부터 시작한다. 초과하면 마지막 페이지를 반환한다."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "활성 관리자 조치 목록.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCourseModerationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 업무 정책 검증 실패 (INVALID_INPUT).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "description": "ADMIN 권한 또는 계정 정책 차단 (FORBIDDEN 계열), CSRF 누락·불일치 (INVALID_CSRF).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/course-moderations/{targetType}/{targetId}/hide": {
+      "post": {
+        "operationId": "hideAdminCourseContent",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "코스 또는 코스 댓글 관리자 숨김",
+        "description": "기존 콘텐츠 조치를 사용해 삭제 표시와 활성 조치 이력을 함께 저장한다. 공식 코스 게시 상태의 HIDDEN과 별개다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "targetType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "COURSE",
+                "COURSE_COMMENT"
+              ]
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PublicId"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCourseHide"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "숨김 조치가 적용됐다.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 업무 정책 검증 실패 (INVALID_INPUT).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "description": "ADMIN 권한 또는 계정 정책 차단 (FORBIDDEN 계열), CSRF 누락·불일치 (INVALID_CSRF).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "지원하지 않는 요청 형식 (UNSUPPORTED_MEDIA_TYPE).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/course-moderations/{targetType}/{targetId}/restore": {
+      "post": {
+        "operationId": "restoreAdminCourseContent",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "코스 또는 코스 댓글 관리자 복원",
+        "description": "활성 관리자 조치만 복원한다. 사용자 삭제는 대상에서 제외되고 기존 게시 상태는 보존된다.",
+        "security": [
+          {
+            "WebSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "targetType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "COURSE",
+                "COURSE_COMMENT"
+              ]
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PublicId"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCourseRestore"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "활성 숨김 조치가 복원됐다.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 업무 정책 검증 실패 (INVALID_INPUT).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/MemberUnauthorized"
+          },
+          "403": {
+            "description": "ADMIN 권한 또는 계정 정책 차단 (FORBIDDEN 계열), CSRF 누락·불일치 (INVALID_CSRF).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "지원하지 않는 요청 형식 (UNSUPPORTED_MEDIA_TYPE).",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/PrivateNoStore"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/MemberInternalError"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AdminCoursePaging": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "pageSize": {
+            "type": "integer",
+            "const": 20
+          },
+          "totalItems": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalPages": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "totalItems",
+          "totalPages"
+        ],
+        "additionalProperties": false
+      },
+      "AdminOfficialCoursePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminOfficialCourseRow"
+            },
+            "maxItems": 20
+          },
+          "paging": {
+            "$ref": "#/components/schemas/AdminCoursePaging"
+          }
+        },
+        "required": [
+          "items",
+          "paging"
+        ],
+        "additionalProperties": false
+      },
+      "AdminOfficialCourseRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PublicId"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "HIDDEN"
+            ]
+          },
+          "coverImageUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "representativeImageUrl": {
+            "type": "string"
+          },
+          "countryNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "countryLabel": {
+            "type": "string"
+          },
+          "themes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThemeSummary"
+            }
+          },
+          "dayCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "coverImageUrl",
+          "representativeImageUrl",
+          "countryNames",
+          "countryLabel",
+          "themes",
+          "dayCount",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "AdminOfficialCourseOptions": {
+        "type": "object",
+        "properties": {
+          "countries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberCourseCountry"
+            }
+          },
+          "themes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThemeSummary"
+            }
+          }
+        },
+        "required": [
+          "countries",
+          "themes"
+        ],
+        "additionalProperties": false
+      },
+      "AdminOfficialCourseEdit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PublicId"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "HIDDEN"
+            ]
+          },
+          "countryNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "coverImageUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "themeIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicId"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberCourseEditDay"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "summary",
+          "status",
+          "countryNames",
+          "coverImageUrl",
+          "themeIds",
+          "days"
+        ],
+        "additionalProperties": false
+      },
+      "AdminOfficialCourseCreate": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "HIDDEN"
+            ],
+            "default": "DRAFT"
+          },
+          "themeIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicId"
+            },
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseWriteDay"
+            },
+            "minItems": 1,
+            "maxItems": 90
+          }
+        },
+        "required": [
+          "title",
+          "days"
+        ],
+        "additionalProperties": false
+      },
+      "AdminOfficialCourseReplace": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "HIDDEN"
+            ]
+          },
+          "themeIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicId"
+            },
+            "maxItems": 3,
+            "uniqueItems": true
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseWriteDay"
+            },
+            "minItems": 1,
+            "maxItems": 90
+          },
+          "removeCoverImage": {
+            "type": "boolean",
+            "default": false,
+            "description": "새 표지 파일이 있으면 교체한다. 파일 없이 true이면 기존 표지를 제거한다."
+          }
+        },
+        "required": [
+          "title",
+          "status",
+          "days"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCourseModerationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminCourseModerationRow"
+            },
+            "maxItems": 20
+          },
+          "paging": {
+            "$ref": "#/components/schemas/AdminCoursePaging"
+          }
+        },
+        "required": [
+          "items",
+          "paging"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCourseModerationRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PublicId"
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "COURSE",
+              "COURSE_COMMENT"
+            ]
+          },
+          "targetId": {
+            "$ref": "#/components/schemas/PublicId"
+          },
+          "parentId": {
+            "$ref": "#/components/schemas/NullablePublicId"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "contentSnippet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authorId": {
+            "$ref": "#/components/schemas/NullablePublicId"
+          },
+          "authorName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "adminName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "targetType",
+          "targetId",
+          "parentId",
+          "title",
+          "contentSnippet",
+          "authorId",
+          "authorName",
+          "reason",
+          "adminName",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCourseHide": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "adminNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "AdminCourseRestore": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
       "CourseTravelPlanCreate": {
         "type": "object",
         "additionalProperties": false,

@@ -2,8 +2,6 @@ package com.tripbora.controller.course.api;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.CourseCardDto;
-import com.tripbora.dto.CourseDetailDto;
-import com.tripbora.dto.CourseStopDto;
 import com.tripbora.dto.CourseThemeDto;
 import com.tripbora.service.course.CourseCatalogService;
 import com.tripbora.service.course.CourseService;
@@ -25,8 +23,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 
@@ -76,7 +72,9 @@ public class PublicCourseCatalogController {
         if (detail.isEmpty()) {
             return problem(HttpStatus.NOT_FOUND, "여행 코스를 찾을 수 없습니다.", "NOT_FOUND", null);
         }
-        return ok(detail(detail.get(), language.getLocale()), language);
+        var course = detail.get();
+        var author = publicAuthorName(course.getCourseKind(), course.getNickname(), course.isWriterWithdrawn(), language.getLocale());
+        return ok(CourseDetailResponse.from(course, author, media), language);
     }
 
     @GetMapping(path = FILTERS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -88,34 +86,6 @@ public class PublicCourseCatalogController {
                 .map(country -> new CourseFilterOptionsResponse.Country(publicId(country.getId()), country.getRegionName()))
                 .toList();
         return ok(new CourseFilterOptionsResponse(countries, themes(courses.getCourseThemes())), language);
-    }
-
-    private CourseDetailResponse detail(CourseDetailDto course, Locale locale) {
-        boolean official = "OFFICIAL".equals(course.getCourseKind());
-        String detailUrl = CourseUrls.detail(course.getId());
-        String image = course.getRepresentativeImageUrl();
-        var days = course.getDays().stream()
-                .map(day -> new CourseDetailResponse.Day(day.getDayNumber(), day.getTitle(),
-                        day.getItems().stream().map(this::stop).toList()))
-                .toList();
-        return new CourseDetailResponse(publicId(course.getId()), course.getTitle(), course.getCourseKind(),
-                publicAuthorName(course.getCourseKind(), course.getNickname(), course.isWriterWithdrawn(), locale),
-                official ? course.getSummary() : null, official ? null : media.filterContent(course.getContent(), detailUrl),
-                media.isPublicImage(image) && !CourseCatalogService.FALLBACK_IMAGE_URL.equals(image) ? image : null,
-                course.getCountryNames(), course.getRegionSummary(), themes(course.getThemes()), course.getDayCount(),
-                course.getDurationLabel(), course.getViews(), instant(course.getCreatedAt()), instant(course.getUpdatedAt()),
-                detailUrl, course.isTranslationAvailable() ? CourseUrls.translation(course.getId()) : null, days);
-    }
-
-    private CourseDetailResponse.Stop stop(CourseStopDto stop) {
-        String destinationId = publicId(stop.getDestinationId());
-        boolean publicImage = destinationId != null && media.isPublicImage(stop.getImageUrl());
-        String image = publicImage ? stop.getImageUrl()
-                : destinationId == null ? null : CourseCatalogService.FALLBACK_IMAGE_URL;
-        return new CourseDetailResponse.Stop(destinationId, destinationId == null ? null : "/destinations/" + destinationId,
-                stop.getItemType(), stop.getVisitOrder(), stop.getName(), stop.getStartTime(),
-                stop.getMemo(), stop.getShortDescription(), stop.getLocationLabel(), image,
-                publicImage && stop.isImageNoDerivatives(), stop.getGoogleMapsUrl());
     }
 
     private CourseCatalogResponse.CourseSummary summary(CourseCardDto card, Locale locale) {
@@ -137,13 +107,7 @@ public class PublicCourseCatalogController {
     }
 
     private static List<CourseCatalogResponse.ThemeSummary> themes(List<CourseThemeDto> themes) {
-        return themes.stream()
-                .map(theme -> new CourseCatalogResponse.ThemeSummary(publicId(theme.getId()), theme.getCode(), theme.getName()))
-                .toList();
-    }
-
-    private static Instant instant(Timestamp value) {
-        return value == null ? null : value.toInstant();
+        return themes.stream().map(CourseCatalogResponse.ThemeSummary::from).toList();
     }
 
     private static SupportedLanguage language(Locale locale) {

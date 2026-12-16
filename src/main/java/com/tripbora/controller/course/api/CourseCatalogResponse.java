@@ -1,6 +1,7 @@
 package com.tripbora.controller.course.api;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.tripbora.dto.CourseThemeDto;
 
 import java.util.List;
 
@@ -13,7 +14,11 @@ public record CourseCatalogResponse(List<CourseSummary> items, Paging paging, Fi
                                 List<String> countryNames, String regionSummary, List<ThemeSummary> themes,
                                 Integer dayCount, String durationLabel, int views, String detailUrl) {}
 
-    public record ThemeSummary(String id, String code, String name) {}
+    public record ThemeSummary(String id, String code, String name) {
+        public static ThemeSummary from(CourseThemeDto theme) {
+            return new ThemeSummary(theme.getId() == null ? null : theme.getId().toString(), theme.getCode(), theme.getName());
+        }
+    }
 
     public record Paging(int requestedPage, int page, int pageSize, int totalItems, int totalPages) {}
 

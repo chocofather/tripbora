@@ -10,6 +10,7 @@ import com.tripbora.dto.CourseCreateRequest;
 import com.tripbora.dto.CourseDayForm;
 import com.tripbora.dto.CourseItemForm;
 import com.tripbora.dto.CourseUpdateRequest;
+import com.tripbora.dto.OfficialCourseForm;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.Part;
@@ -33,15 +34,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** multipart 전송과 문자열 ID를 기존 여행자 코스 입력 모델로 변환한다. */
-final class CourseWriteInput {
+/** multipart 전송과 문자열 ID를 기존 여행자·공식 코스 입력 모델로 변환한다. */
+public final class CourseWriteInput {
     private static final String COURSE_PART = "course";
     private static final String COVER_PART = "coverImage";
     private static final Set<String> PART_NAMES = Set.of(COURSE_PART, COVER_PART);
     private final ObjectMapper json;
 
-    CourseWriteInput(ObjectMapper applicationMapper) {
-        this.json = applicationMapper.copy()
+    public CourseWriteInput(ObjectMapper applicationMapper) {
+        this.json = strictJson(applicationMapper);
+    }
+
+    public static ObjectMapper strictJson(ObjectMapper applicationMapper) {
+        var json = applicationMapper.copy()
                 .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
                 .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -58,15 +63,35 @@ final class CourseWriteInput {
         json.coercionConfigFor(LogicalType.Boolean)
                 .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
                 .setCoercion(CoercionInputShape.Float, CoercionAction.Fail);
+        return json;
     }
 
     Payload read(HttpServletRequest request, boolean creating) {
+        Multipart<Data> input = multipart(request, creating, Data.class);
+        return new Payload(input.data(), input.cover(), fingerprint(input.data(), input.cover()));
+    }
+
+    public OfficialCourseForm readOfficial(HttpServletRequest request, boolean creating) {
+        Multipart<OfficialData> input = multipart(request, creating, OfficialData.class);
+        var data = input.data();
+        var form = new OfficialCourseForm();
+        form.setTitle(data.title());
+        form.setSummary(data.summary());
+        if (data.status() != null || !creating) form.setStatus(data.status());
+        form.setThemeIds(themes(data.themeIds()));
+        form.setDays(schedule(data.days(), creating));
+        form.setCoverImage(input.cover());
+        form.setRemoveCoverImage(Boolean.TRUE.equals(data.removeCoverImage()));
+        return form;
+    }
+
+    private <T> Multipart<T> multipart(HttpServletRequest request, boolean creating, Class<T> type) {
         requireType(request.getContentType(), MediaType.MULTIPART_FORM_DATA);
         Map<String, Part> parts = parts(request);
         Part coursePart = parts.get(COURSE_PART);
         if (coursePart == null) throw invalid("course JSON 파트가 필요합니다.");
         requireType(coursePart.getContentType(), MediaType.APPLICATION_JSON);
-        Data data;
+        T data;
         try (var stream = coursePart.getInputStream()) {
             var tree = json.readTree(stream);
             if (tree == null || !tree.isObject()) throw invalid("course JSON 객체가 필요합니다.");
@@ -74,13 +99,15 @@ final class CourseWriteInput {
             if (tree.path("removeCoverImage").isNull() || tree.path("themeIds").isNull()) {
                 throw invalid("표지 제거 또는 테마 값에는 null을 사용할 수 없습니다.");
             }
-            data = json.treeToValue(tree, Data.class);
+            if (type == OfficialData.class && tree.path("status").isNull()) {
+                throw invalid("공개 상태에는 null을 사용할 수 없습니다.");
+            }
+            data = json.treeToValue(tree, type);
         } catch (IOException error) {
             throw invalid("course JSON의 필드 또는 형식이 올바르지 않습니다.");
         }
 
-        MultipartFile file = cover(request, parts.containsKey(COVER_PART));
-        return new Payload(data, file, fingerprint(data, file));
+        return new Multipart<>(data, cover(request, parts.containsKey(COVER_PART)));
     }
 
     private Map<String, Part> parts(HttpServletRequest request) {
@@ -105,7 +132,7 @@ final class CourseWriteInput {
         return file.isEmpty() ? null : file;
     }
 
-    private static void requireType(String contentType, MediaType expected) {
+    public static void requireType(String contentType, MediaType expected) {
         try {
             if (contentType != null && expected.includes(MediaType.parseMediaType(contentType))) return;
         } catch (InvalidMediaTypeException ignored) {
@@ -135,8 +162,8 @@ final class CourseWriteInput {
             var result = new CourseCreateRequest();
             result.setTitle(data.title());
             result.setContent(data.content());
-            result.setThemeIds(data.themes());
-            result.setDays(data.schedule(true));
+            result.setThemeIds(themes(data.themeIds()));
+            result.setDays(schedule(data.days(), true));
             result.setCoverImage(cover);
             return result;
         }
@@ -145,25 +172,30 @@ final class CourseWriteInput {
             var result = new CourseUpdateRequest();
             result.setTitle(data.title());
             result.setContent(data.content());
-            result.setThemeIds(data.themes());
-            result.setDays(data.schedule(false));
+            result.setThemeIds(themes(data.themeIds()));
+            result.setDays(schedule(data.days(), false));
             result.setCoverImage(cover);
             result.setRemoveCoverImage(Boolean.TRUE.equals(data.removeCoverImage()));
             return result;
         }
     }
 
-    private record Data(String title, String content, List<String> themeIds, List<Day> days, Boolean removeCoverImage) {
-        List<Long> themes() {
-            return themeIds == null ? List.of() : themeIds.stream().map(value -> {
-                if (value == null) throw invalid("테마 ID를 확인해 주세요.");
-                return CourseCatalogQuery.requiredPublicId(value, "themeIds");
-            }).toList();
-        }
+    private record Multipart<T>(T data, MultipartFile cover) {}
 
-        List<CourseDayForm> schedule(boolean creating) {
-            return days == null ? null : days.stream().map(day -> day == null ? null : day.form(creating)).toList();
-        }
+    private record Data(String title, String content, List<String> themeIds, List<Day> days, Boolean removeCoverImage) {}
+
+    private record OfficialData(String title, String summary, String status, List<String> themeIds,
+                                List<Day> days, Boolean removeCoverImage) {}
+
+    private static List<Long> themes(List<String> themeIds) {
+        return themeIds == null ? List.of() : themeIds.stream().map(value -> {
+            if (value == null) throw invalid("테마 ID를 확인해 주세요.");
+            return CourseCatalogQuery.requiredPublicId(value, "themeIds");
+        }).toList();
+    }
+
+    private static List<CourseDayForm> schedule(List<Day> days, boolean creating) {
+        return days == null ? null : days.stream().map(day -> day == null ? null : day.form(creating)).toList();
     }
 
     private record Day(String id, Integer dayNumber, String title, List<Item> items) {

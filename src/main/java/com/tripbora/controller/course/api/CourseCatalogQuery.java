@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /** v1 조회의 입력 형식을 검증하고 기존 목록 서비스가 받는 값으로 변환한다. */
-record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort, int page) {
+public record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort, int page) {
     private static final String KIND = "kind";
     private static final String COUNTRY_ID = "countryId";
     private static final String THEME_ID = "themeId";
@@ -49,7 +49,7 @@ record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort
         return (int) positiveDecimal(parameters.getOrDefault(PAGE, List.of("1")).get(0), Integer.MAX_VALUE, PAGE);
     }
 
-    static void rejectQueryParameters(MultiValueMap<String, String> parameters) {
+    public static void rejectQueryParameters(MultiValueMap<String, String> parameters) {
         if (!parameters.isEmpty()) {
             throw new InvalidParameter("query", "UNKNOWN_PARAMETER");
         }
@@ -59,7 +59,7 @@ record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort
         return value == null ? null : requiredPublicId(value, field);
     }
 
-    static long requiredPublicId(String value, String field) {
+    public static long requiredPublicId(String value, String field) {
         if (value.startsWith("0")) {
             throw new InvalidParameter(field, "INVALID_VALUE");
         }
@@ -80,7 +80,7 @@ record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort
         throw new InvalidParameter(field, "INVALID_VALUE");
     }
 
-    static final class InvalidParameter extends RuntimeException {
+    public static final class InvalidParameter extends RuntimeException {
         final String field;
         final String code;
 
@@ -88,5 +88,9 @@ record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort
             this.field = field;
             this.code = code;
         }
+
+        public String field() { return field; }
+
+        public String code() { return code; }
     }
 }

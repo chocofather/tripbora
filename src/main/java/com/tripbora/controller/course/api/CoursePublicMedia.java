@@ -7,16 +7,16 @@ import java.net.URI;
 import java.util.regex.Pattern;
 
 /** 코스 v1 응답에 정적 공개 경로와 공개 호스트의 이미지 주소만 내보낸다. */
-final class CoursePublicMedia {
+public final class CoursePublicMedia {
     private static final Pattern PRIVATE_DIARY_RESOURCE = Pattern.compile(
             "^/diaries/(?:[0-9]+(?:/.*)?|cover-designs/[0-9]+(?:/.*)?)$");
     private final URI publicSite;
 
-    CoursePublicMedia(String publicSiteBaseUrl) {
+    public CoursePublicMedia(String publicSiteBaseUrl) {
         this.publicSite = parseUri(publicSiteBaseUrl.strip());
     }
 
-    boolean isPublicImage(String value) {
+    public boolean isPublicImage(String value) {
         URI image = parseUri(value);
         if (image == null || image.getRawQuery() != null || image.getRawFragment() != null) {
             return false;

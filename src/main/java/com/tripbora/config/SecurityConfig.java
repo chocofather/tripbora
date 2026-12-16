@@ -2,6 +2,7 @@ package com.tripbora.config;
 
 import com.tripbora.controller.course.api.PublicCourseCatalogController;
 import com.tripbora.security.CourseMemberApiSecurity;
+import com.tripbora.security.AdminCourseApiSecurity;
 import com.tripbora.security.RestrictedAccountFilter;
 import com.tripbora.security.LoginThrottle;
 import com.tripbora.security.LoginThrottleFilter;
@@ -26,6 +27,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.util.matcher.RegexRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 
 @Configuration
 @EnableWebSecurity
@@ -242,6 +244,7 @@ public class SecurityConfig {
                                 HttpMethod.GET.name())).permitAll()
 
                         /* === 관리자만 접근 가능한 영역 === */
+                        .requestMatchers(AdminCourseApiSecurity.ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers("/admin/**").hasRole("ADMIN")
 
                         /* === 로그인한 사용자만 접근 가능한 영역 === */
@@ -284,8 +287,8 @@ public class SecurityConfig {
                 )
                 .exceptionHandling(exception -> exception
                         .defaultAccessDeniedHandlerFor((request, response, denied) ->
-                                        CourseMemberApiSecurity.respond(response, CourseMemberApiSecurity.accessDenied(request, denied)),
-                                CourseMemberApiSecurity.MEMBER_ROUTES)
+                                        CourseMemberApiSecurity.respond(response, AdminCourseApiSecurity.accessDenied(request, denied)),
+                                new OrRequestMatcher(CourseMemberApiSecurity.MEMBER_ROUTES, AdminCourseApiSecurity.ROUTES))
                         .authenticationEntryPoint((request, response, authException) -> {
                             if (CourseMemberApiSecurity.respondIfMatched(request, response,
                                     CourseMemberApiSecurity.Rejection.UNAUTHENTICATED)) {

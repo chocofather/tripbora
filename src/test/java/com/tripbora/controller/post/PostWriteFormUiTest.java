@@ -4,7 +4,7 @@ import com.tripbora.config.CustomLoginSuccessHandler;
 import com.tripbora.config.CustomLogoutSuccessHandler;
 import com.tripbora.config.SecurityConfig;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.post.PostPublicationService;
 import com.tripbora.service.post.PostService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,7 +32,7 @@ class PostWriteFormUiTest {
     @MockitoBean
     private PostService postService;
     @MockitoBean
-    private FileUploadService fileUploadService;
+    private PostPublicationService publication;
     @MockitoBean
     private CustomLoginSuccessHandler customLoginSuccessHandler;
     @MockitoBean

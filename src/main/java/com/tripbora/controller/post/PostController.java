@@ -7,7 +7,7 @@ import com.tripbora.model.UserPost;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.seo.SeoModel;
 import com.tripbora.seo.SeoStructuredData;
-import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.post.PostPublicationService;
 import com.tripbora.service.post.PostService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,7 +16,6 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Controller
@@ -25,7 +24,7 @@ import java.util.List;
 public class PostController {
 
     private final PostService postService;
-    private final FileUploadService fileUploadService;
+    private final PostPublicationService publication;
 
     @GetMapping("/{id}")
     public String postDetail(@PathVariable Long id,
@@ -87,23 +86,7 @@ public class PostController {
     ) {
         post.setUserId(loginUser.getId());
 
-        // 1. 이미지 파일 저장
-        List<PostImage> imageList = new ArrayList<>();
-        if (imageFiles != null && !imageFiles.isEmpty()) {
-            for (MultipartFile file : imageFiles) {
-                if (file != null && !file.isEmpty()) {
-                    String imageUrl = fileUploadService.saveFile(file, "posts");
-                    PostImage img = new PostImage();
-                    img.setImageUrl(imageUrl);
-                    imageList.add(img);
-                }
-            }
-        }
-
-        // 2. 서비스 호출 (글+이미지 등록)
-        postService.createPost(post, imageList);
-
-        // 3. 작성 후 목록/상세 페이지로 리다이렉트
+        publication.publish(post, imageFiles == null ? List.of() : imageFiles);
         return "redirect:/board/list?boardType=post";
     }
 

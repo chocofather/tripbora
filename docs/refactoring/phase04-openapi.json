@@ -1,11 +1,13 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "TripBora — 코스·여행계획·여행지·여행정보 API 계약",
-    "version": "0.5.2",
-    "description": "Phase 05 코스·여행계획·여행지 카탈로그·여행정보·축제·행사 API 계약이다. 여행계획의 기존 HTTP와 STOMP 재사용 범위는 phase05-travel-plan-api.adoc에 기록한다."
+    "title": "TripBora — 코스·여행계획·여행지·여행정보·커뮤니티 API 계약",
+    "version": "0.5.3",
+    "description": "Phase 05 코스·여행계획·여행지 카탈로그·여행정보·축제·행사·커뮤니티·리뷰 API 계약이다. 기존 HTTP와 STOMP 재사용 범위는 해당 도메인 문서에 기록한다."
   },
   "tags": [
+    {"name":"Community","description":"커뮤니티 게시글과 내 활동"},
+    {"name":"AdminCommunity","description":"ADMIN 콘텐츠 조치와 리뷰 사진 심사"},
     {"name": "TravelInformation", "description": "공개 여행정보·축제·이벤트"},
     {"name": "AdminTravelInformation", "description": "관리자 여행정보·축제·이벤트와 분류"},
     {"name": "DestinationCatalog", "description": "공개 여행지 카탈로그"},
@@ -17,6 +19,198 @@
     {"name": "TravelPlans", "description": "여행계획과 일정, 참여자 및 초대"}
   ],
   "paths": {
+    "/api/v1/posts": {
+      "get": {
+        "operationId": "listCommunityPosts",
+        "tags": ["Community"],
+        "summary": "게시글 목록",
+        "security": [],
+        "parameters": [{"name":"postType","in":"query","schema":{"type":"string"},"description":"QUESTION 또는 TIP. 그 외는 전체로 조회한다."},{"name":"sort","in":"query","schema":{"type":"string","default":"latest"},"description":"latest, oldest, views, comments, bookmarks. 기타 값은 latest로 처리한다."},{"name":"page","in":"query","schema":{"type":"integer","default":1},"description":"1부터 시작한다. 1 미만은 1로 보정한다."},{"name":"size","in":"query","schema":{"type":"integer","default":10},"description":"1~100으로 보정한다."}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityPostList"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      },
+      "post": {
+        "operationId": "createCommunityPost",
+        "tags": ["Community"],
+        "summary": "게시글 등록",
+        "security": [{"WebSession":[],"CommunityCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityPostInput"}},"multipart/form-data":{"schema":{"type":"object","properties":{"post":{"$ref":"#/components/schemas/CommunityPostInput"},"images":{"type":"array","items":{"type":"string","format":"binary"}}},"required":["post"],"additionalProperties":false},"encoding":{"post":{"contentType":"application/json"}}}}},
+        "responses": {"201":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityPostCreated"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"413":{"description":"multipart 업로드 한도 초과","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/api/v1/posts/{id}": {
+      "get": {
+        "operationId": "readCommunityPost",
+        "tags": ["Community"],
+        "summary": "게시글 상세",
+        "security": [{},{"WebSession":[]}],
+        "description": "조회수는 저장된 값을 반환한다. 로그인 세션이 있으면 소유·북마크 상태가 포함된다.",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityPostDetail"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      },
+      "put": {
+        "operationId": "updateCommunityPost",
+        "tags": ["Community"],
+        "summary": "게시글 수정",
+        "security": [{"WebSession":[],"CommunityCsrf":[]}],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityPostInput"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      },
+      "delete": {
+        "operationId": "deleteCommunityPost",
+        "tags": ["Community"],
+        "summary": "게시글 논리 삭제",
+        "security": [{"WebSession":[],"CommunityCsrf":[]}],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/api/v1/posts/{id}/edit": {
+      "get": {
+        "operationId": "editCommunityPost",
+        "tags": ["Community"],
+        "summary": "본인 게시글 편집 데이터",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityPostEdit"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/api/v1/me/posts": {
+      "get": {
+        "operationId": "listMyCommunityPosts",
+        "tags": ["Community"],
+        "summary": "내 게시글·코스 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"type","in":"query","schema":{"type":"string","default":"all"},"description":"all, question, tip, course"},{"name":"page","in":"query","schema":{"type":"integer","default":1},"description":"1부터 시작한다. 1 미만은 1로 보정한다."}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityMyPosts"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/api/v1/me/comments": {
+      "get": {
+        "operationId": "listMyCommunityComments",
+        "tags": ["Community"],
+        "summary": "내 댓글 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"type","in":"query","schema":{"type":"string","default":"all"},"description":"all, destination, post, course"},{"name":"page","in":"query","schema":{"type":"integer","default":1},"description":"1부터 시작한다. 1 미만은 1로 보정한다."}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityMyComments"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/api/v1/me/community-bookmarks": {
+      "get": {
+        "operationId": "listMyCommunityBookmarks",
+        "tags": ["Community"],
+        "summary": "내 커뮤니티 북마크 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"type","in":"query","schema":{"type":"string","default":"all"},"description":"all, question, tip, course"},{"name":"page","in":"query","schema":{"type":"integer","default":1},"description":"1부터 시작한다. 1 미만은 1로 보정한다."}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityMyBookmarks"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/api/v1/me/review-images": {
+      "get": {
+        "operationId": "listMyCommunityReviewImages",
+        "tags": ["Community"],
+        "summary": "내 리뷰 사진과 동의 철회 상태",
+        "security": [{"WebSession":[]}],
+        "description": "최대 페이지 번호는 100000이다. 한 페이지 20개가 채워지면 다음 페이지를 요청할 수 있다.",
+        "parameters": [{"name":"page","in":"query","schema":{"type":"integer","default":0},"description":"0부터 시작한다. 음수는 0으로 보정한다."}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityMyReviewImages"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/admin/api/v1/community-moderations": {
+      "get": {
+        "operationId": "listCommunityModerations",
+        "tags": ["AdminCommunity"],
+        "summary": "조치된 커뮤니티 콘텐츠",
+        "security": [{"WebSession":[]}],
+        "description": "ADMIN 세션이 필요하다. 페이지 크기는 20이며 상한은 마지막 페이지로 보정한다.",
+        "parameters": [{"name":"targetType","in":"query","schema":{"type":"string","enum":["POST","POST_COMMENT","DESTINATION_COMMENT"],"default":"POST"}},{"name":"keyword","in":"query","schema":{"type":"string"}},{"name":"page","in":"query","schema":{"type":"integer","default":1},"description":"1부터 시작한다. 1 미만은 1로 보정한다."}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityModerations"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/admin/api/v1/community-moderations/{targetType}/{targetId}/hide": {
+      "post": {
+        "operationId": "hideCommunityContent",
+        "tags": ["AdminCommunity"],
+        "summary": "커뮤니티 콘텐츠 숨김",
+        "security": [{"WebSession":[],"CommunityCsrf":[]}],
+        "parameters": [{"name":"targetType","in":"path","required":true,"schema":{"type":"string","enum":["POST","POST_COMMENT","DESTINATION_COMMENT"]}},{"name":"targetId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityModerationHide"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/admin/api/v1/community-moderations/{targetType}/{targetId}/restore": {
+      "post": {
+        "operationId": "restoreCommunityContent",
+        "tags": ["AdminCommunity"],
+        "summary": "커뮤니티 콘텐츠 복원",
+        "security": [{"WebSession":[],"CommunityCsrf":[]}],
+        "parameters": [{"name":"targetType","in":"path","required":true,"schema":{"type":"string","enum":["POST","POST_COMMENT","DESTINATION_COMMENT"]}},{"name":"targetId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityModerationRestore"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/admin/api/v1/review-images": {
+      "get": {
+        "operationId": "listCommunityReviewQueue",
+        "tags": ["AdminCommunity"],
+        "summary": "리뷰 사진 심사 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"status","in":"query","schema":{"type":"string","enum":["NONE","PENDING","APPROVED","REJECTED","REVOKED"],"default":"PENDING"}},{"name":"q","in":"query","schema":{"type":"string","maxLength":100,"default":""}},{"name":"page","in":"query","schema":{"type":"integer","default":0},"description":"0부터 시작한다. 음수는 0으로 보정한다."}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityReviewQueue"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/admin/api/v1/review-images/destinations": {
+      "get": {
+        "operationId": "listCommunityReviewDestinations",
+        "tags": ["AdminCommunity"],
+        "summary": "여행지별 리뷰 사진 심사 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"q","in":"query","schema":{"type":"string","maxLength":100,"default":""}},{"name":"sort","in":"query","schema":{"type":"string","enum":["pending","latest"],"default":"pending"}},{"name":"page","in":"query","schema":{"type":"integer","default":0},"description":"0부터 시작한다. 음수는 0으로 보정한다."}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityReviewDestinations"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/admin/api/v1/review-images/destinations/{destinationId}": {
+      "get": {
+        "operationId": "readCommunityReviewDestination",
+        "tags": ["AdminCommunity"],
+        "summary": "여행지별 리뷰 사진 심사 요약",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"destinationId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityReviewDestination"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/admin/api/v1/review-images/{imageId}/review": {
+      "post": {
+        "operationId": "reviewCommunityPhoto",
+        "tags": ["AdminCommunity"],
+        "summary": "리뷰 사진 단건 심사",
+        "security": [{"WebSession":[],"CommunityCsrf":[]}],
+        "parameters": [{"name":"imageId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityPhotoReview"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"409":{"description":"동의·공개·심사 상태가 변경됨","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/admin/api/v1/review-images/batch": {
+      "post": {
+        "operationId": "batchReviewCommunityPhotos",
+        "tags": ["AdminCommunity"],
+        "summary": "리뷰 사진 일괄 심사",
+        "security": [{"WebSession":[],"CommunityCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityPhotoBatch"}}}},
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityPhotoBatchResult"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
+    "/admin/api/v1/review-images/destinations/{destinationId}/batch": {
+      "post": {
+        "operationId": "batchReviewCommunityDestinationPhotos",
+        "tags": ["AdminCommunity"],
+        "summary": "여행지 범위 리뷰 사진 일괄 심사",
+        "security": [{"WebSession":[],"CommunityCsrf":[]}],
+        "parameters": [{"name":"destinationId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityPhotoBatch"}}}},
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CommunityPhotoBatchResult"}}}},"400":{"description":"잘못된 입력","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}},"403":{"description":"권한·계정 상태 또는 CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/CommunityProblem"}}}}}
+      }
+    },
     "/api/v1/courses": {
       "get": {
         "operationId": "listPublicCourses",
@@ -5291,6 +5485,28 @@
   },
   "components": {
     "schemas": {
+      "CommunityProblem": {"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"status":{"type":"integer"},"code":{"type":"string"}},"required":["type","title","status","code"],"additionalProperties":false},
+      "CommunityPostInput": {"type":"object","properties":{"title":{"type":"string","maxLength":255},"postType":{"type":"string","enum":["QUESTION","TIP"]},"content":{"type":"string"}},"required":["title","postType","content"],"additionalProperties":false},
+      "CommunityAuthor": {"type":"object","properties":{"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"profileUrl":{"anyOf":[{"type":"string"},{"type":"null"}]},"withdrawn":{"type":"boolean"}},"required":["name","profileUrl","withdrawn"],"additionalProperties":false},
+      "CommunityPostCard": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"postType":{"type":"string"},"title":{"type":"string"},"author":{"$ref":"#/components/schemas/CommunityAuthor"},"createdAt":{"anyOf":[{"type":"string"},{"type":"null"}]},"views":{"type":"integer"},"commentCount":{"type":"integer"},"bookmarkCount":{"type":"integer"},"url":{"type":"string"}},"required":["id","postType","title","author","createdAt","views","commentCount","bookmarkCount","url"],"additionalProperties":false},
+      "CommunityPostList": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/CommunityPostCard"}},"page":{"type":"integer"},"size":{"type":"integer"},"totalCount":{"type":"integer"},"totalPages":{"type":"integer"},"postTypes":{"type":"array","items":{"type":"string","enum":["QUESTION","TIP"]}}},"required":["items","page","size","totalCount","totalPages","postTypes"],"additionalProperties":false},
+      "CommunityPostDetail": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"postType":{"type":"string","enum":["QUESTION","TIP"]},"title":{"type":"string"},"html":{"type":"string"},"author":{"$ref":"#/components/schemas/CommunityAuthor"},"createdAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"views":{"anyOf":[{"type":"integer"},{"type":"null"}]},"images":{"type":"array","items":{"type":"object","properties":{"id":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]},"url":{"type":"string"}},"required":["id","url"],"additionalProperties":false}},"myPost":{"type":"boolean"},"bookmarked":{"type":"boolean"},"titleSourceLanguage":{"type":"string"},"contentSourceLanguage":{"type":"string"},"translationAvailable":{"type":"boolean"},"translationUrl":{"anyOf":[{"type":"string"},{"type":"null"}]},"url":{"type":"string"}},"required":["id","postType","title","html","author","createdAt","updatedAt","views","images","myPost","bookmarked","titleSourceLanguage","contentSourceLanguage","translationAvailable","translationUrl","url"],"additionalProperties":false},
+      "CommunityPostEdit": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"title":{"type":"string"},"postType":{"type":"string","enum":["QUESTION","TIP"]},"content":{"type":"string"}},"required":["id","title","postType","content"],"additionalProperties":false},
+      "CommunityPostCreated": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}},"required":["id"],"additionalProperties":false},
+      "CommunityMyPosts": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"boardType":{"type":"string"},"postType":{"anyOf":[{"type":"string"},{"type":"null"}]},"title":{"type":"string"},"views":{"type":"integer"},"createdAt":{"anyOf":[{"type":"string"},{"type":"null"}]},"url":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","boardType","postType","title","views","createdAt","url"],"additionalProperties":false}},"page":{"type":"integer"},"size":{"type":"integer"},"totalCount":{"type":"integer"},"totalPages":{"type":"integer"}},"required":["items","page","size","totalCount","totalPages"],"additionalProperties":false},
+      "CommunityMyComments": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"type":{"type":"string"},"text":{"anyOf":[{"type":"string"},{"type":"null"}]},"reply":{"type":"boolean"},"createdAt":{"anyOf":[{"type":"string"},{"type":"null"}]},"targetId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]},"targetTitle":{"anyOf":[{"type":"string"},{"type":"null"}]},"targetUrl":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","type","text","reply","createdAt","targetId","targetTitle","targetUrl"],"additionalProperties":false}},"page":{"type":"integer"},"size":{"type":"integer"},"totalCount":{"type":"integer"},"totalPages":{"type":"integer"}},"required":["items","page","size","totalCount","totalPages"],"additionalProperties":false},
+      "CommunityMyBookmarks": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"boardType":{"type":"string"},"postType":{"anyOf":[{"type":"string"},{"type":"null"}]},"title":{"type":"string"},"authorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"views":{"anyOf":[{"type":"integer"},{"type":"null"}]},"createdAt":{"anyOf":[{"type":"string"},{"type":"null"}]},"bookmarkedAt":{"anyOf":[{"type":"string"},{"type":"null"}]},"url":{"type":"string"}},"required":["id","boardType","postType","title","authorName","views","createdAt","bookmarkedAt","url"],"additionalProperties":false}},"page":{"type":"integer"},"size":{"type":"integer"},"totalCount":{"type":"integer"},"totalPages":{"type":"integer"}},"required":["items","page","size","totalCount","totalPages"],"additionalProperties":false},
+      "CommunityMyReviewImages": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"url":{"anyOf":[{"type":"string"},{"type":"null"}]},"status":{"type":"string"},"reason":{"anyOf":[{"type":"string"},{"type":"null"}]},"commentId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"reviewText":{"anyOf":[{"type":"string"},{"type":"null"}]},"destinationId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"destinationName":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","url","status","reason","commentId","reviewText","destinationId","destinationName"],"additionalProperties":false}},"page":{"type":"integer"},"hasNext":{"type":"boolean"},"legacyGalleryWithdrawal":{"type":"object","properties":{"hasAgreement":{"type":"boolean"},"canWithdraw":{"type":"boolean"},"withdrawn":{"type":"boolean"},"policyVersionId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]},"version":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["hasAgreement","canWithdraw","withdrawn","policyVersionId","version"],"additionalProperties":false}},"required":["items","page","hasNext","legacyGalleryWithdrawal"],"additionalProperties":false},
+      "CommunityModerations": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"targetType":{"type":"string","enum":["POST","POST_COMMENT","DESTINATION_COMMENT"]},"targetId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"parentId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]},"title":{"anyOf":[{"type":"string"},{"type":"null"}]},"contentSnippet":{"anyOf":[{"type":"string"},{"type":"null"}]},"authorId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]},"authorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"reason":{"anyOf":[{"type":"string"},{"type":"null"}]},"adminName":{"anyOf":[{"type":"string"},{"type":"null"}]},"createdAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}},"required":["id","targetType","targetId","parentId","title","contentSnippet","authorId","authorName","reason","adminName","createdAt"],"additionalProperties":false}},"page":{"type":"integer"},"size":{"type":"integer"},"totalCount":{"type":"integer"},"totalPages":{"type":"integer"}},"required":["items","page","size","totalCount","totalPages"],"additionalProperties":false},
+      "CommunityModerationHide": {"type":"object","properties":{"reason":{"type":"string"},"adminNote":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["reason"],"additionalProperties":false},
+      "CommunityModerationRestore": {"type":"object","properties":{"reason":{"type":"string"}},"required":["reason"],"additionalProperties":false},
+      "CommunityAdminPhoto": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"url":{"anyOf":[{"type":"string"},{"type":"null"}]},"status":{"type":"string"},"reviewReason":{"anyOf":[{"type":"string"},{"type":"null"}]},"authorId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]},"authorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"commentId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"reviewText":{"anyOf":[{"type":"string"},{"type":"null"}]},"destinationId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"destinationName":{"anyOf":[{"type":"string"},{"type":"null"}]},"createdAt":{"anyOf":[{"type":"string"},{"type":"null"}]},"approvable":{"type":"boolean"},"rejectable":{"type":"boolean"},"revocable":{"type":"boolean"},"eligibilityMessage":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","url","status","reviewReason","authorId","authorName","commentId","reviewText","destinationId","destinationName","createdAt","approvable","rejectable","revocable","eligibilityMessage"],"additionalProperties":false},
+      "CommunityReviewQueue": {"type":"object","properties":{"groups":{"type":"array","items":{"type":"object","properties":{"review":{"$ref":"#/components/schemas/CommunityAdminPhoto"},"photos":{"type":"array","items":{"$ref":"#/components/schemas/CommunityAdminPhoto"}}},"required":["review","photos"],"additionalProperties":false}},"counts":{"type":"object","additionalProperties":{"type":"integer"}},"page":{"type":"integer"},"hasNext":{"type":"boolean"}},"required":["groups","counts","page","hasNext"],"additionalProperties":false},
+      "CommunityReviewDestination": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"name":{"type":"string"},"region":{"anyOf":[{"type":"string"},{"type":"null"}]},"categories":{"anyOf":[{"type":"string"},{"type":"null"}]},"total":{"type":"integer"},"pending":{"type":"integer"},"approved":{"type":"integer"},"rejected":{"type":"integer"},"revoked":{"type":"integer"},"none":{"type":"integer"},"reviewCount":{"type":"integer"},"userCount":{"type":"integer"}},"required":["id","name","region","categories","total","pending","approved","rejected","revoked","none","reviewCount","userCount"],"additionalProperties":false},
+      "CommunityReviewDestinations": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/CommunityReviewDestination"}},"page":{"type":"integer"},"hasNext":{"type":"boolean"}},"required":["items","page","hasNext"],"additionalProperties":false},
+      "CommunityPhotoReview": {"type":"object","properties":{"action":{"type":"string","enum":["APPROVE","REJECT","REVOKE","KEEP"]},"reason":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["action"],"additionalProperties":false},
+      "CommunityPhotoBatch": {"type":"object","properties":{"ids":{"type":"array","items":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"minItems":1,"maxItems":100,"uniqueItems":true},"action":{"type":"string","enum":["APPROVE","REJECT","REVOKE"]},"reason":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ids","action"],"additionalProperties":false},
+      "CommunityPhotoBatchResult": {"type":"object","properties":{"success":{"type":"integer"},"failed":{"type":"integer"}},"required":["success","failed"],"additionalProperties":false},
       "TravelPlanListing": {
         "type": "object",
         "additionalProperties": false,
@@ -9192,6 +9408,7 @@
       }
     },
     "securitySchemes": {
+      "CommunityCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"기존 세션의 CSRF 토큰"},
       "WebSession": {
         "type": "apiKey",
         "in": "cookie",

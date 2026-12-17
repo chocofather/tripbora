@@ -4,7 +4,7 @@ import com.tripbora.dto.PostDetailDto;
 import com.tripbora.dto.PostUpdateRequest;
 import com.tripbora.model.PostImage;
 import com.tripbora.security.CustomUserDetails;
-import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.post.PostPublicationService;
 import com.tripbora.service.post.PostService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,7 +28,7 @@ class PostControllerTest {
     @Mock
     private PostService postService;
     @Mock
-    private FileUploadService fileUploadService;
+    private PostPublicationService publication;
     @Mock
     private CustomUserDetails userDetails;
 
@@ -36,7 +36,7 @@ class PostControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new PostController(postService, fileUploadService);
+        controller = new PostController(postService, publication);
         when(userDetails.getId()).thenReturn(7L);
     }
 

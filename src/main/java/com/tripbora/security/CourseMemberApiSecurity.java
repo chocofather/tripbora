@@ -74,7 +74,8 @@ public final class CourseMemberApiSecurity {
         if (!MEMBER_ROUTES.matches(request) && !AdminCourseApiSecurity.ROUTES.matches(request)
                 && !TravelPlanApiSecurity.ROUTES.matches(request)
                 && !DestinationCatalogApiSecurity.ADMIN_ROUTES.matches(request)
-                && !TravelInfoApiSecurity.ADMIN_ROUTES.matches(request)) {
+                && !TravelInfoApiSecurity.ADMIN_ROUTES.matches(request)
+                && !CommunityApiSecurity.PROTECTED_ROUTES.matches(request)) {
             return false;
         }
         respond(response, rejection);

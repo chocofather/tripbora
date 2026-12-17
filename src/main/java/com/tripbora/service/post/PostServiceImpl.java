@@ -35,7 +35,12 @@ public class PostServiceImpl implements PostService {
         if (postMapper.incrementViews(postId) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다.");
         }
+        return readPostDetail(postId, currentUserId);
+    }
 
+    @Override
+    @Transactional(readOnly = true)
+    public PostDetailDto readPostDetail(Long postId, Long currentUserId) {
         PostDetailDto post = postMapper.findPostDetail(postId, currentUserId);
         if (post == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다.");

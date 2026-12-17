@@ -11,7 +11,7 @@ import com.tripbora.model.PostType;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.course.CourseService;
-import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.post.PostPublicationService;
 import com.tripbora.service.post.PostService;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -53,7 +53,7 @@ class ContentDetailActionMenuUiTest {
     @MockitoBean
     private CountryCategoryService countryCategoryService;
     @MockitoBean
-    private FileUploadService fileUploadService;
+    private PostPublicationService publication;
     @MockitoBean
     private CustomLoginSuccessHandler customLoginSuccessHandler;
     @MockitoBean

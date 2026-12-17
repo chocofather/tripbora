@@ -60,6 +60,22 @@ class PostServiceImplTest {
     }
 
     @Test
+    void apiDetailReadsStoredViewsAndSanitizesWithoutIncrementing() {
+        var detail = new PostDetailDto();
+        detail.setViews(12);
+        detail.setContent("<p>공개 본문</p><script>unsafe()</script>");
+        when(postMapper.findPostDetail(10L, 7L)).thenReturn(detail);
+        when(postMapper.findActivePost(10L)).thenReturn(post(10L, 7L));
+
+        var actual = service.readPostDetail(10L, 7L);
+
+        assertThat(actual.getViews()).isEqualTo(12);
+        assertThat(actual.getContent()).isEqualTo("<p>공개 본문</p>");
+        assertThat(actual.isMyPost()).isTrue();
+        verify(postMapper, never()).incrementViews(any());
+    }
+
+    @Test
     void editLookupDistinguishesNotFoundAndForbidden() {
         when(postMapper.findActivePost(10L)).thenReturn(null);
         assertStatus(HttpStatus.NOT_FOUND, () -> service.getPostForEdit(10L, 7L));

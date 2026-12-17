@@ -296,7 +296,13 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] 기존 본문 이미지 업로드, 이벤트 슬라이더, 통합 검색·북마크, TourAPI 검색·자동입력·일괄 가져오기를 재사용한다. [기존 진입점과 외부 연동 경계](phase05-travel-information-api.adoc)
 - [x] Java 컴파일, 신규 11건을 포함한 REST·저장·파일 집중 검증 142건과 관련 JS 14건이 통과했다. 전체 Java 8,685건의 실패 136건·건너뜀 3건은 기준선과 일치했다. [자동 검증 기록](phase05-travel-information-api.adoc#travel-information-verification)
 - [ ] 승인된 격리 DEV의 대표 CRUD·공개 노출·외부 서비스·DB 및 파일 롤백을 검증한다. Phase 08의 브라우저 연동, Phase 09의 성능·보안 및 Phase 10 운영 검증을 유지한다. [후속 검증 범위](phase05-travel-information-api.adoc#travel-information-verification)
-- [ ] 다음 도메인 후보는 커뮤니티의 게시글·댓글·리뷰·신고 및 관리자 조치다.
+
+#### 커뮤니티·리뷰 도메인 전환
+
+- [x] 게시글 읽기·쓰기, 내 글·댓글·북마크·리뷰 사진, 관리자 콘텐츠 조치·리뷰 사진 심사를 신규 v1 연산 19개로 제공한다. 기존 댓글·리뷰·번역·북마크·동의 HTTP를 재사용한다. [전환 대응표](phase05-community-api.adoc) · [OpenAPI](phase04-openapi.json)
+- [x] Java 컴파일과 신규 테스트 11건, 관련 JavaScript 30건을 통과했다. 전체 Java 8,696건의 실패 135건은 기준선 실패에 포함되며 신규 실패는 0건이다. [자동 검증 기록](phase05-community-api.adoc#community-verification)
+- [ ] 커뮤니티 신고 접수와 저장 정책은 기존 게시글·댓글·리뷰에 해당 진입점이 없어 별도 결정이 필요하다.
+- [ ] 승인된 격리 DEV의 대표 실데이터·관리자 조치·동의·실제 DB 및 파일 롤백과 Phase 08 이후 통합 검증은 [후속 검증 범위](phase05-community-api.adoc#community-verification)에 남긴다.
 
 ### Phase 06 — 모듈러 모놀리스 전환 (API 계약 유지)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용

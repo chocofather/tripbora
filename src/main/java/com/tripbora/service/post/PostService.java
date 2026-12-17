@@ -12,6 +12,9 @@ public interface PostService {
 
     PostDetailDto getPostDetail(Long postId, Long currentUserId);
 
+    /** 게시글을 조회하며 집계는 기존 상세 화면에 맡긴다. */
+    PostDetailDto readPostDetail(Long postId, Long currentUserId);
+
     PostEditDto getPostForEdit(Long postId, Long userId);
 
     void updatePost(Long postId, Long userId, PostUpdateRequest request);

@@ -1,11 +1,13 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "TripBora — 코스·여행계획·여행지·여행정보·커뮤니티 API 계약",
-    "version": "0.5.3",
-    "description": "Phase 05 코스·여행계획·여행지 카탈로그·여행정보·축제·행사·커뮤니티·리뷰 API 계약이다. 기존 HTTP와 STOMP 재사용 범위는 해당 도메인 문서에 기록한다."
+    "title": "TripBora — 코스·여행계획·여행지·여행정보·커뮤니티·여행일기 API 계약",
+    "version": "0.5.4",
+    "description": "Phase 05 코스·여행계획·여행지 카탈로그·여행정보·축제·행사·커뮤니티·리뷰·여행일기 API 계약이다. 기존 HTTP와 STOMP 재사용 범위는 해당 도메인 문서에 기록한다."
   },
   "tags": [
+    {"name":"Diaries","description":"회원 여행일기와 표지 라이브러리"},
+    {"name":"AdminDiaries","description":"표지 신고·복구와 스티커 관리"},
     {"name":"Community","description":"커뮤니티 게시글과 내 활동"},
     {"name":"AdminCommunity","description":"ADMIN 콘텐츠 조치와 리뷰 사진 심사"},
     {"name": "TravelInformation", "description": "공개 여행정보·축제·이벤트"},
@@ -19,6 +21,381 @@
     {"name": "TravelPlans", "description": "여행계획과 일정, 참여자 및 초대"}
   ],
   "paths": {
+    "/api/v1/diaries": {
+      "get": {
+        "operationId": "listDiaries",
+        "tags": ["Diaries"],
+        "summary": "내 여행일기 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"q","in":"query","schema":{"type":"string"}},{"name":"sort","in":"query","schema":{"type":"string"}},{"name":"page","in":"query","schema":{"type":"integer","default":1}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Listing"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "post": {
+        "operationId": "createDiary",
+        "tags": ["Diaries"],
+        "summary": "여행일기 등록",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Settings"}},"multipart/form-data":{"schema":{"type":"object","properties":{"diary":{"$ref":"#/components/schemas/DiaryV1Settings"},"coverImage":{"type":"string","format":"binary"}},"required":["diary"],"additionalProperties":false},"encoding":{"diary":{"contentType":"application/json"}}}}},
+        "responses": {"201":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Created"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"413":{"description":"multipart 업로드 한도 초과","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/calendar": {
+      "get": {
+        "operationId": "readDiaryCalendar",
+        "tags": ["Diaries"],
+        "summary": "내 여행일기 달력",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"month","in":"query","schema":{"type":"string","pattern":"^[0-9]{4}-[0-9]{2}$"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Calendar"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/editor-resources": {
+      "get": {
+        "operationId": "readDiaryEditorResources",
+        "tags": ["Diaries"],
+        "summary": "편집 카탈로그와 표지·노트·사진 종류",
+        "security": [{"WebSession":[]}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1EditorResources"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/{diaryId}": {
+      "get": {
+        "operationId": "readDiary",
+        "tags": ["Diaries"],
+        "summary": "여행일기 상세와 페이지 순서",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"diaryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Detail"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "put": {
+        "operationId": "updateDiary",
+        "tags": ["Diaries"],
+        "summary": "여행일기 설정과 표지 변경",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "description": "커스텀 디자인을 적용하면 독립본을 만든다. 선택을 생략하면 기존 커스텀 표지를 유지한다.",
+        "parameters": [{"name":"diaryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Settings"}},"multipart/form-data":{"schema":{"type":"object","properties":{"diary":{"$ref":"#/components/schemas/DiaryV1Settings"},"coverImage":{"type":"string","format":"binary"}},"required":["diary"],"additionalProperties":false},"encoding":{"diary":{"contentType":"application/json"}}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"413":{"description":"multipart 업로드 한도 초과","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "delete": {
+        "operationId": "deleteDiary",
+        "tags": ["Diaries"],
+        "summary": "여행일기 삭제",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"diaryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/{diaryId}/pages": {
+      "post": {
+        "operationId": "appendDiaryPage",
+        "tags": ["Diaries"],
+        "summary": "마지막 순서에 페이지 추가",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "description": "새 페이지 순서는 서비스가 정한다. 생성 요청의 order 값은 생략한다.",
+        "parameters": [{"name":"diaryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Paper"}}}},
+        "responses": {"201":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Created"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/{diaryId}/pages/{pageId}": {
+      "get": {
+        "operationId": "readDiaryPage",
+        "tags": ["Diaries"],
+        "summary": "페이지 본문·헤더·배경과 자유배치 요소 조회",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"diaryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}},{"name":"pageId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1PageDetail"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "put": {
+        "operationId": "updateDiaryPage",
+        "tags": ["Diaries"],
+        "summary": "페이지 날짜·배경·종이색과 순서 변경",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "description": "순서를 생략하면 기존 값을 유지한다. 이미 쓰는 순서는 기존 고유 제약에 따라 400이다. 본문과 헤더의 자동저장은 기존 HTTP를 사용한다.",
+        "parameters": [{"name":"diaryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}},{"name":"pageId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Paper"}}}},
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Page"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "delete": {
+        "operationId": "deleteDiaryPage",
+        "tags": ["Diaries"],
+        "summary": "페이지 삭제와 뒤 페이지 순서 정리",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"diaryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}},{"name":"pageId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/{diaryId}/pages/{pageId}/photos": {
+      "post": {
+        "operationId": "addDiaryPagePhotos",
+        "tags": ["Diaries"],
+        "summary": "페이지에 개인 사진 추가",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "description": "여러 장 중 일부가 저장된 뒤 실패하면 앞서 저장한 요소와 실패 HTTP 상태를 반환한다.",
+        "parameters": [{"name":"diaryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}},{"name":"pageId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"multipart/form-data":{"schema":{"type":"object","properties":{"image":{"type":"array","items":{"type":"string","format":"binary"},"minItems":1},"photoStyle":{"type":"string"}},"required":["image"],"additionalProperties":false}}}},
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1PhotoUpload"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"413":{"description":"multipart 업로드 한도 초과","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/cover-designs": {
+      "get": {
+        "operationId": "listDiaryCoverDesigns",
+        "tags": ["Diaries"],
+        "summary": "내 표지 디자인과 구성 요소",
+        "security": [{"WebSession":[]}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/DiaryV1Design"}}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "post": {
+        "operationId": "createDiaryCoverDesign",
+        "tags": ["Diaries"],
+        "summary": "내 표지 디자인 등록",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1DesignInput"}}}},
+        "responses": {"201":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Created"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/cover-designs/{designId}": {
+      "get": {
+        "operationId": "readDiaryCoverDesign",
+        "tags": ["Diaries"],
+        "summary": "내 표지 디자인 조회",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"designId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Design"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "put": {
+        "operationId": "updateDiaryCoverDesign",
+        "tags": ["Diaries"],
+        "summary": "표지 기본 정보 저장",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"designId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1DesignInput"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "delete": {
+        "operationId": "deleteDiaryCoverDesign",
+        "tags": ["Diaries"],
+        "summary": "내 표지 디자인 삭제",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"designId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/cover-library": {
+      "get": {
+        "operationId": "listDiaryCoverLibrary",
+        "tags": ["Diaries"],
+        "summary": "공유 표지 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"sort","in":"query","schema":{"type":"string"}},{"name":"page","in":"query","schema":{"type":"integer","default":1}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1LibraryListing"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "post": {
+        "operationId": "shareDiaryCoverDesign",
+        "tags": ["Diaries"],
+        "summary": "내 디자인을 표지 라이브러리에 공유",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Share"}}}},
+        "responses": {"201":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Created"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"409":{"description":"이미 처리됐거나 현재 상태로 처리할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/cover-library/mine": {
+      "get": {
+        "operationId": "listMyDiaryCoverLibrary",
+        "tags": ["Diaries"],
+        "summary": "내 공유 표지 목록",
+        "security": [{"WebSession":[]}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/DiaryV1LibraryItem"}}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/cover-library/{itemId}": {
+      "get": {
+        "operationId": "readDiaryCoverLibraryItem",
+        "tags": ["Diaries"],
+        "summary": "공개 표지 스냅샷 조회",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"itemId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1LibraryItem"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "delete": {
+        "operationId": "deleteDiaryCoverLibraryItem",
+        "tags": ["Diaries"],
+        "summary": "내 공유 표지 삭제",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"itemId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"409":{"description":"이미 처리됐거나 현재 상태로 처리할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/cover-library/{itemId}/download": {
+      "post": {
+        "operationId": "downloadDiaryCoverLibraryItem",
+        "tags": ["Diaries"],
+        "summary": "공유 표지를 내 디자인으로 받기",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"itemId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Download"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"409":{"description":"이미 처리됐거나 현재 상태로 처리할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"422":{"description":"자신이 공유한 표지는 받을 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/cover-library/{itemId}/withdraw": {
+      "post": {
+        "operationId": "withdrawDiaryCoverLibraryItem",
+        "tags": ["Diaries"],
+        "summary": "내 표지 공유 내리기",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"itemId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"409":{"description":"이미 처리됐거나 현재 상태로 처리할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/cover-library/{itemId}/republish": {
+      "post": {
+        "operationId": "republishDiaryCoverLibraryItem",
+        "tags": ["Diaries"],
+        "summary": "내 표지 다시 공유",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"itemId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"409":{"description":"이미 처리됐거나 현재 상태로 처리할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/api/v1/diaries/cover-library/{itemId}/reports": {
+      "post": {
+        "operationId": "reportDiaryCoverLibraryItem",
+        "tags": ["Diaries"],
+        "summary": "공유 표지 또는 공유 사진 신고",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"itemId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1ReportInput"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"409":{"description":"이미 처리됐거나 현재 상태로 처리할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/diaries/cover-library/reports": {
+      "get": {
+        "operationId": "listAdminDiaryReports",
+        "tags": ["AdminDiaries"],
+        "summary": "표지 신고 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"status","in":"query","schema":{"type":"string"}},{"name":"page","in":"query","schema":{"type":"integer","default":1}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1AdminReports"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/diaries/cover-library/reports/{reportId}": {
+      "get": {
+        "operationId": "readAdminDiaryReport",
+        "tags": ["AdminDiaries"],
+        "summary": "표지 신고와 대상 스냅샷 조회",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"reportId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1AdminReport"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/diaries/cover-library/reports/{reportId}/process": {
+      "post": {
+        "operationId": "processAdminDiaryReport",
+        "tags": ["AdminDiaries"],
+        "summary": "표지 신고 처리",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"reportId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Decision"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"409":{"description":"이미 처리됐거나 현재 상태로 처리할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/diaries/cover-library/items/{itemId}/restore": {
+      "post": {
+        "operationId": "restoreAdminDiaryItem",
+        "tags": ["AdminDiaries"],
+        "summary": "조치된 표지 복구",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"itemId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Restore"}}}},
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Restored"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"409":{"description":"이미 처리됐거나 현재 상태로 처리할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/diaries/cover-library/photo-assets/{assetId}/restore": {
+      "post": {
+        "operationId": "restoreAdminDiaryPhoto",
+        "tags": ["AdminDiaries"],
+        "summary": "조치된 공유 사진 복구",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"assetId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Restore"}}}},
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Restored"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"409":{"description":"이미 처리됐거나 현재 상태로 처리할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/diaries/stickers": {
+      "get": {
+        "operationId": "listAdminDiaryStickers",
+        "tags": ["AdminDiaries"],
+        "summary": "관리자 스티커 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"categoryId","in":"query","schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}},{"name":"stickerType","in":"query","schema":{"type":"string"}},{"name":"accessTier","in":"query","schema":{"type":"string"}},{"name":"visible","in":"query","schema":{"type":"boolean"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/DiaryV1Sticker"}}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "post": {
+        "operationId": "createAdminDiarySticker",
+        "tags": ["AdminDiaries"],
+        "summary": "스티커 등록",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "requestBody": {"required":true,"content":{"multipart/form-data":{"schema":{"type":"object","properties":{"sticker":{"$ref":"#/components/schemas/DiaryV1StickerInput"},"image":{"type":"string","format":"binary"}},"required":["sticker","image"],"additionalProperties":false},"encoding":{"sticker":{"contentType":"application/json"}}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"413":{"description":"multipart 업로드 한도 초과","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/diaries/stickers/{stickerId}": {
+      "get": {
+        "operationId": "readAdminDiarySticker",
+        "tags": ["AdminDiaries"],
+        "summary": "스티커 편집 정보",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"stickerId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1Sticker"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "put": {
+        "operationId": "updateAdminDiarySticker",
+        "tags": ["AdminDiaries"],
+        "summary": "스티커 수정과 이미지 교체",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"stickerId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"multipart/form-data":{"schema":{"type":"object","properties":{"sticker":{"$ref":"#/components/schemas/DiaryV1StickerInput"},"image":{"type":"string","format":"binary"}},"required":["sticker"],"additionalProperties":false},"encoding":{"sticker":{"contentType":"application/json"}}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"413":{"description":"multipart 업로드 한도 초과","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/diaries/stickers/{stickerId}/hide": {
+      "post": {
+        "operationId": "hideAdminDiarySticker",
+        "tags": ["AdminDiaries"],
+        "summary": "스티커 숨김",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"stickerId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/diaries/sticker-categories": {
+      "get": {
+        "operationId": "listAdminDiaryStickerCategories",
+        "tags": ["AdminDiaries"],
+        "summary": "스티커 분류 목록",
+        "security": [{"WebSession":[]}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/DiaryV1Category"}}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      },
+      "post": {
+        "operationId": "createAdminDiaryStickerCategory",
+        "tags": ["AdminDiaries"],
+        "summary": "스티커 분류 등록",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1CategoryInput"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/diaries/sticker-categories/{categoryId}": {
+      "put": {
+        "operationId": "updateAdminDiaryStickerCategory",
+        "tags": ["AdminDiaries"],
+        "summary": "스티커 분류 수정",
+        "security": [{"WebSession":[],"DiaryCsrf":[]}],
+        "parameters": [{"name":"categoryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiaryV1CategoryInput"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"403":{"description":"권한 또는 계정 상태·PIN·CSRF 검증 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/DiaryV1Problem"}}}}}
+      }
+    },
     "/api/v1/posts": {
       "get": {
         "operationId": "listCommunityPosts",
@@ -5485,6 +5862,37 @@
   },
   "components": {
     "schemas": {
+      "DiaryV1Problem": {"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"status":{"type":"integer"},"code":{"type":"string"}},"required":["type","title","status","code"],"additionalProperties":false},
+      "DiaryV1Created": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}},"required":["id"],"additionalProperties":false},
+      "DiaryV1Settings": {"type":"object","properties":{"title":{"type":"string","maxLength":150},"startDate":{"type":"string","format":"date"},"endDate":{"type":"string","format":"date"},"coverStyle":{"anyOf":[{"type":"string"},{"type":"null"}]},"notebookType":{"anyOf":[{"type":"string","enum":["CLASSIC","SPIRAL"]},{"type":"null"}]},"coverSelectionType":{"anyOf":[{"type":"string","enum":["PRESET","CUSTOM"]},{"type":"null"}]},"customCoverDesignId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]}},"required":["title","startDate","endDate"],"additionalProperties":false},
+      "DiaryV1Book": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"title":{"type":"string"},"startDate":{"type":"string","format":"date"},"endDate":{"type":"string","format":"date"},"coverStyle":{"type":"string"},"notebookType":{"type":"string","enum":["CLASSIC","SPIRAL"]},"coverUrl":{"anyOf":[{"type":"string"},{"type":"null"}]},"pinEnabled":{"type":"boolean"}},"required":["id","title","startDate","endDate","coverStyle","notebookType","coverUrl","pinEnabled"],"additionalProperties":false},
+      "DiaryV1Card": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"title":{"type":"string"},"startDate":{"type":"string","format":"date"},"endDate":{"type":"string","format":"date"},"coverStyle":{"type":"string"},"coverUrl":{"anyOf":[{"type":"string"},{"type":"null"}]},"pageCount":{"type":"integer"},"pinEnabled":{"type":"boolean"},"locked":{"type":"boolean"},"cover":{"anyOf":[{"$ref":"#/components/schemas/DiaryV1Cover"},{"type":"null"}]}},"required":["id","title","startDate","endDate","coverStyle","coverUrl","pageCount","pinEnabled","locked","cover"],"additionalProperties":false},
+      "DiaryV1Listing": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/DiaryV1Card"}},"keyword":{"anyOf":[{"type":"string"},{"type":"null"}]},"sort":{"type":"string"},"page":{"type":"integer"},"pageSize":{"type":"integer"},"totalCount":{"type":"integer"},"totalPages":{"type":"integer"}},"required":["items","keyword","sort","page","pageSize","totalCount","totalPages"],"additionalProperties":false},
+      "DiaryV1Calendar": {"type":"object","properties":{"month":{"type":"string"},"weeks":{"type":"array","items":{"type":"array","items":{"type":"object","properties":{"date":{"type":"string","format":"date"},"inCurrentMonth":{"type":"boolean"},"today":{"type":"boolean"},"diaries":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"title":{"type":"string"},"startDate":{"type":"string","format":"date"},"endDate":{"type":"string","format":"date"},"pinEnabled":{"type":"boolean"}},"required":["id","title","startDate","endDate","pinEnabled"],"additionalProperties":false}}},"required":["date","inCurrentMonth","today","diaries"],"additionalProperties":false}}},"specialDays":{"type":"object","additionalProperties":{"type":"object","properties":{"all":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"kind":{"type":"string"},"holiday":{"type":"boolean"}},"required":["name","kind","holiday"],"additionalProperties":false}}},"required":["all"],"additionalProperties":false}}},"required":["month","weeks","specialDays"],"additionalProperties":false},
+      "DiaryV1Detail": {"type":"object","properties":{"diary":{"$ref":"#/components/schemas/DiaryV1Book"},"cover":{"anyOf":[{"$ref":"#/components/schemas/DiaryV1Cover"},{"type":"null"}]},"pages":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"date":{"type":"string","format":"date"},"order":{"type":"integer"}},"required":["id","date","order"],"additionalProperties":false}}},"required":["diary","cover","pages"],"additionalProperties":false},
+      "DiaryV1Paper": {"type":"object","properties":{"date":{"type":"string","format":"date"},"backgroundType":{"anyOf":[{"type":"string","enum":["PLAIN","LINED","GRID","DOT"]},{"type":"null"}]},"paperColor":{"anyOf":[{"type":"string"},{"type":"null"}]},"order":{"anyOf":[{"type":"integer","minimum":1},{"type":"null"}]}},"required":["date"],"additionalProperties":false},
+      "DiaryV1Page": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"date":{"type":"string","format":"date"},"order":{"type":"integer"},"backgroundType":{"type":"string"},"paperColor":{"anyOf":[{"type":"string"},{"type":"null"}]},"header":{"anyOf":[{"type":"string"},{"type":"null"}]},"headerFont":{"anyOf":[{"type":"string"},{"type":"null"}]},"headerBold":{"type":"boolean"},"content":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","date","order","backgroundType","paperColor","header","headerFont","headerBold","content"],"additionalProperties":false},
+      "DiaryV1PageDetail": {"type":"object","properties":{"page":{"$ref":"#/components/schemas/DiaryV1Page"},"elements":{"type":"array","items":{"$ref":"#/components/schemas/DiaryV1Element"}}},"required":["page","elements"],"additionalProperties":false},
+      "DiaryV1Element": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"type":{"type":"string","enum":["TEXT","PHOTO","STICKER","NOTE"]},"text":{"anyOf":[{"type":"string"},{"type":"null"}]},"url":{"anyOf":[{"type":"string"},{"type":"null"}]},"styleType":{"anyOf":[{"type":"string"},{"type":"null"}]},"colorType":{"anyOf":[{"type":"string"},{"type":"null"}]},"photoStyle":{"type":"string"},"textFont":{"anyOf":[{"type":"string"},{"type":"null"}]},"textColor":{"anyOf":[{"type":"string"},{"type":"null"}]},"stickerKind":{"anyOf":[{"type":"string"},{"type":"null"}]},"x":{"type":"number"},"y":{"type":"number"},"width":{"type":"number"},"height":{"type":"number"},"rotation":{"type":"number"},"zIndex":{"type":"integer"}},"required":["id","type","text","url","styleType","colorType","photoStyle","textFont","textColor","stickerKind","x","y","width","height","rotation","zIndex"],"additionalProperties":false},
+      "DiaryV1EditorResources": {"type":"object","properties":{"coverMaterials":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"label":{"type":"string"},"cssClass":{"type":"string"}},"required":["code","label","cssClass"],"additionalProperties":false}},"notebookTypes":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"label":{"type":"string"},"cssClass":{"type":"string"}},"required":["code","label","cssClass"],"additionalProperties":false}},"photoStyles":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"label":{"type":"string"},"cssClass":{"type":"string"}},"required":["code","label","cssClass"],"additionalProperties":false}},"stickerCategories":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"stickers":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"category":{"type":"string"},"imageUrl":{"type":"string"},"collection":{"type":"string"},"tapeType":{"anyOf":[{"type":"string"},{"type":"null"}]},"repeat":{"anyOf":[{"type":"object","properties":{"leftUrl":{"type":"string"},"centerUrl":{"type":"string"},"rightUrl":{"type":"string"}},"required":["leftUrl","centerUrl","rightUrl"],"additionalProperties":false},{"type":"null"}]},"stickerType":{"anyOf":[{"type":"string"},{"type":"null"}]},"accessTier":{"anyOf":[{"type":"string"},{"type":"null"}]},"repeating":{"type":"boolean"}},"required":["id","name","category","imageUrl","collection","tapeType","repeat","stickerType","accessTier","repeating"],"additionalProperties":false}}},"required":["id","name","stickers"],"additionalProperties":false}},"stickerRepeats":{"type":"object","additionalProperties":{"type":"object","properties":{"leftUrl":{"type":"string"},"centerUrl":{"type":"string"},"rightUrl":{"type":"string"}},"required":["leftUrl","centerUrl","rightUrl"],"additionalProperties":false}},"noteStyles":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"category":{"type":"string"},"label":{"type":"string"},"sample":{"type":"string"},"defaultColor":{"type":"string"}},"required":["code","category","label","sample","defaultColor"],"additionalProperties":false}},"noteColors":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"label":{"type":"string"}},"required":["code","label"],"additionalProperties":false}},"labelFonts":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"label":{"type":"string"}},"required":["code","label"],"additionalProperties":false}},"coverStyles":{"type":"array","items":{"type":"object","properties":{"code":{"type":"string"},"label":{"type":"string"},"cssClass":{"type":"string"}},"required":["code","label","cssClass"],"additionalProperties":false}}},"required":["coverStyles","coverMaterials","notebookTypes","photoStyles","stickerCategories","stickerRepeats","noteStyles","noteColors","labelFonts"],"additionalProperties":false},
+      "DiaryV1PhotoUpload": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/DiaryV1Element"}},"failureStatus":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["items","failureStatus"],"additionalProperties":false},
+      "DiaryV1Cover": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"baseCoverStyle":{"type":"string"},"backgroundColor":{"anyOf":[{"type":"string"},{"type":"null"}]},"elements":{"type":"array","items":{"$ref":"#/components/schemas/DiaryV1Element"}}},"required":["id","baseCoverStyle","backgroundColor","elements"],"additionalProperties":false},
+      "DiaryV1Design": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"baseCoverStyle":{"type":"string"},"backgroundColor":{"anyOf":[{"type":"string"},{"type":"null"}]},"elements":{"type":"array","items":{"$ref":"#/components/schemas/DiaryV1Element"}},"name":{"type":"string"},"sourceLibraryItemId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]}},"required":["id","baseCoverStyle","backgroundColor","elements","name","sourceLibraryItemId"],"additionalProperties":false},
+      "DiaryV1DesignInput": {"type":"object","properties":{"name":{"type":"string"},"baseCoverStyle":{"type":"string"},"backgroundColor":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["name","baseCoverStyle"],"additionalProperties":false},
+      "DiaryV1LibraryItem": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"title":{"type":"string"},"description":{"anyOf":[{"type":"string"},{"type":"null"}]},"creatorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"mine":{"type":"boolean"},"baseCoverStyle":{"type":"string"},"backgroundColor":{"anyOf":[{"type":"string"},{"type":"null"}]},"status":{"type":"string"},"downloadCount":{"type":"integer"},"snapshotVersion":{"type":"integer"},"elements":{"type":"array","items":{"type":"object","properties":{"element":{"$ref":"#/components/schemas/DiaryV1Element"},"photoMode":{"anyOf":[{"type":"string"},{"type":"null"}]},"reportablePhotoId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]}},"required":["element","photoMode","reportablePhotoId"],"additionalProperties":false}}},"required":["id","title","description","creatorName","mine","baseCoverStyle","backgroundColor","status","downloadCount","snapshotVersion","elements"],"additionalProperties":false},
+      "DiaryV1LibraryListing": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/DiaryV1LibraryItem"}},"sort":{"type":"string"},"page":{"type":"integer"},"pageSize":{"type":"integer"},"totalPages":{"type":"integer"},"totalCount":{"type":"integer"}},"required":["items","sort","page","pageSize","totalPages","totalCount"],"additionalProperties":false},
+      "DiaryV1Share": {"type":"object","properties":{"designId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"title":{"type":"string"},"description":{"anyOf":[{"type":"string"},{"type":"null"}]},"photos":{"type":"array","items":{"type":"object","properties":{"elementId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"mode":{"type":"string","enum":["INCLUDED","EXCLUDED"]},"rightsConfirmed":{"type":"boolean"}},"required":["elementId","mode"],"additionalProperties":false}}},"required":["designId","title"],"additionalProperties":false},
+      "DiaryV1Download": {"type":"object","properties":{"designId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"downloadCount":{"type":"integer"}},"required":["designId","downloadCount"],"additionalProperties":false},
+      "DiaryV1ReportInput": {"type":"object","properties":{"photoAssetId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]},"reasonCode":{"type":"string"},"description":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["reasonCode"],"additionalProperties":false},
+      "DiaryV1AdminReports": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"itemId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"snapshotVersion":{"type":"integer"},"photoAssetId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]},"title":{"type":"string"},"creatorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"reason":{"type":"string"},"reporterName":{"anyOf":[{"type":"string"},{"type":"null"}]},"status":{"type":"string"},"createdAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}},"required":["id","itemId","snapshotVersion","photoAssetId","title","creatorName","reason","reporterName","status","createdAt"],"additionalProperties":false}},"filter":{"type":"string"},"page":{"type":"integer"},"pageSize":{"type":"integer"},"totalPages":{"type":"integer"},"totalCount":{"type":"integer"}},"required":["items","filter","page","pageSize","totalPages","totalCount"],"additionalProperties":false},
+      "DiaryV1AdminReport": {"type":"object","properties":{"summary":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"itemId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"snapshotVersion":{"type":"integer"},"photoAssetId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]},"title":{"type":"string"},"creatorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"reason":{"type":"string"},"reporterName":{"anyOf":[{"type":"string"},{"type":"null"}]},"status":{"type":"string"},"createdAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}},"required":["id","itemId","snapshotVersion","photoAssetId","title","creatorName","reason","reporterName","status","createdAt"],"additionalProperties":false},"description":{"anyOf":[{"type":"string"},{"type":"null"}]},"resolution":{"anyOf":[{"type":"string"},{"type":"null"}]},"processedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"adminNote":{"anyOf":[{"type":"string"},{"type":"null"}]},"itemStatus":{"type":"string"},"baseCoverStyle":{"type":"string"},"backgroundColor":{"anyOf":[{"type":"string"},{"type":"null"}]},"elements":{"type":"array","items":{"$ref":"#/components/schemas/DiaryV1Element"}},"photo":{"anyOf":[{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"status":{"type":"string"},"uploaderName":{"anyOf":[{"type":"string"},{"type":"null"}]},"rightsConfirmedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"rightsTermsVersion":{"anyOf":[{"type":"string"},{"type":"null"}]},"blockedReason":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","status","uploaderName","rightsConfirmedAt","rightsTermsVersion","blockedReason"],"additionalProperties":false},{"type":"null"}]}},"required":["summary","description","resolution","processedAt","adminNote","itemStatus","baseCoverStyle","backgroundColor","elements","photo"],"additionalProperties":false},
+      "DiaryV1Decision": {"type":"object","properties":{"reason":{"type":"string"},"adminNote":{"anyOf":[{"type":"string"},{"type":"null"}]},"decision":{"type":"string"},"photoAssetId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]}},"required":["decision"],"additionalProperties":false},
+      "DiaryV1Restore": {"type":"object","properties":{"reason":{"type":"string"},"adminNote":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["reason"],"additionalProperties":false},
+      "DiaryV1Restored": {"type":"object","properties":{"reportId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]}},"required":["reportId"],"additionalProperties":false},
+      "DiaryV1StickerInput": {"type":"object","properties":{"name":{"type":"string"},"categoryId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"stickerType":{"type":"string"},"accessTier":{"type":"string"},"visible":{"type":"boolean"},"displayOrder":{"type":"integer"}},"required":["name","categoryId"],"additionalProperties":false},
+      "DiaryV1Sticker": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"name":{"type":"string"},"categoryId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"catalogKey":{"type":"string"},"url":{"type":"string"},"stickerType":{"type":"string"},"accessTier":{"type":"string"},"visible":{"type":"boolean"},"displayOrder":{"type":"integer"},"repeatLeftUrl":{"anyOf":[{"type":"string"},{"type":"null"}]},"repeatCenterUrl":{"anyOf":[{"type":"string"},{"type":"null"}]},"repeatRightUrl":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","name","categoryId","catalogKey","url","stickerType","accessTier","visible","displayOrder","repeatLeftUrl","repeatCenterUrl","repeatRightUrl"],"additionalProperties":false},
+      "DiaryV1CategoryInput": {"type":"object","properties":{"name":{"type":"string"},"visible":{"type":"boolean"},"displayOrder":{"type":"integer"}},"required":["name"],"additionalProperties":false},
+      "DiaryV1Category": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"code":{"type":"string"},"name":{"type":"string"},"visible":{"type":"boolean"},"displayOrder":{"type":"integer"}},"required":["id","code","name","visible","displayOrder"],"additionalProperties":false},
       "CommunityProblem": {"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"status":{"type":"integer"},"code":{"type":"string"}},"required":["type","title","status","code"],"additionalProperties":false},
       "CommunityPostInput": {"type":"object","properties":{"title":{"type":"string","maxLength":255},"postType":{"type":"string","enum":["QUESTION","TIP"]},"content":{"type":"string"}},"required":["title","postType","content"],"additionalProperties":false},
       "CommunityAuthor": {"type":"object","properties":{"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"profileUrl":{"anyOf":[{"type":"string"},{"type":"null"}]},"withdrawn":{"type":"boolean"}},"required":["name","profileUrl","withdrawn"],"additionalProperties":false},
@@ -9408,6 +9816,7 @@
       }
     },
     "securitySchemes": {
+      "DiaryCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"기존 세션의 CSRF 토큰"},
       "CommunityCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"기존 세션의 CSRF 토큰"},
       "WebSession": {
         "type": "apiKey",

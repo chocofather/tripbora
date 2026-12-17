@@ -5,6 +5,7 @@ import com.tripbora.security.AdminCourseApiSecurity;
 import com.tripbora.security.DestinationCatalogApiSecurity;
 import com.tripbora.security.TravelInfoApiSecurity;
 import com.tripbora.security.CommunityApiSecurity;
+import com.tripbora.security.DiaryApiSecurity;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -37,7 +38,7 @@ public class MultipartLimitExceptionAdvice {
         if (CourseMemberApiSecurity.WRITE_ROUTES.matches(request) || AdminCourseApiSecurity.MULTIPART_ROUTES.matches(request)
                 || DestinationCatalogApiSecurity.ADMIN_ROUTES.matches(request)
                 || TravelInfoApiSecurity.ADMIN_ROUTES.matches(request)
-                || CommunityApiSecurity.MULTIPART.matches(request)) {
+                || CommunityApiSecurity.MULTIPART.matches(request) || DiaryApiSecurity.ROUTES.matches(request)) {
             CourseMemberApiSecurity.respond(response, CourseMemberApiSecurity.Rejection.PAYLOAD_TOO_LARGE);
             return new ModelAndView();
         }
@@ -52,7 +53,8 @@ public class MultipartLimitExceptionAdvice {
         if (!CourseMemberApiSecurity.WRITE_ROUTES.matches(request) && !AdminCourseApiSecurity.MULTIPART_ROUTES.matches(request)
                 && !DestinationCatalogApiSecurity.ADMIN_ROUTES.matches(request)
                 && !TravelInfoApiSecurity.ADMIN_ROUTES.matches(request)
-                && !CommunityApiSecurity.MULTIPART.matches(request)) throw exception;
+                && !CommunityApiSecurity.MULTIPART.matches(request)
+                && !DiaryApiSecurity.ROUTES.matches(request)) throw exception;
         CourseMemberApiSecurity.respond(response, CourseMemberApiSecurity.Rejection.INVALID_INPUT);
         return new ModelAndView();
     }

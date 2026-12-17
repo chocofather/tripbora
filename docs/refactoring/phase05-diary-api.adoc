@@ -1,0 +1,57 @@
+= Phase 05 여행일기 REST API
+
+기준은 `refactor/tripbora-2.0`의 `a431c7b3`이다. link:phase04-architecture.adoc[ADR-04-01~06]의 기존 서비스·트랜잭션, 분리된 v1 계약, 동일 오리진 웹 세션·CSRF, MVC 병행 원칙을 적용한다. link:phase04-openapi.json[OpenAPI 3.1.2]는 기존 133개 연산에 여행일기 연산 39개를 추가한다.
+
+== 전환 대응
+
+[cols="1,2,2",options="header"]
+|===
+| 기능 | 신규 REST | 현행 경로 및 업무 계약
+
+| 여행일기 목록·달력·상세·등록·수정·삭제 (7)
+| `GET/POST /api/v1/diaries`, `GET /api/v1/diaries/calendar`, `GET/PUT/DELETE /api/v1/diaries/{diaryId}`. 편집 리소스는 `GET /api/v1/diaries/editor-resources`.
+| `/diaries`, `/diaries/fragment`, `/diaries/calendar`와 fragment, `/diaries/new`, `/{diaryId}`, `/{diaryId}/edit`, `/update`, `/delete`. 검색·정렬·페이지와 달력 특일에는 기존 서비스를 사용한다. 등록과 수정의 JSON·multipart는 기존 기본 표지, 커스텀 표지 적용 및 독립 복사 정책을 사용한다.
+
+| 페이지 (5)
+| `POST /api/v1/diaries/{diaryId}/pages`, `GET/PUT/DELETE /api/v1/diaries/{diaryId}/pages/{pageId}`, `POST /api/v1/diaries/{diaryId}/pages/{pageId}/photos`.
+| `/diaries/{diaryId}/pages`와 하위 수정·삭제·사진 폼을 보존한다. 추가는 마지막 순서에 붙이고 삭제 뒤 순서를 당긴다. 갱신은 기존 서비스의 숫자 순서 변경과 중복 거부를 사용한다. 본문과 헤더 자동저장은 기존 `/content`, `/header`를 사용한다. 종이색·배경·헤더·일반/스프링 노트 값과 기존 A5 좌표를 제공한다.
+
+| 자유배치 편집·비공개 이미지·PIN (기존 HTTP)
+| 페이지 상세 응답에 `TEXT`, `PHOTO`, `STICKER`, `NOTE` 및 읽기 순서, 상대 위치·크기, 회전, z-index, 글꼴·색·스타일을 제공한다. 신규 페이지 사진 multipart 연산은 같은 사진 등록 서비스를 호출한다.
+| 페이지의 `/elements/sticker`, `/elements/note`, `/elements/label`, 요소별 `/text`, `/position`, `/size`, `/rotation`, `/layer`와 유형별 삭제를 재사용한다. `/diaries/{diaryId}/pin`의 등록·해제·변경·제거, 대표 이미지, 페이지 사진, 적용 표지 사진, 보관함 사진의 기존 리소스 URL을 재사용한다. PIN은 세션에서 풀며 파일 조회에도 동일한 소유권·PIN 검사를 적용한다.
+
+| 커스텀 표지 보관함 (5)
+| `/api/v1/diaries/cover-designs`의 `GET/POST`, `/{designId}`의 `GET/PUT/DELETE`.
+| `/diaries/cover-designs`, `/choices`, `/new`, `/{designId}/edit`, `/update`, `/delete`를 유지한다. 표지 요소의 스티커·사진·텍스트 생성 및 유형별 삭제, 위치·크기·회전·레이어·사진 모양 변경은 기존 `/elements` 하위 HTTP를 사용한다. 내 디자인 또는 라이브러리에서 받은 디자인 적용은 일기 생성·설정 변경에서 처리한다.
+
+| 표지 라이브러리 (9)
+| `/api/v1/diaries/cover-library`의 `GET/POST`, `/mine` 조회, `/{itemId}`의 `GET/DELETE`, `/{itemId}/download`, `/withdraw`, `/republish`, `/reports`의 `POST`.
+| 기존 `/diaries/cover-library` 목록·내 표지 및 폼, `/diaries/cover-designs/{designId}/library-share`, 공유 사진 `/diaries/cover-library/assets/{assetId}`를 유지한다. 다운로드는 보유 디자인으로 복사하고 기존 중복·자기 다운로드 제약을 적용한다. 공유 요청은 사진별 `INCLUDED`/`EXCLUDED`와 권리 확인 값을 기존 스냅샷 서비스에 전달한다.
+
+| 관리자 표지 라이브러리 (5)
+| `/admin/api/v1/diaries/cover-library/reports`와 `/{reportId}` 조회, `/{reportId}/process`, `/cover-library/items/{itemId}/restore`, `/cover-library/photo-assets/{assetId}/restore`.
+| `/admin/cover-library/reports`와 기존 처리·복구 폼을 보존한다. 보고서 상세는 신고 당시 스냅샷과 대상 사진의 권리·조치 상태를 제공한다. 민감한 사진 저장 키와 내부 회원 식별자는 응답 필드에서 제외한다.
+
+| 관리자 스티커 (8)
+| `/admin/api/v1/diaries/stickers`의 `GET/POST`, `/{stickerId}`의 `GET/PUT`과 `/hide`, `/sticker-categories`의 `GET/POST`와 `/{categoryId}`의 `PUT`.
+| `/admin/diary/stickers`와 `/categories`의 기존 목록·입력 폼을 보존한다. 사진 검증·교체와 숨김, 분류 이름·표시·정렬에는 기존 관리 서비스를 사용한다. 마스킹테이프 반복 조각은 기존 카탈로그에서 읽는다.
+
+| 비회원 체험·가져오기·PDF·계정 파기 (기존 경로)
+| 일기 상세의 페이지 번호·순서와 페이지 상세에서 PDF 소비자가 필요한 본문·배경·레이어·자산 URL을 읽을 수 있다.
+| `/diaries/demo/**`의 브라우저 저장·복원, `/diaries/import`의 서버 검증과 한 번만 쓰는 가져오기 상태를 재사용한다. PDF는 `diary-pdf.js`의 기존 브라우저 렌더러와 `/diaries/{diaryId}/spread`를 사용한다. 탈퇴 후 파일·스냅샷 정리는 기존 `AccountPurgeTransactionService`와 파일 작업자가 담당한다.
+|===
+
+== 권한과 저장 경계
+
+* 여행일기와 개인 표지는 본인 세션에서만 읽고 쓴다. 소유자가 다른 일기의 번호는 404, 본인 일기의 PIN 잠금은 v1에서 403 `DIARY_PIN_LOCKED`다. 목록에는 잠금 여부와 기존 카드 메타데이터를 제공하며 잠긴 항목의 표지 사진과 요소는 흘려보내지 않는다. 라이브러리의 공개 상태는 로그인 회원에게 보여 주는 공유 범위다.
+* 관리자 API는 ADMIN 세션을 요구하며 회원·관리자 쓰기에 CSRF를 적용한다. v1 DTO는 DB 식별자를 문자열로 표현하고 개인 파일은 보호된 리소스 URL만 사용한다. 성공과 명시된 오류는 `no-store, private`이다.
+* 페이지 사진은 여러 장 중 앞서 저장한 요소를 유지하는 기존 규칙을 따른다. v1은 부분 성공의 요소와 실패 상태를 반환한다. 대표 이미지와 페이지 삭제는 기존 서비스의 성공·실패에 따라 정리한다. 적용본 복사 파일은 트랜잭션 롤백에 정리하고, 삭제한 디자인의 개인 원본 사진은 커밋 후 정리한다. 공유 사진은 라이브러리의 별도 수명과 기존 권리 검사를 따른다.
+
+[[diary-verification]]
+== 검증 및 이관
+
+* Windows와 Java 17.0.20.1에서 `gradlew.bat compileJava test --offline`을 실행했다. Java 컴파일과 신규 10건이 통과했다. MockMvc는 39개 매핑의 OpenAPI 대조, 세션·소유권·PIN·CSRF·관리자 권한, 좌표·회전·레이어, 사진 응답, 공유 동의 입력, 표지·노트 카탈로그를 확인했다. 파일 테스트는 적용본 복사 롤백과 디자인 원본 사진의 커밋 후 삭제를 확인했다.
+* 전체 Java 8,706건 중 8,568건 통과, 135건 실패, 3건 건너뜀이다. 작업 전 8,696건의 실패 135건과 이름 단위로 일치한다. 중간 실행에서 간헐적으로 실패한 `CommonsPhotoImportServiceTest`의 요청 제한 테스트는 기존 실패 이력이 있고 최종 실행에서 통과했다.
+* OpenAPI의 기존 133개 연산과 기존 구성요소, 모든 참조 링크 및 신규 39개 계약을 검사했다. `git diff --check`와 미추적 파일 공백 검사를 통과했다. 기존 UI와 정적 리소스 회귀는 Java의 템플릿·리소스 계약 테스트 결과에 포함된다.
+* 승인된 격리 DEV에서 기존 데이터가 읽히는지, 동일 일기의 소유자·타 회원·PIN 잠금, 원본과 적용·공유 독립본, 파일 교체·삭제·롤백, 실제 탈퇴 파기를 확인한다.
+* Phase 08에서 승인된 격리 데이터로 원본 Thymeleaf와 신규 소비자의 편집·자동저장·복원·시각 동등성, 모바일 상호작용 및 브라우저 PDF 출력(대표 표지·A5 내지·사진·글꼴)을 확인한다. Phase 09 성능·종합 보안과 Phase 10 운영·롤백 검증을 유지한다.

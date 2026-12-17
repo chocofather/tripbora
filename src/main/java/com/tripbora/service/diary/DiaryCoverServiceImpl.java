@@ -13,6 +13,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
@@ -199,12 +201,21 @@ public class DiaryCoverServiceImpl implements DiaryCoverService {
           중간에 실패하면 그 복사본만 지운다. 원본 디자인의 사진은 어떤 경우에도 손대지 않는다.
         */
         List<String> copiedFiles = new ArrayList<>();
+        boolean synchronizedTransaction = TransactionSynchronizationManager.isSynchronizationActive();
+        if (synchronizedTransaction) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) copiedFiles.forEach(DiaryCoverServiceImpl.this::deleteCopiedFile);
+                }
+            });
+        }
         try {
             for (DiaryCoverDesignElement source : elements) {
                 copy(source, cover.getId(), copiedFiles);
             }
         } catch (RuntimeException exception) {
-            copiedFiles.forEach(this::deleteCopiedFile);
+            if (!synchronizedTransaction) copiedFiles.forEach(this::deleteCopiedFile);
             throw exception;
         }
         return cover;

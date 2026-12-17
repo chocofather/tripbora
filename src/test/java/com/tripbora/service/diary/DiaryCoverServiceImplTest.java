@@ -1,5 +1,8 @@
 package com.tripbora.service.diary;
 
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
 import com.tripbora.model.Diary;
 import com.tripbora.model.DiaryCover;
 import com.tripbora.model.DiaryCoverDesign;
@@ -279,6 +282,29 @@ class DiaryCoverServiceImplTest {
                 .delete("/uploads/diary-cover-designs/a.jpg");
         verify(diaryPrivatePhotoStorage, never())
                 .delete("/uploads/diary-cover-designs/b.jpg");
+    }
+
+    @Test
+    void rollbackAfterCopyDeletesOnlyTheNewAppliedPhoto() {
+        givenOwnedDesign(5L, 7L, "LEATHER_DEEP_GREEN", null);
+        String original = "/uploads/diary-cover-designs/a.jpg";
+        String copied = "/uploads/diary-cover-elements/copied.jpg";
+        when(diaryCoverDesignElementService.getElements(5L, 7L)).thenReturn(List.of(designElement("PHOTO", original)));
+        givenInsertedCover(3L);
+        when(diaryPrivatePhotoStorage.copyManaged(any(), any())).thenReturn(copied);
+        when(diaryCoverElementMapper.insert(any())).thenReturn(1);
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.applyDesign(10L, 5L, 7L);
+            verify(diaryPrivatePhotoStorage, never()).delete(any());
+            TransactionSynchronizationManager.getSynchronizations().forEach(callback ->
+                    callback.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+            verify(diaryPrivatePhotoStorage).delete(copied);
+            verify(diaryPrivatePhotoStorage, never()).delete(original);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     /** 다이어리와 표지는 한 번에 만들어진다. 다이어리만 남는 상태를 허용하지 않는다. */

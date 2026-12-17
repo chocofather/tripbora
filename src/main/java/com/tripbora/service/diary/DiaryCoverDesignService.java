@@ -41,7 +41,7 @@ public interface DiaryCoverDesignService {
 
     /**
      * 디자인 삭제. 요소 행은 FK CASCADE 로 함께 지워진다.
-     * 사진 파일 정리는 호출한 쪽(컨트롤러)의 몫이라, 지우기 전 요소 목록을 돌려준다.
+     * 보관함 개인 사진 파일은 커밋 후 정리하며 지우기 전 요소 목록을 돌려준다.
      */
     List<DiaryCoverDesignElement> delete(Long designId, Long userId);
 }

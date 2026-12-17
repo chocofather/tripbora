@@ -654,7 +654,7 @@ public class DiaryCoverDesignController {
 
     /**
      * 디자인 삭제.
-     * 아직 사진 요소가 없으므로 지울 파일도 없다. (서비스가 돌려주는 요소 목록은 다음 단계에서 쓴다)
+     * 보관함의 개인 사진은 서비스가 커밋 후 정리한다.
      * 이미 다이어리에 적용된 표지는 값을 복사해 둔 별개의 행이라 그대로 남는다.
      */
     @PostMapping("/{designId:\\d+}/delete")

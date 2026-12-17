@@ -28,6 +28,7 @@ import com.tripbora.service.diary.DiaryPageService;
 import com.tripbora.service.diary.DiaryService;
 import com.tripbora.service.diary.DiaryNoteCatalog;
 import com.tripbora.service.diary.DiaryStickerCatalog;
+import com.tripbora.service.diary.DiaryWriteService;
 import com.tripbora.service.file.DiaryPrivatePhotoStorage;
 import com.tripbora.service.holiday.HolidayService;
 import com.tripbora.service.holiday.SpecialDay;
@@ -77,7 +78,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(DiaryController.class)
-@Import({SecurityConfig.class, DiaryStickerCatalog.class, DiaryNoteCatalog.class,
+@Import({SecurityConfig.class, DiaryWriteService.class, DiaryStickerCatalog.class, DiaryNoteCatalog.class,
         DiaryLabelFontCatalog.class, DiaryPinSession.class})
 class DiaryControllerTest {
 

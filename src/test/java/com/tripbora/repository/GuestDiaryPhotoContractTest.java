@@ -367,6 +367,8 @@ class GuestDiaryPhotoContractTest {
     void everyPhotoFlowSizesFullPhotosFromTheOriginalRatio() throws IOException {
         // 회원 페이지 / 회원 표지: 두 모습 모두 원본 비율에서 크기를 구한다.
         assertThat(source("controller/diary/DiaryController.java"))
+                .contains("diaryWriteService.addPhotos(");
+        assertThat(source("service/diary/DiaryWriteService.java"))
                 .contains("double photoRatio = DiaryPhotoFrame.ratioOf(image);")
                 .contains("? DiaryPhotoFrame.fullSize(photoRatio,")
                 .contains(": DiaryPhotoFrame.polaroidSize(photoRatio,");

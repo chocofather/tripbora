@@ -1,9 +1,11 @@
 package com.tripbora.service.diary;
 
 import com.tripbora.model.DiaryCoverDesign;
+import com.tripbora.model.DiaryCoverDesignElement;
 import com.tripbora.model.DiaryCoverMaterial;
 import com.tripbora.repository.diary.DiaryCoverDesignElementMapper;
 import com.tripbora.repository.diary.DiaryCoverDesignMapper;
+import com.tripbora.service.file.DiaryPrivatePhotoStorage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,6 +13,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,13 +36,15 @@ class DiaryCoverDesignServiceImplTest {
     private DiaryCoverDesignMapper diaryCoverDesignMapper;
     @Mock
     private DiaryCoverDesignElementMapper diaryCoverDesignElementMapper;
+    @Mock
+    private DiaryPrivatePhotoStorage privatePhotos;
 
     private DiaryCoverDesignService service;
 
     @BeforeEach
     void setUp() {
         service = new DiaryCoverDesignServiceImpl(
-                diaryCoverDesignMapper, diaryCoverDesignElementMapper);
+                diaryCoverDesignMapper, diaryCoverDesignElementMapper, privatePhotos);
     }
 
     @Test
@@ -48,6 +56,33 @@ class DiaryCoverDesignServiceImplTest {
                 .hasMessageContaining("표지 디자인을 찾을 수 없습니다.");
         // 소유권이 확인되기 전에는 요소도 읽지 않는다
         verify(diaryCoverDesignElementMapper, never()).findAllByDesignId(any());
+    }
+
+    @Test
+    void designDeletionCleansOnlyOwnedOriginalPhotosAfterCommit() {
+        var design = new DiaryCoverDesign();
+        design.setId(5L);
+        var original = new DiaryCoverDesignElement();
+        original.setElementType("PHOTO");
+        original.setImageUrl("/uploads/diary-cover-designs/original.jpg");
+        var shared = new DiaryCoverDesignElement();
+        shared.setElementType("PHOTO");
+        shared.setLibraryPhotoAssetId(19L);
+        shared.setImageUrl("/uploads/diary-cover-designs/shared.jpg");
+        when(diaryCoverDesignMapper.findByIdAndUserId(5L, 7L)).thenReturn(design);
+        when(diaryCoverDesignElementMapper.findAllByDesignId(5L)).thenReturn(List.of(original, shared));
+        when(diaryCoverDesignMapper.deleteByIdAndUserId(5L, 7L)).thenReturn(1);
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.delete(5L, 7L);
+            verify(privatePhotos, never()).delete(any());
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            verify(privatePhotos).delete(original.getImageUrl());
+            verify(privatePhotos, never()).delete(shared.getImageUrl());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test

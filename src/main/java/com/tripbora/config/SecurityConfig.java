@@ -10,6 +10,7 @@ import com.tripbora.security.CourseMemberApiSecurity;
 import com.tripbora.security.AdminCourseApiSecurity;
 import com.tripbora.security.TravelPlanApiSecurity;
 import com.tripbora.security.CommunityApiSecurity;
+import com.tripbora.security.DiaryApiSecurity;
 import com.tripbora.security.RestrictedAccountFilter;
 import com.tripbora.security.LoginThrottle;
 import com.tripbora.security.LoginThrottleFilter;
@@ -127,6 +128,7 @@ public class SecurityConfig {
                         .requestMatchers(TravelPlanApiSecurity.MEMBERS).access(CourseMemberApiSecurity.memberSession())
                         .requestMatchers(CommunityApiSecurity.PUBLIC_ROUTES).permitAll()
                         .requestMatchers(CommunityApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
+                        .requestMatchers(DiaryApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
                         .requestMatchers(PublicCourseCatalogController.API_PREFIX,
                                 PublicCourseCatalogController.API_PREFIX + "/**").denyAll()
 
@@ -266,6 +268,7 @@ public class SecurityConfig {
 
                         /* === 관리자만 접근 가능한 영역 === */
                         .requestMatchers(CommunityApiSecurity.ADMIN_ROUTES).access(AdminCourseApiSecurity.adminSession())
+                        .requestMatchers(DiaryApiSecurity.ADMIN_ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers(TravelInfoApiSecurity.ADMIN_ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers(DestinationCatalogApiSecurity.ADMIN_ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers(AdminCourseApiSecurity.ROUTES).access(AdminCourseApiSecurity.adminSession())
@@ -317,7 +320,8 @@ public class SecurityConfig {
                                         CourseMemberApiSecurity.respond(response, apiAccessDenied(request, denied)),
                                 new OrRequestMatcher(CourseMemberApiSecurity.MEMBER_ROUTES, AdminCourseApiSecurity.ROUTES,
                                         TravelPlanApiSecurity.MEMBERS, DestinationCatalogApiSecurity.ADMIN_ROUTES,
-                                        TravelInfoApiSecurity.ADMIN_ROUTES, CommunityApiSecurity.PROTECTED_ROUTES))
+                                        TravelInfoApiSecurity.ADMIN_ROUTES, CommunityApiSecurity.PROTECTED_ROUTES,
+                                        DiaryApiSecurity.ROUTES))
                         .authenticationEntryPoint((request, response, authException) -> {
                             if (CourseMemberApiSecurity.respondIfMatched(request, response,
                                     CourseMemberApiSecurity.Rejection.UNAUTHENTICATED)) {
@@ -343,7 +347,7 @@ public class SecurityConfig {
 
     /** 기존 접근 거부 핸들러의 등록 형태를 유지한 채 카탈로그 요청의 오류를 연결한다. */
     private static CourseMemberApiSecurity.Rejection apiAccessDenied(HttpServletRequest request, Exception denied) {
-        if (CommunityApiSecurity.PROTECTED_ROUTES.matches(request)) {
+        if (CommunityApiSecurity.PROTECTED_ROUTES.matches(request) || DiaryApiSecurity.ROUTES.matches(request)) {
             return CommunityApiSecurity.accessDenied(denied);
         }
         if (TravelPlanApiSecurity.MEMBERS.matches(request)) {

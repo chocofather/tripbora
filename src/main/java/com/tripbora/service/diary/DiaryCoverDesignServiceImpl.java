@@ -5,20 +5,26 @@ import com.tripbora.model.DiaryCoverDesignElement;
 import com.tripbora.model.DiaryCoverMaterial;
 import com.tripbora.repository.diary.DiaryCoverDesignElementMapper;
 import com.tripbora.repository.diary.DiaryCoverDesignMapper;
+import com.tripbora.service.file.DiaryPrivatePhotoStorage;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DiaryCoverDesignServiceImpl implements DiaryCoverDesignService {
 
     private final DiaryCoverDesignMapper diaryCoverDesignMapper;
     private final DiaryCoverDesignElementMapper diaryCoverDesignElementMapper;
+    private final DiaryPrivatePhotoStorage privatePhotos;
 
     @Override
     @Transactional(readOnly = true)
@@ -115,6 +121,26 @@ public class DiaryCoverDesignServiceImpl implements DiaryCoverDesignService {
 
         if (diaryCoverDesignMapper.deleteByIdAndUserId(designId, userId) != 1) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "표지 디자인을 찾을 수 없습니다.");
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            // 라이브러리 자산과 적용본은 별도의 사진 수명을 가진다.
+            var files = elements.stream().filter(element -> "PHOTO".equals(element.getElementType())
+                            && element.getLibraryPhotoAssetId() == null)
+                    .map(DiaryCoverDesignElement::getImageUrl)
+                    .filter(url -> url != null && url.startsWith("/uploads/" + DiaryPrivatePhotoStorage.COVER_DESIGN_DIRECTORY + "/"))
+                    .distinct().toList();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    for (String file : files) {
+                        try {
+                            privatePhotos.delete(file);
+                        } catch (RuntimeException error) {
+                            log.warn("보관함 표지 사진 정리 실패: {}", error.getClass().getSimpleName());
+                        }
+                    }
+                }
+            });
         }
         return elements;
     }

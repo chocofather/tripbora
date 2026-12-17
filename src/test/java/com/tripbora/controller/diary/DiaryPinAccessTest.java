@@ -22,6 +22,7 @@ import com.tripbora.service.diary.DiaryPinServiceImpl;
 import com.tripbora.service.diary.DiaryPinSession;
 import com.tripbora.service.diary.DiaryServiceImpl;
 import com.tripbora.service.diary.DiaryStickerCatalog;
+import com.tripbora.service.diary.DiaryWriteService;
 import com.tripbora.service.file.DiaryPrivatePhotoStorage;
 import com.tripbora.service.holiday.HolidayService;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 이 클래스가 한 세션으로 걸기 → 접근 → 풀기 → 접근까지 실제 경로로 이어 본다.
  */
 @WebMvcTest(controllers = {DiaryController.class, DiaryPinController.class})
-@Import({SecurityConfig.class, DiaryStickerCatalog.class, DiaryNoteCatalog.class,
+@Import({SecurityConfig.class, DiaryWriteService.class, DiaryStickerCatalog.class, DiaryNoteCatalog.class,
         DiaryLabelFontCatalog.class, DiaryPinSession.class, DiaryPinGuard.class,
         DiaryServiceImpl.class, DiaryPinServiceImpl.class, DiaryPinLockedAdvice.class})
 class DiaryPinAccessTest {

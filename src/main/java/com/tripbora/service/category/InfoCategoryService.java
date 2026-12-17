@@ -57,7 +57,7 @@ public class InfoCategoryService {
     }
 
     @Transactional
-    public void create(InfoCategoryForm form) {
+    public Long create(InfoCategoryForm form) {
         String name = normalizeAndValidate(form);
         ensureUniqueName(name, null);
 
@@ -74,6 +74,7 @@ public class InfoCategoryService {
         }
         // base 저장과 같은 트랜잭션에서 번역까지 끝낸다. ko 는 base 이름으로 맞춰진다.
         saveTranslations(category.getId(), name, form.getTranslations());
+        return category.getId();
     }
 
     @Transactional

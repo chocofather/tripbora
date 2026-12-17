@@ -14,10 +14,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
+import java.io.IOException;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.HashSet;
@@ -64,7 +67,7 @@ public class EventService {
     }
 
     @Transactional
-    public void create(EventForm form, Long userId) {
+    public Long create(EventForm form, Long userId) {
         ValidatedEvent validated = validate(form, null);
         if (userId == null) {
             throw new IllegalArgumentException("관리자 정보를 확인할 수 없습니다.");
@@ -73,10 +76,10 @@ public class EventService {
         Event event = new Event();
         applyEditableFields(event, validated, form);
         if (hasUpload(form.getImageFile())) {
-            event.setEventImg(fileUploadService.saveFile(form.getImageFile(), "events"));
+            event.setEventImg(saveEventFile(form.getImageFile(), "events"));
         }
         if (hasUpload(form.getPosterFile())) {
-            event.setPosterImg(fileUploadService.saveFile(form.getPosterFile(), POSTER_DIRECTORY));
+            event.setPosterImg(saveEventFile(form.getPosterFile(), POSTER_DIRECTORY));
         }
         event.setUserId(userId);
 
@@ -85,6 +88,7 @@ public class EventService {
         }
         // base 저장과 같은 트랜잭션에서 번역까지 끝낸다. ko 는 base 값으로 맞춰진다.
         saveTranslations(event, form.getTranslations());
+        return event.getId();
     }
 
     @Transactional(readOnly = true)
@@ -163,10 +167,10 @@ public class EventService {
 
         applyEditableFields(event, validated, form);
         if (hasUpload(form.getImageFile())) {
-            event.setEventImg(fileUploadService.saveFile(form.getImageFile(), "events"));
+            event.setEventImg(saveEventFile(form.getImageFile(), "events"));
         }
         if (hasUpload(form.getPosterFile())) {
-            event.setPosterImg(fileUploadService.saveFile(form.getPosterFile(), POSTER_DIRECTORY));
+            event.setPosterImg(saveEventFile(form.getPosterFile(), POSTER_DIRECTORY));
         }
 
         if (eventMapper.updateEvent(event) != 1) {
@@ -180,15 +184,11 @@ public class EventService {
     public void deleteEventById(Long id) {
         Event event = eventMapper.selectEventById(id);
         if (event != null) {
-            deleteUploadedFile(event.getEventImg());
-            deleteUploadedFile(event.getPosterImg());
-            // 언어별 포스터는 줄과 함께 사라지므로(FK ON DELETE CASCADE) 파일도 같이 지운다.
-            for (String posterImg : getTranslationPosterImages(id).values()) {
-                deleteUploadedFile(posterImg);
-            }
-
-            // 3. DB에서 이벤트 삭제
+            var translatedPosters = getTranslationPosterImages(id);
             eventMapper.deleteEventById(id);
+            deleteAfterCommit(event.getEventImg());
+            deleteAfterCommit(event.getPosterImg());
+            translatedPosters.values().forEach(this::deleteAfterCommit);
         }
     }
 
@@ -304,7 +304,7 @@ public class EventService {
         String uploadedPoster = null;
         if (hasUpload(form.getPosterFile())) {
             // 삭제 체크와 새 파일이 함께 오면 새 파일을 쓴다. 저장했다가 곧 지우는 일은 없다.
-            uploadedPoster = fileUploadService.saveFile(form.getPosterFile(), POSTER_DIRECTORY);
+            uploadedPoster = saveEventFile(form.getPosterFile(), POSTER_DIRECTORY);
         }
         String posterImg;
         if (uploadedPoster != null) {
@@ -339,13 +339,13 @@ public class EventService {
             }
         } catch (RuntimeException exception) {
             // 저장이 실패하면 방금 올린 파일만 지운다. 예전 파일은 아직 DB 가 가리키고 있다.
-            deleteUploadedFile(uploadedPoster);
+            if (!TransactionSynchronizationManager.isSynchronizationActive()) deleteUploadedFile(uploadedPoster);
             throw exception;
         }
 
         if (storedPoster != null && !storedPoster.equals(posterImg)) {
             // 이 언어 줄에 저장돼 있던 파일만 지운다.
-            deleteUploadedFile(storedPoster);
+            deleteAfterCommit(storedPoster);
         }
     }
 
@@ -540,14 +540,43 @@ public class EventService {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "이벤트를 찾을 수 없습니다.");
     }
 
-    private void deleteUploadedFile(String imageUrl) {
-        if (uploadDir == null || imageUrl == null || !imageUrl.startsWith("/uploads/")) {
+    /** 새 파일은 쓰기 트랜잭션이 롤백될 때 정리한다. */
+    private String saveEventFile(MultipartFile file, String directory) {
+        String url = fileUploadService.saveFile(file, directory);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) deleteUploadedFile(url);
+                }
+            });
+        }
+        return url;
+    }
+
+    private void deleteAfterCommit(String url) {
+        if (url == null) return;
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            deleteUploadedFile(url);
             return;
         }
-        String relativePath = imageUrl.substring("/uploads/".length());
-        File file = new File(uploadDir, relativePath);
-        if (file.exists()) {
-            file.delete();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteUploadedFile(url);
+            }
+        });
+    }
+
+    private void deleteUploadedFile(String imageUrl) {
+        if (uploadDir == null || imageUrl == null || !imageUrl.startsWith("/uploads/events/")) return;
+        try {
+            File root = new File(uploadDir).getCanonicalFile();
+            File eventDirectory = new File(root, "events");
+            File file = new File(root, imageUrl.substring("/uploads/".length())).getCanonicalFile();
+            if (file.toPath().startsWith(eventDirectory.toPath()) && file.isFile()) file.delete();
+        } catch (IOException ignored) {
+            // 저장된 URL을 정규화할 수 없으면 파일을 그대로 둔다.
         }
     }
 

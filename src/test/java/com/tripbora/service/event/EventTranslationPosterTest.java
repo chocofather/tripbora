@@ -17,6 +17,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -333,6 +335,51 @@ class EventTranslationPosterTest {
         assertThat(basePoster).doesNotExist();
         assertThat(oldEnglish).doesNotExist();
         verify(eventMapper).deleteEventById(EVENT_ID);
+    }
+
+    @Test
+    void rollbackKeepsTheOldPosterAndDeletesOnlyTheNewUpload() throws IOException {
+        Path oldFile = storedFile("old-en.png");
+        Path newFile = storedFile("new-en.png");
+        when(eventMapper.findTranslationsByEventId(EVENT_ID)).thenReturn(List.of(
+                korean(BASE_POSTER), translation("en", "Old title", null, OLD_EN_POSTER)));
+        when(fileUploadService.saveFile(any(), eq("events/posters"))).thenReturn(NEW_POSTER);
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            save(List.of(withPoster(form("en", "New title", ""), image("poster.png"))));
+            assertThat(oldFile).exists();
+            assertThat(newFile).exists();
+            TransactionSynchronizationManager.getSynchronizations().forEach(
+                    hook -> hook.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+            assertThat(oldFile).exists();
+            assertThat(newFile).doesNotExist();
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void eventDeletionRemovesPostersOnlyAfterCommit() throws IOException {
+        Path basePoster = storedFile("base.png");
+        Path oldEnglish = storedFile("old-en.png");
+        var event = existingInfographicEvent();
+        event.setPosterImg(BASE_POSTER);
+        when(eventMapper.selectEventById(EVENT_ID)).thenReturn(event);
+        when(eventMapper.findTranslationsByEventId(EVENT_ID)).thenReturn(List.of(
+                korean(BASE_POSTER), translation("en", "English title", null, OLD_EN_POSTER)));
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            eventService.deleteEventById(EVENT_ID);
+            assertThat(basePoster).exists();
+            assertThat(oldEnglish).exists();
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            assertThat(basePoster).doesNotExist();
+            assertThat(oldEnglish).doesNotExist();
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     /* === 수정 화면 preload === */

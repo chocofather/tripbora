@@ -3,7 +3,6 @@ package com.tripbora.controller.travelinfo;
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.TravelInfoDetailDto;
 import com.tripbora.dto.FestivalDetailDto;
-import com.tripbora.dto.TravelInfoListItemDto;
 import com.tripbora.dto.TravelInfoPeriodDto;
 import com.tripbora.model.InfoCategory;
 import com.tripbora.model.TravelInfoContentType;
@@ -75,41 +74,20 @@ public class TravelInfoController {
                        @RequestHeader(value = "X-Requested-With", required = false) String requestedWith,
                        @AuthenticationPrincipal CustomUserDetails userDetails,
                        Model model) {
-        String safeKeyword = TravelInfoSearchKeyword.normalize(keyword);
-        // 여행정보와 축제·행사는 각각 독립된 화면이다. 유형을 비워 두면 일반 여행정보로 본다.
-        TravelInfoContentType parsedContentType = parseEnum(contentType, TravelInfoContentType.class);
-        TravelInfoContentType safeContentType =
-                parsedContentType == null ? TravelInfoContentType.GENERAL : parsedContentType;
-        // 여행가이드는 지역에 매이지 않으므로 scope 가 와도 쓰지 않는다.
-        TravelInfoScope safeScope = TravelInfoContentType.GUIDE == safeContentType
-                ? null
-                : parseEnum(scope, TravelInfoScope.class);
-        if (safeScope == null && TravelInfoContentType.GENERAL == safeContentType) {
-            // 일반 여행정보에는 '전체'가 없으므로 국내부터 보여 준다.
-            safeScope = TravelInfoScope.DOMESTIC;
-        }
-        List<Long> safeCategoryIds = parsePositiveLongs(categoryIdValues);
-        // 행사 상태는 축제·행사 화면에만 있다. 일반 여행정보에서는 값이 와도 쓰지 않는다.
-        String safeEventStatus = TravelInfoContentType.FESTIVAL == safeContentType
-                ? normalizeEventStatus(eventStatus)
-                : null;
-        String safeSort = normalizeSort(sort, safeContentType);
-        int safePage = Math.max(page, 1);
-        int safeSize = normalizeSize(size);
-        long offset = (long) (safePage - 1) * safeSize;
-
-        List<TravelInfoListItemDto> travelInfoList = travelInfoService.getPublicList(
-                safeScope, safeContentType, safeCategoryIds, safeKeyword,
-                safeEventStatus, safeSort, offset, safeSize);
-        // 검색·정렬·페이징은 원문 기준 그대로 두고, 보여 줄 제목만 현재 언어로 바꾼다.
-        travelInfoService.localizePublicList(travelInfoList, requestedLanguage());
-        Long currentUserId = userDetails == null ? null : userDetails.getId();
-        travelInfoService.populatePublicListBookmarks(travelInfoList, currentUserId);
-        long totalCount = travelInfoService.countPublicList(
-                safeScope, safeContentType, safeCategoryIds, safeKeyword, safeEventStatus);
-        int totalPages = totalCount == 0
-                ? 0
-                : (int) Math.ceil((double) totalCount / safeSize);
+        var browse = TravelInfoBrowse.read(travelInfoService, keyword, scope, contentType,
+                categoryIdValues, eventStatus, sort, page, size, requestedLanguage(),
+                userDetails == null ? null : userDetails.getId());
+        var safeKeyword = browse.safeKeyword();
+        var safeScope = browse.safeScope();
+        var safeContentType = browse.safeContentType();
+        var safeCategoryIds = browse.safeCategoryIds();
+        var safeEventStatus = browse.safeEventStatus();
+        var safeSort = browse.safeSort();
+        var safePage = browse.safePage();
+        var safeSize = browse.safeSize();
+        var travelInfoList = browse.travelInfoList();
+        var totalCount = browse.totalCount();
+        var totalPages = browse.totalPages();
         int pageStart = Math.max(1, safePage - 2);
         int pageEnd = Math.min(totalPages, pageStart + 4);
         pageStart = Math.max(1, pageEnd - 4);
@@ -248,14 +226,14 @@ public class TravelInfoController {
         return "redirect:" + festivalPath + "?returnUrl=" + safeReturnUrl;
     }
 
-    private int normalizeSize(int size) {
+    static int normalizeSize(int size) {
         if (size < 1) {
             return DEFAULT_PAGE_SIZE;
         }
         return Math.min(size, MAX_PAGE_SIZE);
     }
 
-    private List<Long> parsePositiveLongs(List<String> values) {
+    static List<Long> parsePositiveLongs(List<String> values) {
         if (values == null || values.isEmpty()) {
             return List.of();
         }
@@ -372,7 +350,7 @@ public class TravelInfoController {
      * 화면마다 기본 정렬이 다르다. 축제·행사는 행사일순, 일반 여행정보는 최신순이다.
      * 그 화면에 없는 정렬값이 들어오면 기본값으로 되돌린다.
      */
-    private String normalizeSort(String sort, TravelInfoContentType contentType) {
+    static String normalizeSort(String sort, TravelInfoContentType contentType) {
         String defaultSort = defaultSort(contentType);
         if (sort == null) {
             return defaultSort;
@@ -380,12 +358,12 @@ public class TravelInfoController {
         return SORT_VIEWS.equals(sort.strip()) ? SORT_VIEWS : defaultSort;
     }
 
-    private String defaultSort(TravelInfoContentType contentType) {
+    static String defaultSort(TravelInfoContentType contentType) {
         return TravelInfoContentType.FESTIVAL == contentType ? SORT_EVENT : SORT_LATEST;
     }
 
     /** 정해 둔 상태만 받는다. 그 밖의 값은 '전체'(조건 없음)로 본다. */
-    private String normalizeEventStatus(String eventStatus) {
+    static String normalizeEventStatus(String eventStatus) {
         if (eventStatus == null) {
             return null;
         }
@@ -464,7 +442,7 @@ public class TravelInfoController {
         return values.get(0);
     }
 
-    private <E extends Enum<E>> E parseEnum(String value, Class<E> enumType) {
+    static <E extends Enum<E>> E parseEnum(String value, Class<E> enumType) {
         if (value == null || value.isBlank()) {
             return null;
         }

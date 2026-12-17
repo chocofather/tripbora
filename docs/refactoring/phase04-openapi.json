@@ -1,11 +1,13 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "TripBora — 코스·여행계획·여행지 카탈로그 API 계약",
-    "version": "0.5.1",
-    "description": "Phase 05 코스·여행계획·여행지 카탈로그 API 계약이다. 여행계획의 기존 HTTP와 STOMP 재사용 범위는 phase05-travel-plan-api.adoc에 기록한다."
+    "title": "TripBora — 코스·여행계획·여행지·여행정보 API 계약",
+    "version": "0.5.2",
+    "description": "Phase 05 코스·여행계획·여행지 카탈로그·여행정보·축제·행사 API 계약이다. 여행계획의 기존 HTTP와 STOMP 재사용 범위는 phase05-travel-plan-api.adoc에 기록한다."
   },
   "tags": [
+    {"name": "TravelInformation", "description": "공개 여행정보·축제·이벤트"},
+    {"name": "AdminTravelInformation", "description": "관리자 여행정보·축제·이벤트와 분류"},
     {"name": "DestinationCatalog", "description": "공개 여행지 카탈로그"},
     {"name": "AdminDestinationCatalog", "description": "관리자 여행지 카탈로그와 기준정보"},
     {
@@ -4262,6 +4264,1029 @@
           }
         }
       }
+    },
+    "/api/v1/travel-info": {
+      "get": {
+        "operationId": "browsePublicTravelInformation",
+        "tags": ["TravelInformation"],
+        "summary": "일반 여행정보·가이드 및 축제 목록",
+        "description": "기본값은 일반 국내 여행정보다. 가이드는 국내·해외 범위를 쓰지 않는다. 축제 상태는 대표 행사 기간으로 분류한다. 페이지가 범위를 넘으면 빈 목록이며 크기는 최대 48이다.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "contentType",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["GENERAL", "GUIDE", "FESTIVAL"]}
+          },
+          {"name": "keyword", "in": "query", "schema": {"type": "string"}},
+          {"name": "scope", "in": "query", "schema": {"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]}},
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}
+          },
+          {
+            "name": "eventStatus",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["ongoing", "upcoming", "ended"]}
+          },
+          {"name": "sort", "in": "query", "schema": {"type": "string", "enum": ["latest", "views", "event"]}},
+          {"name": "page", "in": "query", "schema": {"type": "integer", "default": 1}},
+          {"name": "size", "in": "query", "schema": {"type": "integer", "default": 12}}
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "headers": {
+              "Content-Language": {"schema": {"type": "string"}},
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationPublicPage"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/festivals": {
+      "get": {
+        "operationId": "browsePublicFestivals",
+        "tags": ["TravelInformation"],
+        "summary": "축제·행사 여행정보 목록",
+        "security": [],
+        "parameters": [
+          {"name": "keyword", "in": "query", "schema": {"type": "string"}},
+          {"name": "scope", "in": "query", "schema": {"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]}},
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}
+          },
+          {
+            "name": "eventStatus",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["ongoing", "upcoming", "ended"]}
+          },
+          {"name": "sort", "in": "query", "schema": {"type": "string", "enum": ["latest", "views", "event"]}},
+          {"name": "page", "in": "query", "schema": {"type": "integer", "default": 1}},
+          {"name": "size", "in": "query", "schema": {"type": "integer", "default": 12}}
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "headers": {
+              "Content-Language": {"schema": {"type": "string"}},
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationPublicPage"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/travel-info/categories": {
+      "get": {
+        "operationId": "listPublicTravelInformationCategories",
+        "tags": ["TravelInformation"],
+        "summary": "공개 콘텐츠 유형별 카테고리",
+        "security": [],
+        "parameters": [
+          {
+            "name": "contentType",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["GENERAL", "GUIDE", "FESTIVAL"]}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "headers": {
+              "Content-Language": {"schema": {"type": "string"}},
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}
+            },
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationPublicCategory"}}
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/travel-info/{id}": {
+      "get": {
+        "operationId": "getPublicTravelInformation",
+        "tags": ["TravelInformation"],
+        "summary": "공개 여행정보 상세",
+        "description": "공개 분류와 기존 누적 조회수 정책을 적용한다. html은 정화된 QUILL HTML 또는 STRUCTURED의 정화된 파생 HTML이다.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "headers": {
+              "Content-Language": {"schema": {"type": "string"}},
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationPublicDetail"}}}
+          },
+          "307": {
+            "description": "공개 축제의 전용 REST 상세로 이동",
+            "headers": {"Location": {"schema": {"type": "string", "format": "uri-reference"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/festivals/{id}": {
+      "get": {
+        "operationId": "getPublicFestival",
+        "tags": ["TravelInformation"],
+        "summary": "공개 축제 상세·기간·사진·출처",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "headers": {
+              "Content-Language": {"schema": {"type": "string"}},
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationPublicFestival"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/events": {
+      "get": {
+        "operationId": "browsePublicEvents",
+        "tags": ["TravelInformation"],
+        "summary": "이벤트 기간 상태별 목록",
+        "description": "결과가 있으면 범위를 넘는 페이지는 마지막 페이지로 보정한다.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["ongoing", "upcoming", "ended"], "default": "ongoing"}
+          },
+          {"name": "page", "in": "query", "schema": {"type": "integer", "default": 1}},
+          {"name": "size", "in": "query", "schema": {"type": "integer", "default": 9}}
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "headers": {
+              "Content-Language": {"schema": {"type": "string"}},
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationPublicEventPage"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}": {
+      "get": {
+        "operationId": "getPublicEvent",
+        "tags": ["TravelInformation"],
+        "summary": "이벤트 상세 및 현지화 포스터",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "headers": {
+              "Content-Language": {"schema": {"type": "string"}},
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationPublicEventDetail"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/travel-info": {
+      "get": {
+        "operationId": "listAdminTravelInformation",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 여행정보 목록",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {"name": "scope", "in": "query", "schema": {"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]}},
+          {"name": "contentType", "in": "query", "schema": {"type": "string", "enum": ["GENERAL", "GUIDE"]}},
+          {"name": "categoryId", "in": "query", "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationAdminRow"}}}
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAdminTravelInformation",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 여행정보 등록",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationArticleInput"}},
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "article": {"$ref": "#/components/schemas/TravelInformationArticleInput"},
+                  "thumbnail": {"type": "string", "format": "binary"}
+                },
+                "required": ["article"]
+              },
+              "encoding": {"article": {"contentType": "application/json"}}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "요청 성공",
+            "headers": {"Location": {"schema": {"type": "string", "format": "uri-reference"}}},
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationAdminCreated"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "413": {
+            "description": "업로드 크기 초과",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "415": {"description": "지원하지 않는 요청 형식"}
+        }
+      }
+    },
+    "/admin/api/v1/travel-info/{id}": {
+      "get": {
+        "operationId": "getAdminTravelInformation",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 여행정보 편집 조회",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationAdminArticle"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateAdminTravelInformation",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 여행정보 수정",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationArticleInput"}},
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "article": {"$ref": "#/components/schemas/TravelInformationArticleInput"},
+                  "thumbnail": {"type": "string", "format": "binary"}
+                },
+                "required": ["article"]
+              },
+              "encoding": {"article": {"contentType": "application/json"}}
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "413": {
+            "description": "업로드 크기 초과",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "415": {"description": "지원하지 않는 요청 형식"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteAdminTravelInformation",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 여행정보 삭제",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/festivals": {
+      "get": {
+        "operationId": "listAdminFestival",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 축제·행사 목록",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {"name": "scope", "in": "query", "schema": {"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]}},
+          {"name": "categoryId", "in": "query", "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationAdminRow"}}}
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAdminFestival",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 축제·행사 등록",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationFestivalInput"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "요청 성공",
+            "headers": {"Location": {"schema": {"type": "string", "format": "uri-reference"}}},
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationAdminCreated"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "415": {"description": "지원하지 않는 요청 형식"}
+        }
+      }
+    },
+    "/admin/api/v1/festivals/{id}": {
+      "get": {
+        "operationId": "getAdminFestival",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 축제·행사 편집 조회",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationAdminFestival"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateAdminFestival",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 축제·행사 수정",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationFestivalEditInput"}}}
+        },
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "415": {"description": "지원하지 않는 요청 형식"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteAdminFestival",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 축제·행사 삭제",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/info-categories": {
+      "get": {
+        "operationId": "listAdminTravelInformationCategory",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 여행정보 분류 목록",
+        "security": [{"WebSession": []}],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationAdminCategory"}}
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAdminTravelInformationCategory",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 여행정보 분류 등록",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationCategoryInput"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "요청 성공",
+            "headers": {"Location": {"schema": {"type": "string", "format": "uri-reference"}}},
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationAdminCreated"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 사용 중인 카테고리",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "415": {"description": "지원하지 않는 요청 형식"}
+        }
+      }
+    },
+    "/admin/api/v1/info-categories/{id}": {
+      "get": {
+        "operationId": "getAdminTravelInformationCategory",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 여행정보 분류 편집 조회",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationAdminCategory"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateAdminTravelInformationCategory",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 여행정보 분류 수정",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationCategoryInput"}}}
+        },
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 사용 중인 카테고리",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "415": {"description": "지원하지 않는 요청 형식"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteAdminTravelInformationCategory",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 여행정보 분류 삭제",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 사용 중인 카테고리",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/events": {
+      "get": {
+        "operationId": "listAdminEvent",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 이벤트 목록",
+        "security": [{"WebSession": []}],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationAdminEventRow"}}
+              }
+            }
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAdminEvent",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 이벤트 등록",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationEventInput"}},
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "event": {"$ref": "#/components/schemas/TravelInformationEventInput"},
+                  "image": {"type": "string", "format": "binary"},
+                  "poster": {"type": "string", "format": "binary"},
+                  "posterEn": {"type": "string", "format": "binary"},
+                  "posterJa": {"type": "string", "format": "binary"},
+                  "posterZhCn": {"type": "string", "format": "binary"},
+                  "posterZhTw": {"type": "string", "format": "binary"}
+                },
+                "required": ["event"]
+              },
+              "encoding": {"event": {"contentType": "application/json"}}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "요청 성공",
+            "headers": {"Location": {"schema": {"type": "string", "format": "uri-reference"}}},
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationAdminEventCreated"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "413": {
+            "description": "업로드 크기 초과",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "415": {"description": "지원하지 않는 요청 형식"}
+        }
+      }
+    },
+    "/admin/api/v1/events/{id}": {
+      "get": {
+        "operationId": "getAdminEvent",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 이벤트 편집 조회",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationAdminEventDetail"}}}
+          },
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateAdminEvent",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 이벤트 수정",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/TravelInformationEventInput"}},
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "event": {"$ref": "#/components/schemas/TravelInformationEventInput"},
+                  "image": {"type": "string", "format": "binary"},
+                  "poster": {"type": "string", "format": "binary"},
+                  "posterEn": {"type": "string", "format": "binary"},
+                  "posterJa": {"type": "string", "format": "binary"},
+                  "posterZhCn": {"type": "string", "format": "binary"},
+                  "posterZhTw": {"type": "string", "format": "binary"}
+                },
+                "required": ["event"]
+              },
+              "encoding": {"event": {"contentType": "application/json"}}
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "404": {
+            "description": "해당 리소스 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "413": {
+            "description": "업로드 크기 초과",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "415": {"description": "지원하지 않는 요청 형식"}
+        }
+      },
+      "delete": {
+        "operationId": "deleteAdminEvent",
+        "tags": ["AdminTravelInformation"],
+        "summary": "관리자 이벤트 삭제",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 형식 또는 기존 업무 검증에 맞지 않음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "401": {
+            "description": "관리자 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 검증 실패",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/TravelInformationProblem"}}}
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7410,6 +8435,742 @@
             }
           }
         }
+      },
+      "TravelInformationPublicCategory": {
+        "type": "object",
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "contentType": {"anyOf": [{"type": "string", "enum": ["GENERAL", "GUIDE", "FESTIVAL"]},{"type": "null"}]}
+        },
+        "required": ["id", "name", "contentType"]
+      },
+      "TravelInformationPublicPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationPublicCard"}},
+              {"type": "null"}
+            ]
+          },
+          "page": {"type": "integer"},
+          "size": {"type": "integer"},
+          "totalCount": {"type": "integer"},
+          "totalPages": {"type": "integer"},
+          "keyword": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "scope": {"anyOf": [{"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]},{"type": "null"}]},
+          "contentType": {"anyOf": [{"type": "string", "enum": ["GENERAL", "GUIDE", "FESTIVAL"]},{"type": "null"}]},
+          "categoryIds": {
+            "anyOf": [{"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},{"type": "null"}]
+          },
+          "eventStatus": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sort": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "categories": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationPublicCategory"}},
+              {"type": "null"}
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "totalCount",
+          "totalPages",
+          "keyword",
+          "scope",
+          "contentType",
+          "categoryIds",
+          "eventStatus",
+          "sort",
+          "categories"
+        ]
+      },
+      "TravelInformationPublicCard": {
+        "type": "object",
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "scope": {"anyOf": [{"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]},{"type": "null"}]},
+          "contentType": {"anyOf": [{"type": "string", "enum": ["GENERAL", "GUIDE", "FESTIVAL"]},{"type": "null"}]},
+          "categoryId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "categoryName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "thumbnailUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "views": {"type": "integer"},
+          "createdAt": {"anyOf": [{"type": "string", "format": "date-time"},{"type": "null"}]},
+          "startDate": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]},
+          "endDate": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]},
+          "eventStatus": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "bookmarked": {"type": "boolean"},
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        },
+        "required": [
+          "id",
+          "title",
+          "scope",
+          "contentType",
+          "categoryId",
+          "categoryName",
+          "thumbnailUrl",
+          "views",
+          "createdAt",
+          "startDate",
+          "endDate",
+          "eventStatus",
+          "bookmarked",
+          "url"
+        ]
+      },
+      "TravelInformationPublicDetail": {
+        "type": "object",
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "scope": {"anyOf": [{"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]},{"type": "null"}]},
+          "contentType": {"anyOf": [{"type": "string", "enum": ["GENERAL", "GUIDE", "FESTIVAL"]},{"type": "null"}]},
+          "categoryId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "categoryName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "contentFormat": {"anyOf": [{"type": "string", "enum": ["QUILL", "STRUCTURED"]},{"type": "null"}]},
+          "html": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "structuredContent": {"anyOf": [{"$ref": "#/components/schemas/TravelInformationStructured"},{"type": "null"}]},
+          "views": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "createdAt": {"anyOf": [{"type": "string", "format": "date-time"},{"type": "null"}]},
+          "updatedAt": {"anyOf": [{"type": "string", "format": "date-time"},{"type": "null"}]},
+          "thumbnailUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "periods": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationPeriod"}},{"type": "null"}]
+          },
+          "bookmarked": {"type": "boolean"},
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        },
+        "required": [
+          "id",
+          "title",
+          "scope",
+          "contentType",
+          "categoryId",
+          "categoryName",
+          "contentFormat",
+          "html",
+          "structuredContent",
+          "views",
+          "createdAt",
+          "updatedAt",
+          "thumbnailUrl",
+          "periods",
+          "bookmarked",
+          "url"
+        ]
+      },
+      "TravelInformationPublicGalleryImage": {
+        "type": "object",
+        "properties": {
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "main": {"type": "boolean"},
+          "orderIndex": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "sourceType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceTitle": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "noDerivatives": {"type": "boolean"}
+        },
+        "required": ["url", "main", "orderIndex", "sourceType", "sourceName", "sourceTitle", "licenseCode", "noDerivatives"]
+      },
+      "TravelInformationPublicFestival": {
+        "type": "object",
+        "properties": {
+          "article": {"anyOf": [{"$ref": "#/components/schemas/TravelInformationPublicDetail"},{"type": "null"}]},
+          "eventPlace": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "address": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "playTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "useTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor1": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor1Tel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor2": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor2Tel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "contactTel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "gallery": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationPublicGalleryImage"}},
+              {"type": "null"}
+            ]
+          }
+        },
+        "required": [
+          "article",
+          "eventPlace",
+          "address",
+          "playTime",
+          "useTime",
+          "sponsor1",
+          "sponsor1Tel",
+          "sponsor2",
+          "sponsor2Tel",
+          "contactTel",
+          "homepageUrl",
+          "gallery"
+        ]
+      },
+      "TravelInformationPublicEventCard": {
+        "type": "object",
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "imageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "eventType": {"anyOf": [{"type": "string", "enum": ["STANDARD", "INFOGRAPHIC"]},{"type": "null"}]},
+          "startDate": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]},
+          "endDate": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]},
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        },
+        "required": ["id", "title", "imageUrl", "eventType", "startDate", "endDate", "url"]
+      },
+      "TravelInformationPublicEventPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationPublicEventCard"}},
+              {"type": "null"}
+            ]
+          },
+          "status": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "page": {"type": "integer"},
+          "size": {"type": "integer"},
+          "totalCount": {"type": "integer"},
+          "totalPages": {"type": "integer"}
+        },
+        "required": ["items", "status", "page", "size", "totalCount", "totalPages"]
+      },
+      "TravelInformationPublicEventDetail": {
+        "type": "object",
+        "properties": {
+          "event": {"anyOf": [{"$ref": "#/components/schemas/TravelInformationPublicEventCard"},{"type": "null"}]},
+          "html": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "posterUrl": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        },
+        "required": ["event", "html", "posterUrl"]
+      },
+      "TravelInformationAdminCreated": {
+        "type": "object",
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "imageWarning": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        },
+        "required": ["id", "imageWarning"]
+      },
+      "TravelInformationAdminRow": {
+        "type": "object",
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "scope": {"anyOf": [{"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]},{"type": "null"}]},
+          "contentType": {"anyOf": [{"type": "string", "enum": ["GENERAL", "GUIDE", "FESTIVAL"]},{"type": "null"}]},
+          "categoryId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "categoryName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "views": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "homeFeatured": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "homeFeaturedOrder": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "createdAt": {"anyOf": [{"type": "string", "format": "date-time"},{"type": "null"}]},
+          "startDate": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]},
+          "endDate": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]}
+        },
+        "required": [
+          "id",
+          "title",
+          "scope",
+          "contentType",
+          "categoryId",
+          "categoryName",
+          "views",
+          "homeFeatured",
+          "homeFeaturedOrder",
+          "createdAt",
+          "startDate",
+          "endDate"
+        ]
+      },
+      "TravelInformationAdminArticle": {
+        "type": "object",
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "content": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "contentFormat": {"anyOf": [{"type": "string", "enum": ["QUILL", "STRUCTURED"]},{"type": "null"}]},
+          "structuredContent": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "scope": {"anyOf": [{"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]},{"type": "null"}]},
+          "contentType": {"anyOf": [{"type": "string", "enum": ["GENERAL", "GUIDE", "FESTIVAL"]},{"type": "null"}]},
+          "categoryId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "periods": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationPeriod"}},{"type": "null"}]
+          },
+          "homeFeatured": {"type": "boolean"},
+          "homeFeaturedOrder": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "thumbnailUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "translations": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationArticleTranslation"}},
+              {"type": "null"}
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "content",
+          "contentFormat",
+          "structuredContent",
+          "scope",
+          "contentType",
+          "categoryId",
+          "periods",
+          "homeFeatured",
+          "homeFeaturedOrder",
+          "thumbnailUrl",
+          "translations"
+        ]
+      },
+      "TravelInformationAdminFestival": {
+        "type": "object",
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "content": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "scope": {"anyOf": [{"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]},{"type": "null"}]},
+          "categoryId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "startDate": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]},
+          "endDate": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]},
+          "eventPlace": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "address": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "playTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "useTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor1": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor1Tel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor2": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor2Tel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "contactTel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "thumbnailImageId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "ktoContentId": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "translations": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationArticleTranslation"}},
+              {"type": "null"}
+            ]
+          },
+          "festivalInfoTranslations": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationFestivalTranslation"}},
+              {"type": "null"}
+            ]
+          },
+          "images": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationAdminFestivalImage"}},
+              {"type": "null"}
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "content",
+          "scope",
+          "categoryId",
+          "startDate",
+          "endDate",
+          "eventPlace",
+          "address",
+          "playTime",
+          "useTime",
+          "sponsor1",
+          "sponsor1Tel",
+          "sponsor2",
+          "sponsor2Tel",
+          "contactTel",
+          "homepageUrl",
+          "thumbnailImageId",
+          "ktoContentId",
+          "translations",
+          "festivalInfoTranslations",
+          "images"
+        ]
+      },
+      "TravelInformationAdminFestivalImage": {
+        "type": "object",
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceTitle": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseCheckedAt": {"anyOf": [{"type": "string", "format": "date-time"},{"type": "null"}]},
+          "main": {"type": "boolean"},
+          "thumbnail": {"type": "boolean"},
+          "orderIndex": {"anyOf": [{"type": "integer"},{"type": "null"}]}
+        },
+        "required": [
+          "id",
+          "url",
+          "sourceType",
+          "sourceName",
+          "sourceTitle",
+          "licenseType",
+          "licenseCheckedAt",
+          "main",
+          "thumbnail",
+          "orderIndex"
+        ]
+      },
+      "TravelInformationAdminCategory": {
+        "type": "object",
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "contentType": {"anyOf": [{"type": "string", "enum": ["GENERAL", "GUIDE", "FESTIVAL"]},{"type": "null"}]},
+          "displayOrder": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "isVisible": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "translations": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationCategoryTranslation"}},
+              {"type": "null"}
+            ]
+          }
+        },
+        "required": ["id", "name", "contentType", "displayOrder", "isVisible", "translations"]
+      },
+      "TravelInformationAdminEventCreated": {
+        "type": "object",
+        "properties": {"id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]}},
+        "required": ["id"]
+      },
+      "TravelInformationAdminEventRow": {
+        "type": "object",
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "eventType": {"anyOf": [{"type": "string", "enum": ["STANDARD", "INFOGRAPHIC"]},{"type": "null"}]},
+          "slide": {"type": "boolean"},
+          "startDate": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]},
+          "endDate": {"anyOf": [{"type": "string", "format": "date"},{"type": "null"}]},
+          "imageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "posterUrl": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        },
+        "required": ["id", "title", "eventType", "slide", "startDate", "endDate", "imageUrl", "posterUrl"]
+      },
+      "TravelInformationAdminEventTranslation": {
+        "type": "object",
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "description": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "posterUrl": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        },
+        "required": ["languageCode", "title", "description", "posterUrl"]
+      },
+      "TravelInformationAdminEventDetail": {
+        "type": "object",
+        "properties": {
+          "event": {"anyOf": [{"$ref": "#/components/schemas/TravelInformationAdminEventRow"},{"type": "null"}]},
+          "description": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "translations": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationAdminEventTranslation"}},
+              {"type": "null"}
+            ]
+          }
+        },
+        "required": ["event", "description", "translations"]
+      },
+      "TravelInformationStructuredSectionTitle": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "type": {"const": "SECTION_TITLE"}
+        },
+        "required": ["type", "id"]
+      },
+      "TravelInformationStructuredRichText": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"},
+          "layout": {"anyOf": [{"$ref": "#/components/schemas/TravelInformationRichTextLayout"},{"type": "null"}]},
+          "text": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "html": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "type": {"const": "RICH_TEXT"}
+        },
+        "required": ["type", "id"]
+      },
+      "TravelInformationStructuredFullImage": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"},
+          "image": {"anyOf": [{"$ref": "#/components/schemas/TravelInformationStructuredImage"},{"type": "null"}]},
+          "alt": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "caption": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "type": {"const": "FULL_IMAGE"}
+        },
+        "required": ["type", "id"]
+      },
+      "TravelInformationStructuredImageText": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"},
+          "imagePosition": {"anyOf": [{"$ref": "#/components/schemas/TravelInformationImagePosition"},{"type": "null"}]},
+          "image": {"anyOf": [{"$ref": "#/components/schemas/TravelInformationStructuredImage"},{"type": "null"}]},
+          "alt": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "text": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "type": {"const": "IMAGE_TEXT"}
+        },
+        "required": ["type", "id"]
+      },
+      "TravelInformationStructuredImageSlider": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "items": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationStructuredSliderItem"}},
+              {"type": "null"}
+            ]
+          },
+          "type": {"const": "IMAGE_SLIDER"}
+        },
+        "required": ["type", "id"]
+      },
+      "TravelInformationStructuredImageGrid": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"},
+          "columns": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "items": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationStructuredSliderItem"}},
+              {"type": "null"}
+            ]
+          },
+          "type": {"const": "IMAGE_GRID"}
+        },
+        "required": ["type", "id"]
+      },
+      "TravelInformationStructuredCallout": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"},
+          "text": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "type": {"const": "CALLOUT"}
+        },
+        "required": ["type", "id"]
+      },
+      "TravelInformationStructuredSliderItem": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$"},
+          "image": {"anyOf": [{"$ref": "#/components/schemas/TravelInformationStructuredImage"},{"type": "null"}]},
+          "alt": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "caption": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "TravelInformationStructuredImage": {
+        "type": "object",
+        "properties": {
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "width": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "height": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "credit": {"anyOf": [{"$ref": "#/components/schemas/TravelInformationStructuredImageCredit"},{"type": "null"}]}
+        }
+      },
+      "TravelInformationStructuredImageCredit": {
+        "type": "object",
+        "properties": {
+          "author": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "source": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "license": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseUrl": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "TravelInformationStructuredBlock": {
+        "oneOf": [
+          {"$ref": "#/components/schemas/TravelInformationStructuredSectionTitle"},
+          {"$ref": "#/components/schemas/TravelInformationStructuredRichText"},
+          {"$ref": "#/components/schemas/TravelInformationStructuredFullImage"},
+          {"$ref": "#/components/schemas/TravelInformationStructuredImageText"},
+          {"$ref": "#/components/schemas/TravelInformationStructuredImageSlider"},
+          {"$ref": "#/components/schemas/TravelInformationStructuredImageGrid"},
+          {"$ref": "#/components/schemas/TravelInformationStructuredCallout"}
+        ]
+      },
+      "TravelInformationStructured": {
+        "type": "object",
+        "properties": {
+          "version": {"const": 1},
+          "blocks": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationStructuredBlock"}}
+        },
+        "required": ["version", "blocks"]
+      },
+      "TravelInformationRichTextLayout": {"type": "string", "enum": ["DEFAULT", "FOCUSED"]},
+      "TravelInformationImagePosition": {"type": "string", "enum": ["LEFT", "RIGHT"]},
+      "TravelInformationPeriod": {
+        "type": "object",
+        "properties": {"startDate": {"type": "string", "format": "date"}, "endDate": {"type": "string", "format": "date"}},
+        "required": ["startDate", "endDate"]
+      },
+      "TravelInformationArticleTranslation": {
+        "type": "object",
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "content": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "structuredText": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "TravelInformationFestivalTranslation": {
+        "type": "object",
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "eventPlace": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "address": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "playTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "useTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor1": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor2": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "TravelInformationCategoryTranslation": {
+        "type": "object",
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "TravelInformationArticleInput": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string"},
+          "content": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "contentFormat": {"type": "string", "enum": ["QUILL", "STRUCTURED"]},
+          "structuredContent": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "scope": {"anyOf": [{"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]},{"type": "null"}]},
+          "contentType": {"type": "string", "enum": ["GENERAL", "GUIDE", "FESTIVAL"]},
+          "categoryId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+          "periods": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationPeriod"}},
+          "removeThumbnail": {"type": "boolean"},
+          "homeFeatured": {"type": "boolean"},
+          "homeFeaturedOrder": {"type": "integer"},
+          "translations": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationArticleTranslation"}}
+        },
+        "required": ["title", "categoryId"]
+      },
+      "TravelInformationFestivalInput": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string"},
+          "content": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "eventPlace": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "address": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "playTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "useTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor1": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor1Tel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor2": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor2Tel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "contactTel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "scope": {"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]},
+          "categoryId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+          "startDate": {"type": "string", "format": "date"},
+          "endDate": {"type": "string", "format": "date"},
+          "translations": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationArticleTranslation"}},
+          "festivalInfoTranslations": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationFestivalTranslation"}}
+        },
+        "required": ["title", "categoryId", "startDate", "endDate"]
+      },
+      "TravelInformationFestivalEditInput": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string"},
+          "content": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "eventPlace": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "address": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "playTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "useTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor1": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor1Tel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor2": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sponsor2Tel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "contactTel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "scope": {"type": "string", "enum": ["DOMESTIC", "INTERNATIONAL"]},
+          "categoryId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+          "startDate": {"type": "string", "format": "date"},
+          "endDate": {"type": "string", "format": "date"},
+          "translations": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationArticleTranslation"}},
+          "festivalInfoTranslations": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationFestivalTranslation"}},
+          "thumbnailImageId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]}
+        },
+        "required": ["title", "scope", "categoryId", "startDate", "endDate"]
+      },
+      "TravelInformationCategoryInput": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "contentType": {"type": "string", "enum": ["GENERAL", "GUIDE", "FESTIVAL"]},
+          "displayOrder": {"type": "integer"},
+          "isVisible": {"type": "boolean"},
+          "translations": {"type": "array", "items": {"$ref": "#/components/schemas/TravelInformationCategoryTranslation"}}
+        },
+        "required": ["name"]
+      },
+      "TravelInformationEventInput": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string"},
+          "description": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "eventType": {"type": "string", "enum": ["STANDARD", "INFOGRAPHIC"]},
+          "slide": {"type": "boolean"},
+          "startDate": {"type": "string", "format": "date"},
+          "endDate": {"type": "string", "format": "date"},
+          "translations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "languageCode": {"type": "string"},
+                "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                "description": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                "removePoster": {"type": "boolean"}
+              },
+              "required": ["languageCode"]
+            }
+          }
+        },
+        "required": ["title", "startDate", "endDate"]
+      },
+      "TravelInformationProblem": {
+        "type": "object",
+        "properties": {
+          "type": {"type": "string"},
+          "title": {"type": "string"},
+          "status": {"type": "integer"},
+          "code": {"type": "string"},
+          "violations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"field": {"type": "string"}, "code": {"type": "string"}},
+              "required": ["field", "code"]
+            }
+          }
+        },
+        "required": ["type", "title", "status", "code"]
       }
     },
     "headers": {

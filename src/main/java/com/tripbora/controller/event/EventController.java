@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.util.List;
 import java.util.Map;
 
 @RequiredArgsConstructor
@@ -35,23 +34,13 @@ public class EventController {
                             @RequestParam(defaultValue = "1") int page,
                             @RequestParam(defaultValue = "9") int size,
                             Model model) {
-        String selectedStatus = normalizeStatus(status);
-        int safeSize = normalizeSize(size);
-        long totalCount = eventService.countEventsByStatus(selectedStatus);
-        int totalPages = totalCount == 0
-                ? 0
-                : (int) Math.ceil((double) totalCount / safeSize);
-        int safePage = Math.max(page, 1);
-        if (totalPages > 0) {
-            safePage = Math.min(safePage, totalPages);
-        }
-        long offset = (long) (safePage - 1) * safeSize;
-
-        // 상태·정렬·페이징은 그대로 두고, 화면에 찍을 값만 요청 언어로 바꾼다.
-        // 번역은 이 한 페이지 분량을 한 번에 읽는다. (카드마다 조회하지 않는다)
-        List<Event> events = eventLocalizationService.localizeAll(
-                eventService.getEventsByStatus(selectedStatus, offset, safeSize),
-                requestedLanguage());
+        var browse = EventBrowse.read(eventService, eventLocalizationService, status, page, size, requestedLanguage());
+        var events = browse.events();
+        var selectedStatus = browse.selectedStatus();
+        var safePage = browse.safePage();
+        var safeSize = browse.safeSize();
+        var totalCount = browse.totalCount();
+        var totalPages = browse.totalPages();
         int pageStart = Math.max(1, safePage - 2);
         int pageEnd = Math.min(totalPages, pageStart + 4);
         pageStart = Math.max(1, pageEnd - 4);
@@ -72,7 +61,7 @@ public class EventController {
         return "event/event-list";
     }
 
-    private int normalizeSize(int size) {
+    static int normalizeSize(int size) {
         if (size < 1) {
             return DEFAULT_PAGE_SIZE;
         }
@@ -101,7 +90,7 @@ public class EventController {
                 .orElse(SupportedLanguage.KOREAN);
     }
 
-    private String normalizeStatus(String status) {
+    static String normalizeStatus(String status) {
         return switch (status == null ? "" : status) {
             case "ongoing", "upcoming", "ended" -> status;
             default -> "ongoing";

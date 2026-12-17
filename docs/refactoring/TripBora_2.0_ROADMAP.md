@@ -289,7 +289,14 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] 기존 검색·지역 선택·북마크·리뷰, 공개 상태, 이미지 업로드·정렬·카드 위치를 재사용한다. KTO·Wikidata·Wikipedia·Commons·Pixabay·JSON 가져오기는 ingestion의 기존 진입점을 사용한다. [재사용 및 외부 연동 경계](phase05-destination-catalog-api.adoc)
 - [x] Java 컴파일과 신규 REST 계약·보안 테스트 14건을 통과했다. 전체 Java 8,674건의 실패 135건·건너뜀 3건과 관련 JS 116건의 실패 5건은 기준선과 일치했다. [자동 검증 기록](phase05-destination-catalog-api.adoc#destination-verification)
 - [ ] 승인된 격리 DEV에서 대표 조회·관리·사진·라이선스 및 DB·파일 롤백·실제 공급자 응답을 검증한다. Phase 08의 브라우저 연동, Phase 09의 성능·보안과 Phase 10의 운영 및 롤백은 미완료로 유지한다. [검증 및 이관 범위](phase05-destination-catalog-api.adoc#destination-verification)
-- [ ] 다음 도메인 후보는 여행정보·축제·행사다.
+
+#### 여행정보·축제·행사 도메인 전환
+
+- [x] 국내·해외 여행정보와 가이드, 축제·행사와 이벤트의 공개 조회 및 관리자 등록·수정·삭제·카테고리를 신규 v1 연산 27개로 제공한다. 기존 콘텐츠 정화·STRUCTURED·다국어·사진 권리 표시와 세션·ADMIN·CSRF를 적용한다. 기존 87개 OpenAPI 연산을 유지한다. [기능 대응표](phase05-travel-information-api.adoc) · [OpenAPI](phase04-openapi.json)
+- [x] 기존 본문 이미지 업로드, 이벤트 슬라이더, 통합 검색·북마크, TourAPI 검색·자동입력·일괄 가져오기를 재사용한다. [기존 진입점과 외부 연동 경계](phase05-travel-information-api.adoc)
+- [x] Java 컴파일, 신규 11건을 포함한 REST·저장·파일 집중 검증 142건과 관련 JS 14건이 통과했다. 전체 Java 8,685건의 실패 136건·건너뜀 3건은 기준선과 일치했다. [자동 검증 기록](phase05-travel-information-api.adoc#travel-information-verification)
+- [ ] 승인된 격리 DEV의 대표 CRUD·공개 노출·외부 서비스·DB 및 파일 롤백을 검증한다. Phase 08의 브라우저 연동, Phase 09의 성능·보안 및 Phase 10 운영 검증을 유지한다. [후속 검증 범위](phase05-travel-information-api.adoc#travel-information-verification)
+- [ ] 다음 도메인 후보는 커뮤니티의 게시글·댓글·리뷰·신고 및 관리자 조치다.
 
 ### Phase 06 — 모듈러 모놀리스 전환 (API 계약 유지)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용

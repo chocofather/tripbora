@@ -71,7 +71,8 @@ public final class CourseMemberApiSecurity {
 
     public static boolean respondIfMatched(HttpServletRequest request, HttpServletResponse response,
                                            Rejection rejection) throws IOException {
-        if (!MEMBER_ROUTES.matches(request) && !AdminCourseApiSecurity.ROUTES.matches(request)) {
+        if (!MEMBER_ROUTES.matches(request) && !AdminCourseApiSecurity.ROUTES.matches(request)
+                && !TravelPlanApiSecurity.ROUTES.matches(request)) {
             return false;
         }
         respond(response, rejection);

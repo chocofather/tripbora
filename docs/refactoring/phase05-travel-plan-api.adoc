@@ -1,0 +1,75 @@
+= Phase 05 여행계획 도메인 API
+:toc:
+
+기준 커밋은 `343c6f38`이다. link:phase04-architecture.adoc[Phase 04 ADR]의 세션, CSRF, 비공개 DTO 및 REST 계약을 적용한다. 신규 JSON 경로는 link:phase04-openapi.json[OpenAPI]에 있고, 기존 여행 코스 22개 연산과 기존 MVC 소비자는 그대로 동작한다.
+
+== MVC에서 전환한 기능
+
+아래에서 `/travel-plans`는 현행 MVC 기반 경로이고 `/api/v1/travel-plans`는 신규 REST 기반 경로다. `P`는 `{planId}`, `D`는 `P/days/{dayId}`, `I`는 `D/items/{itemId}`, `A`는 `I/alternatives/{alternativeId}`, `M`은 `P/members/{memberId}`다. 표의 접미사는 기반 경로 아래에 붙인다.
+
+[cols="2,4,4",options="header"]
+|===
+|기능 |기존 MVC / 폼 |신규 REST
+|내 진행 중인 방과 완료 목록 |목록 GET, 완료 탭 페이지 |GET 컬렉션. 완료 목록 `completedPage` 및 8건 고정 페이징
+|일반 계획과 기간 등록 |GET `new`, POST 컬렉션 |POST 컬렉션. 제목·시작일·종료일·방 표시 이름, 201·문자열 ID·Location
+|진행 중인 방 상세 |GET `P`, GET `P/schedule/fragment` |GET `P`. 일정·대안·참여자 포함
+|날짜별 편집 조회·제목 |GET `D`, GET `D/fragment`, POST `D/title` |GET `D`, PUT `D/title`
+|기본·유형별 일정, 장소/시간/메모, 빈 카드 |POST `D/items`, POST `I/update` |POST `D/items`, PUT `I`. 기존 일정 유형과 필드, `emptyCard` 및 `beforeItemId`를 사용
+|대표 일정 한 건·전체 묶음 삭제 |POST `I/delete`, POST `I/delete-group` |DELETE `I`, DELETE `I/group`. 단건 삭제 시 남은 대안 승격 정책을 적용
+|대안 추가·수정·삭제 |POST `I/alternatives`, POST `A/update`, POST `A/delete` |POST `I/alternatives`, PUT·DELETE `A`
+|순서 변경·날짜 이동 |POST `I/move-up`, `I/move-down`, `I/move` |같은 접미사의 POST. 날짜 이동은 `targetDayId`와 `version`을 받음
+|역할, 현재 참여자·내보낸 참여자 |GET `P/members/fragment` 및 `P/owner-actions/fragment` |GET `P/members`. 방장만 내보낸 참여자 목록을 받음
+|탈퇴·내보내기 |POST `P/members/leave`, POST `M/remove` |DELETE `P/members/me`, DELETE `M`
+|재참여 허용·방장 위임 |POST `M/allow-rejoin`, POST `M/transfer-owner` |같은 접미사의 POST
+|방장 전용 초대 상태·발급·재발급·비활성화 |방장 영역과 POST `P/invitations`, `P/invitations/regenerate`, `P/invitations/disable` |GET·POST·DELETE `P/invitation`, POST `P/invitation/regenerate`
+|링크 미리보기·참여 |GET `invitations/{token}`, GET·POST `invitations/{token}/join` |GET `invitations/{token}`, POST `invitations/{token}/join`. 공개 GET과 세션·CSRF가 필요한 가입을 구분
+|진행 중인 방 삭제 |POST `P/delete` |DELETE `P`. 기존 방장 전용 삭제 서비스 사용
+|완료 최종본 조회·개인 삭제 |GET `P/final`, POST `P/final/delete` |GET·DELETE `P/final`. 완료 시점의 일정과 명단, 개인 보관 삭제 및 마지막 보관자의 기존 정리 정책 적용
+|===
+
+계획 제목·기간은 기존 생성에서 입력한다. 생성 후 계획 기본 정보 수정, 날짜 행의 별도 등록·삭제, 장소 카탈로그를 강제로 연결하는 일정 CRUD, 대표 이미지 업로드, 여행계획 관리자 전용 조회·조치는 현행 여행계획 기능에서 확인되지 않았다. 현재 일정의 장소·시간·메모는 일정 내용과 유형별 필드로 처리된다.
+
+== 재사용하는 HTTP
+
+여기서 `P`는 `/travel-plans/{travelPlanId}` 전체 경로다. 아래 24개 HTTP 연산은 기존 DTO와 상태 코드를 사용한다. Next.js 소비자는 레거시 숫자 ID와 v1 문자열 ID의 형식을 각 HTTP 계약에 맞춰 처리한다.
+
+[cols="2,5,4",options="header"]
+|===
+|기능 |기존 HTTP 경로 |재사용 계약
+|코스를 계획으로 복사 |GET `/travel-plans/course-template?sourceCourseId=…`, POST `/api/v1/courses/{courseId}/travel-plans` |세션·회원·코스 기반 생성 토큰과 재전송 결과. 기존 POST `/travel-plans`의 폼·XHR도 유지
+|대시보드 |GET `P/dashboard` |`TravelPlanDashboardDto`. 체크리스트, 공지, 지출 내역, 문자열 합계, KRW. 최종본을 보관 중인 회원도 읽기 가능
+|체크리스트 |POST `P/dashboard/checklist`, `P/dashboard/checklist/{id}/update`, `P/dashboard/checklist/{id}/delete` |`ChecklistCreate`, `ChecklistUpdate`, `Version` JSON. 응답은 갱신된 대시보드
+|공지·지출 |POST `P/dashboard/notice`, `P/dashboard/expenses`, `P/dashboard/expenses/{id}/delete` |공지 내용·버전, 지출 제목·금액·메모, 지출 삭제. 응답은 갱신된 대시보드
+|투표 만들기·목록·상세 |POST `P/polls`, GET `P/polls/open`, `P/polls/closed`, `P/polls/counts`, `P/polls/{pollId}` |생성은 201과 투표 DTO. 목록은 `polls` 배열. 건수와 상세는 각 DTO. 선택 유형 및 결과 공개 정책 유지
+|투표·마감·삭제 |POST `P/polls/{pollId}/vote`, `P/polls/{pollId}/close`, `P/polls/{pollId}/delete` |투표에 JSON `optionIds`를 보냄. 투표·마감은 갱신된 상세, 삭제는 204. 투표 전원 참여 자동 마감 및 작성자 권한 유지
+|채팅 내역·안 읽은 수·반응 |GET `P/chat/timeline`, `P/chat/unread`, `P/chat/messages/{messageId}/reactions` |타임라인은 선택적 `beforeMessageId`·`beforePollId` 커서, 나머지는 `unreadCount`·`reactions` 필드
+|채팅 이미지 |POST `P/chat/image-messages`, GET `P/chat/messages/{messageId}/images/{imageId}` |업로드는 `images`, `clientRequestId`, 선택 `content`를 포함한 multipart와 메시지 DTO. 조회는 접근 검사 후 비공개 이미지 응답
+|확정 사전 확인·실행 |POST `P/finalize/check`, POST `P/finalize?force=false` |사전 확인에서 다른 편집자 경고를 알림. 실행은 방장·상태·편집을 재확인한 뒤 204. 실제 확정 이후 별도 최종본을 조회
+|===
+
+== STOMP, 권한과 정합성
+
+* `/ws`를 열고 `/app/travel-plans/{travelPlanId}/` 아래 `presence/join`, `editor/lock`, `editor/draft`, `editor/unlock`, `editor/sync`, `chat/send`, `chat/delete`, `chat/react`, `chat/read`를 사용한다.
+* `/topic/travel-plans/{travelPlanId}/` 아래 `presence`, `editor`, `schedule`, `members`, `polls`, `chat`과 기존 사용자 큐 `/user/queue/travel-plan-access`, `travel-plan-editor`, `travel-plan-chat`을 사용한다. 읽기·확정·투표·이미지 업로드의 HTTP 경로, 접속·편집·채팅 전송의 STOMP, 커밋 후 토픽 알림의 역할을 유지한다.
+* 로그인 경계는 기존 세션과 CSRF를 사용한다. 비로그인은 401, CSRF 검증 실패는 403이며 참여 권한이 없으면 기존 서비스의 404를 따른다. 관리자도 방장 또는 참여자 조건을 거친다. 계획·날짜·일정·대안·멤버 소속 검증은 기존 서비스가 처리한다. 응답의 참여자 식별자는 계정 정보와 분리된 방별 문자열 ID다.
+* 초대 미리보기는 토큰을 응답에 되돌리지 않는다. 방장 전용 조회·발급 응답에서만 링크를 제공한다. v1 여행계획 응답에 `no-referrer`를 적용하고 성공·도메인 오류 응답을 `no-store, private`로 반환한다. 별도 시간 만료는 현행 정책에 없고 교체·비활성화·방 상태로 유효성을 판단한다. 정원, 재참여 제한 및 가입 재전송은 기존 잠금과 서비스 검사를 거친다.
+* 일정의 제목·내용·대안·순서 변경에는 기존 버전을 넘긴다. 버전 충돌은 409, 잘못된 JSON은 400, 미지원 Content-Type은 415다. 진행 중에만 수정한다. 가입, 확정, 삭제와 타 참가자 접근 재검사는 기존 서비스에서 처리한다. 채팅 이미지의 DB 참조가 삭제되면 기존 24시간 유예 정리 작업이 참조가 없어진 파일을 처리한다. 코스 기반 생성과 채팅 이미지는 기존 중복 처리 계약을 유지한다. 일반 계획 생성은 사용자가 다시 제출하면 별도 방을 만들 수 있으므로 네트워크 장애 시 먼저 목록에서 반영 여부를 조회한다.
+
+== 자동 검증 및 후속 통합
+
+Windows, Java 17.0.20.1, Gradle 8.13 오프라인 캐시와 Node.js 24.19에서 비교했다. Gradle은 테스트용 OAuth 등록 메타데이터를 사용하는 기존 검증 설정으로 실행했다.
+
+[cols="3,5",options="header"]
+|===
+|검증 |결과
+|Java 컴파일 | `compileJava` 통과
+|최종 작업 트리 관련 회귀 |1,474건 중 1,448 통과, 25 실패, 1 건너뜀. 동일 필터의 기준선은 1,465건 중 1,439 통과, 25 실패, 1 건너뜀. 실패 항목이 같다.
+|전체 회귀 |대안 요청 DTO 분리와 MockMvc 2건 추가 직전 8,658건을 실행했다. 8,519 통과, 136 실패, 3 건너뜀. 기준선 8,651건의 실패·건너뜀 항목과 같다. 마지막 변경은 위 최종 관련 회귀에 포함했다.
+|신규 MockMvc |9건 모두 통과. OpenAPI 29연산과 MVC 매핑 대조, 보호 경로의 401, CSRF의 403, 비참여자·방장 권한·관리자 경계, 날짜 범위, 문자열 ID 및 Location, 버전 충돌, 대안 입력, 초대와 최종본을 확인했다.
+|OpenAPI 정적 검증 |기존 코스 22연산과 기존 컴포넌트가 기준 커밋과 동일하다. 신규 경로의 필수 경로·CSRF 매개변수, 로컬 참조, 닫힌 스키마 72개의 필수 속성 정합성을 확인했다.
+|===
+
+* 대표 실데이터 검증은 승인된 8181 복제 DEV에서 방 하나로 묶는다. 방장·일반 참여자·비참여자·관리자 경계, 초대 재발급·비활성화·중복 가입, 버전 충돌 및 날짜 이동, 편집 중 확정 경고, 동시 접속과 접근 상실, 개인 최종본 삭제 및 마지막 삭제를 확인한다. 파일 작업을 확인할 때 검증용 채팅 이미지만 사용한다. 생성 식별자와 소유권을 확인한 대상만 정리한다.
+* Phase 08에서 Next.js의 쿠키·CSRF 전달, 초대 URL·표시 상태와 기존 URL 호환, 일정 충돌·재조회, 다중 탭과 STOMP 재연결·구독 해제, 파일 업로드·미리보기, 기존 UI와 사용자 흐름의 동등성을 검증한다.
+* Phase 09에서 고빈도 날짜·상세 조회, 메시지·파일 제한, 프록시 및 권한·동시성에 대한 종합 검증을 수행한다.
+* Phase 10에서 운영 라우팅과 전체 흐름, 실제 DB·파일 롤백, 응답 유실에서 중복 저장 방지와 알림 재동기화를 검증한다. 대표 실데이터와 브라우저·운영 항목은 미검증 상태다. 이전 코스 도메인의 기준선 실패와 미검증 목록도 유지한다.

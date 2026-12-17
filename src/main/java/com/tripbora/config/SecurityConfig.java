@@ -3,6 +3,7 @@ package com.tripbora.config;
 import com.tripbora.controller.course.api.PublicCourseCatalogController;
 import com.tripbora.security.CourseMemberApiSecurity;
 import com.tripbora.security.AdminCourseApiSecurity;
+import com.tripbora.security.TravelPlanApiSecurity;
 import com.tripbora.security.RestrictedAccountFilter;
 import com.tripbora.security.LoginThrottle;
 import com.tripbora.security.LoginThrottleFilter;
@@ -24,6 +25,8 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.util.matcher.RegexRequestMatcher;
@@ -106,6 +109,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, PublicCourseCatalogController.PATH,
                                 PublicCourseCatalogController.DETAIL_PATH, PublicCourseCatalogController.FILTERS_PATH).permitAll()
                         .requestMatchers(CourseMemberApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
+                        .requestMatchers(TravelPlanApiSecurity.PUBLIC_PREVIEW).permitAll()
+                        .requestMatchers(TravelPlanApiSecurity.MEMBERS).access(CourseMemberApiSecurity.memberSession())
                         .requestMatchers(PublicCourseCatalogController.API_PREFIX,
                                 PublicCourseCatalogController.API_PREFIX + "/**").denyAll()
 
@@ -285,10 +290,16 @@ public class SecurityConfig {
                         .invalidateHttpSession(true)
                         .deleteCookies("JSESSIONID")
                 )
+                .headers(headers -> headers.addHeaderWriter(
+                        new DelegatingRequestMatcherHeaderWriter(TravelPlanApiSecurity.ROUTES,
+                                new StaticHeadersWriter("Referrer-Policy", "no-referrer"))))
                 .exceptionHandling(exception -> exception
                         .defaultAccessDeniedHandlerFor((request, response, denied) ->
-                                        CourseMemberApiSecurity.respond(response, AdminCourseApiSecurity.accessDenied(request, denied)),
-                                new OrRequestMatcher(CourseMemberApiSecurity.MEMBER_ROUTES, AdminCourseApiSecurity.ROUTES))
+                                        CourseMemberApiSecurity.respond(response, TravelPlanApiSecurity.MEMBERS.matches(request)
+                                                ? TravelPlanApiSecurity.accessDenied(denied)
+                                                : AdminCourseApiSecurity.accessDenied(request, denied)),
+                                new OrRequestMatcher(CourseMemberApiSecurity.MEMBER_ROUTES, AdminCourseApiSecurity.ROUTES,
+                                        TravelPlanApiSecurity.MEMBERS))
                         .authenticationEntryPoint((request, response, authException) -> {
                             if (CourseMemberApiSecurity.respondIfMatched(request, response,
                                     CourseMemberApiSecurity.Rejection.UNAUTHENTICATED)) {

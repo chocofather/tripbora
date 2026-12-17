@@ -50,6 +50,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static com.tripbora.dto.TravelPlanFinalListItemDto.LIST_PAGE_SIZE;
+
 @Controller
 @RequestMapping("/travel-plans")
 @RequiredArgsConstructor
@@ -84,7 +86,6 @@ public class TravelPlanController {
     private static final String ITEM_FORM_ATTRIBUTE = "travelPlanItemCreateForm";
 
     /** 완료된 여행 한 쪽에 담는 수. 진행 중인 여행은 쪽을 나누지 않는다. */
-    private static final int LIST_PAGE_SIZE = 8;
 
     /** 폼에 실제로 있는 필드만 필드 오류로 남길 수 있다. */
     private static final Set<String> FORM_FIELDS =

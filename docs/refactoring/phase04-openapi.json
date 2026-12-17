@@ -1,15 +1,16 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "TripBora — 코스 API 계약",
+    "title": "TripBora — 코스 및 여행계획 API 계약",
     "version": "0.5.0",
-    "description": "Phase 05 공개·회원 조회, 여행자 코스 쓰기와 코스를 원본으로 하는 여행계획 생성 계약이다."
+    "description": "Phase 05 코스 및 여행계획 API 계약이다. 여행계획의 기존 HTTP와 STOMP 재사용 범위는 phase05-travel-plan-api.adoc에 기록한다."
   },
   "tags": [
     {
       "name": "Courses",
       "description": "웹과 향후 Android/iOS가 공유하는 공개 코스 조회"
-    }
+    },
+    {"name": "TravelPlans", "description": "여행계획과 일정, 참여자 및 초대"}
   ],
   "paths": {
     "/api/v1/courses": {
@@ -2265,10 +2266,844 @@
           }
         }
       }
+    },
+    "/api/v1/travel-plans": {
+      "get": {
+        "operationId": "listTravelPlans",
+        "tags": ["TravelPlans"],
+        "summary": "참여 중인 여행계획과 개인 최종본 목록",
+        "description": "진행 중 목록은 기존 정렬 그대로 반환한다. 완료본은 8건씩 조회하고 페이지를 유효 범위로 조정한다.",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"completedPage","in":"query","required":false,"schema":{"type":"integer","format":"int32","default":1}}],
+        "responses": {
+          "200": {"description":"참여 중인 여행계획과 개인 최종본 목록","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanListing"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      },
+      "post": {
+        "operationId": "createTravelPlan",
+        "tags": ["TravelPlans"],
+        "summary": "일반 여행계획 생성",
+        "description": "입력한 기간을 기준으로 날짜별 일정을 만들고 현재 사용자를 방장으로 등록한다. Location은 v1 상세 경로다. 일반 생성은 중복 제출을 합치지 않는다. 코스 복사는 기존 생성 토큰 계약을 사용한다.",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanCreate"}}}},
+        "responses": {
+          "201": {"description":"일반 여행계획 생성","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}},"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanId"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "415": {"description":"JSON 미디어 타입 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}": {
+      "get": {
+        "operationId": "getTravelPlan",
+        "tags": ["TravelPlans"],
+        "summary": "진행 중인 계획의 일정·대안·참여자 조회",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}}],
+        "responses": {
+          "200": {"description":"진행 중인 계획의 일정·대안·참여자 조회","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanDetail"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      },
+      "delete": {
+        "operationId": "deleteTravelPlan",
+        "tags": ["TravelPlans"],
+        "summary": "방장 권한으로 진행 중인 계획 삭제",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/final": {
+      "get": {
+        "operationId": "getFinalTravelPlan",
+        "tags": ["TravelPlans"],
+        "summary": "현재 참여자에게 보존된 최종본 조회",
+        "description": "완료 시점의 일정·대안·명단을 반환한다. 일정 편집에 필요한 버전 필드는 없다.",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}}],
+        "responses": {
+          "200": {"description":"현재 참여자에게 보존된 최종본 조회","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanDetail"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      },
+      "delete": {
+        "operationId": "deleteOwnFinalTravelPlan",
+        "tags": ["TravelPlans"],
+        "summary": "내 최종본을 삭제",
+        "description": "다른 참여자의 최종본은 유지한다. 마지막으로 남은 보관자가 삭제하면 기존 정리 정책을 실행한다.",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/days/{dayId}": {
+      "get": {
+        "operationId": "getTravelPlanDay",
+        "tags": ["TravelPlans"],
+        "summary": "진행 중인 계획의 날짜별 상세와 대안",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}}],
+        "responses": {
+          "200": {"description":"진행 중인 계획의 날짜별 상세와 대안","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanDayDetail"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/days/{dayId}/title": {
+      "put": {
+        "operationId": "updateTravelPlanDayTitle",
+        "tags": ["TravelPlans"],
+        "summary": "날짜 제목 변경",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanDayTitleInput"}}}},
+        "responses": {
+          "200": {"description":"날짜 제목 변경","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanDayTitle"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "409": {"description":"일정 버전 또는 배치 충돌","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "415": {"description":"JSON 미디어 타입 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/days/{dayId}/items": {
+      "post": {
+        "operationId": "addTravelPlanItem",
+        "tags": ["TravelPlans"],
+        "summary": "일정 또는 빈 일정 카드 추가",
+        "description": "일반 일정 추가는 204다. 빈 일정 카드 추가는 200이며 beforeItemId로 같은 날짜 안의 삽입 위치를 지정할 수 있다.",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanItemCreate"}}}},
+        "responses": {
+          "200": {"description":"빈 카드가 생성됨","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanItemId"}}}},
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "409": {"description":"일정 버전 또는 배치 충돌","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "415": {"description":"JSON 미디어 타입 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/days/{dayId}/items/{itemId}": {
+      "put": {
+        "operationId": "updateTravelPlanItem",
+        "tags": ["TravelPlans"],
+        "summary": "일정 내용·유형·시간·세부 정보 수정",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"itemId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanItemUpdate"}}}},
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "409": {"description":"일정 버전 또는 배치 충돌","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "415": {"description":"JSON 미디어 타입 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      },
+      "delete": {
+        "operationId": "deleteTravelPlanItem",
+        "tags": ["TravelPlans"],
+        "summary": "대표 일정 한 건 삭제",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"itemId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/days/{dayId}/items/{itemId}/group": {
+      "delete": {
+        "operationId": "deleteTravelPlanItemGroup",
+        "tags": ["TravelPlans"],
+        "summary": "대표 일정과 대안 묶음 삭제",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"itemId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/days/{dayId}/items/{itemId}/alternatives": {
+      "post": {
+        "operationId": "addTravelPlanAlternative",
+        "tags": ["TravelPlans"],
+        "summary": "대안 추가",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"itemId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanAlternativeCreate"}}}},
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "415": {"description":"JSON 미디어 타입 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/days/{dayId}/items/{itemId}/alternatives/{alternativeId}": {
+      "put": {
+        "operationId": "updateTravelPlanAlternative",
+        "tags": ["TravelPlans"],
+        "summary": "대안 수정",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"itemId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"alternativeId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanAlternativeUpdate"}}}},
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "409": {"description":"일정 버전 또는 배치 충돌","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "415": {"description":"JSON 미디어 타입 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      },
+      "delete": {
+        "operationId": "deleteTravelPlanAlternative",
+        "tags": ["TravelPlans"],
+        "summary": "대안 삭제",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"itemId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"alternativeId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/days/{dayId}/items/{itemId}/move-up": {
+      "post": {
+        "operationId": "moveTravelPlanItemUp",
+        "tags": ["TravelPlans"],
+        "summary": "같은 날짜에서 일정 한 칸 위로 이동",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"itemId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanVersion"}}}},
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "409": {"description":"일정 버전 또는 배치 충돌","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "415": {"description":"JSON 미디어 타입 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/days/{dayId}/items/{itemId}/move-down": {
+      "post": {
+        "operationId": "moveTravelPlanItemDown",
+        "tags": ["TravelPlans"],
+        "summary": "같은 날짜에서 일정 한 칸 아래로 이동",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"itemId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanVersion"}}}},
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "409": {"description":"일정 버전 또는 배치 충돌","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "415": {"description":"JSON 미디어 타입 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/days/{dayId}/items/{itemId}/move": {
+      "post": {
+        "operationId": "moveTravelPlanItemToDay",
+        "tags": ["TravelPlans"],
+        "summary": "같은 여행계획 내 날짜 사이 일정 이동",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"dayId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"itemId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanMove"}}}},
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "409": {"description":"일정 버전 또는 배치 충돌","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "415": {"description":"JSON 미디어 타입 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/members": {
+      "get": {
+        "operationId": "getTravelPlanMembers",
+        "tags": ["TravelPlans"],
+        "summary": "현재 참여자 목록과 방장 전용 내보낸 참여자 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}}],
+        "responses": {
+          "200": {"description":"현재 참여자 목록과 방장 전용 내보낸 참여자 목록","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanMembers"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/members/me": {
+      "delete": {
+        "operationId": "leaveTravelPlan",
+        "tags": ["TravelPlans"],
+        "summary": "일반 참여자가 여행계획에서 탈퇴",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/members/{memberId}": {
+      "delete": {
+        "operationId": "removeTravelPlanMember",
+        "tags": ["TravelPlans"],
+        "summary": "방장이 참여자 내보내기",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"memberId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/members/{memberId}/allow-rejoin": {
+      "post": {
+        "operationId": "allowTravelPlanMemberRejoin",
+        "tags": ["TravelPlans"],
+        "summary": "방장이 내보낸 참여자의 재참여 허용",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"memberId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/members/{memberId}/transfer-owner": {
+      "post": {
+        "operationId": "transferTravelPlanOwner",
+        "tags": ["TravelPlans"],
+        "summary": "방장 권한을 현재 참여자에게 이전",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"memberId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/invitation": {
+      "get": {
+        "operationId": "getTravelPlanInvitation",
+        "tags": ["TravelPlans"],
+        "summary": "방장 전용 초대 링크 상태 조회",
+        "description": "활성 링크의 원본 복원이 불가능한 예전 데이터는 active=true와 link=null을 반환한다.",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}}],
+        "responses": {
+          "200": {"description":"방장 전용 초대 링크 상태 조회","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanInvitation"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      },
+      "post": {
+        "operationId": "createTravelPlanInvitation",
+        "tags": ["TravelPlans"],
+        "summary": "방장이 초대 링크 발급",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "200": {"description":"방장이 초대 링크 발급","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanInvitation"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      },
+      "delete": {
+        "operationId": "disableTravelPlanInvitation",
+        "tags": ["TravelPlans"],
+        "summary": "방장이 초대 링크 비활성화",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "204": {"description":"성공. 응답 본문 없음.","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/{planId}/invitation/regenerate": {
+      "post": {
+        "operationId": "replaceTravelPlanInvitation",
+        "tags": ["TravelPlans"],
+        "summary": "방장이 초대 링크 재발급",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"planId","in":"path","required":true,"schema":{"$ref":"#/components/schemas/PublicId"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "200": {"description":"방장이 초대 링크 재발급","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanInvitation"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/invitations/{token}": {
+      "get": {
+        "operationId": "previewTravelPlanInvitation",
+        "tags": ["TravelPlans"],
+        "summary": "초대 링크 공개 미리보기",
+        "description": "활성 링크와 진행 중인 방에서만 제공한다. 로그인 시 이미 참여했는지, 재참여 가능한지 표시한다.",
+        "security": [{},{"WebSession":[]}],
+        "parameters": [{"name":"token","in":"path","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9_-]+$"}}],
+        "responses": {
+          "200": {"description":"초대 링크 공개 미리보기","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanInvitePreview"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/api/v1/travel-plans/invitations/{token}/join": {
+      "post": {
+        "operationId": "joinTravelPlanInvitation",
+        "tags": ["TravelPlans"],
+        "summary": "초대 링크로 참여 또는 재참여",
+        "description": "신규 참여에는 표시 이름이 필요하다. 기존 참여자는 같은 계획 ID를 받으며 돌아오는 참여자는 기존 표시 이름을 쓴다.",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"token","in":"path","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9_-]+$"}},{"name":"X-CSRF-TOKEN","in":"header","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanJoin"}}}},
+        "responses": {
+          "200": {"description":"초대 링크로 참여 또는 재참여","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TravelPlanId"}}}},
+          "400": {"description":"요청 입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "401": {"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "403": {"description":"접근 제한 또는 유효한 CSRF 토큰 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "404": {"description":"대상 없음 또는 대상에 접근할 수 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "415": {"description":"JSON 미디어 타입 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}},
+          "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "TravelPlanListing": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["active","completed","completedPage"],
+        "properties": {
+          "active": {"type":"array","items":{"$ref":"#/components/schemas/TravelPlanActiveRow"}},
+          "completed": {"type":"array","items":{"$ref":"#/components/schemas/TravelPlanCompletedRow"}},
+          "completedPage": {"$ref":"#/components/schemas/TravelPlanCompletedPage"}
+        }
+      },
+      "TravelPlanCompletedPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["page","pageSize","totalItems","totalPages"],
+        "properties": {
+          "page": {"type":"integer","format":"int32"},
+          "pageSize": {"const":8},
+          "totalItems": {"type":"integer","format":"int32"},
+          "totalPages": {"type":"integer","format":"int32"}
+        }
+      },
+      "TravelPlanActiveRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","title","startDate","endDate","representativeImageUrl","role","memberCount","dayCount","lastActivityAt"],
+        "properties": {
+          "id": {"$ref":"#/components/schemas/PublicId"},
+          "title": {"type":"string"},
+          "startDate": {"type":"string","format":"date"},
+          "endDate": {"type":"string","format":"date"},
+          "representativeImageUrl": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "role": {"type":"string","enum":["OWNER","MEMBER"]},
+          "memberCount": {"type":"integer","format":"int32"},
+          "dayCount": {"type":"integer","format":"int32"},
+          "lastActivityAt": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+        }
+      },
+      "TravelPlanCompletedRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","title","startDate","endDate","representativeImageUrl","role","memberCount","finalizedAt"],
+        "properties": {
+          "id": {"$ref":"#/components/schemas/PublicId"},
+          "title": {"type":"string"},
+          "startDate": {"type":"string","format":"date"},
+          "endDate": {"type":"string","format":"date"},
+          "representativeImageUrl": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "role": {"type":"string","enum":["OWNER","MEMBER"]},
+          "memberCount": {"type":"integer","format":"int32"},
+          "finalizedAt": {"type":"string","format":"date-time"}
+        }
+      },
+      "TravelPlanDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["plan","days","membership"],
+        "properties": {
+          "plan": {"$ref":"#/components/schemas/TravelPlanBase"},
+          "days": {"type":"array","items":{"$ref":"#/components/schemas/TravelPlanDay"}},
+          "membership": {"$ref":"#/components/schemas/TravelPlanMembers"}
+        }
+      },
+      "TravelPlanBase": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","title","startDate","endDate","representativeImageUrl","status","finalizedAt"],
+        "properties": {
+          "id": {"$ref":"#/components/schemas/PublicId"},
+          "title": {"type":"string"},
+          "startDate": {"type":"string","format":"date"},
+          "endDate": {"type":"string","format":"date"},
+          "representativeImageUrl": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "status": {"type":"string","enum":["ACTIVE","COMPLETED"]},
+          "finalizedAt": {"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}
+        }
+      },
+      "TravelPlanDayDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["plan","viewerRole","day"],
+        "properties": {
+          "plan": {"$ref":"#/components/schemas/TravelPlanBase"},
+          "viewerRole": {"type":"string","enum":["OWNER","MEMBER"]},
+          "day": {"$ref":"#/components/schemas/TravelPlanDay"}
+        }
+      },
+      "TravelPlanDay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","dayNumber","date","title","items"],
+        "properties": {
+          "id": {"$ref":"#/components/schemas/PublicId"},
+          "dayNumber": {"type":"integer","format":"int32"},
+          "date": {"type":"string","format":"date"},
+          "title": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "titleVersion": {"type":"integer","format":"int32"},
+          "items": {"type":"array","items":{"$ref":"#/components/schemas/TravelPlanItem"}}
+        }
+      },
+      "TravelPlanItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","content","itemType","startTime","details","displayOrder","createdByMemberId","alternatives"],
+        "properties": {
+          "id": {"$ref":"#/components/schemas/PublicId"},
+          "content": {"type":"string"},
+          "itemType": {"type":"string","enum":["SCHEDULE","ACCOMMODATION","TRANSPORT","FLIGHT","MEAL","SIGHTSEEING","NOTE"]},
+          "startTime": {"anyOf":[{"type":"string","pattern":"^[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?$"},{"type":"null"}]},
+          "details": {"anyOf":[{"$ref":"#/components/schemas/TravelPlanItemDetails"},{"type":"null"}]},
+          "displayOrder": {"type":"integer","format":"int32"},
+          "createdByMemberId": {"anyOf":[{"$ref":"#/components/schemas/PublicId"},{"type":"null"}]},
+          "version": {"type":"integer","format":"int32"},
+          "alternatives": {"type":"array","items":{"$ref":"#/components/schemas/TravelPlanAlternative"}}
+        }
+      },
+      "TravelPlanItemDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "flightNumber": {"type":"string"},
+          "departurePlace": {"type":"string"},
+          "arrivalPlace": {"type":"string"},
+          "departureDate": {"type":"string"},
+          "departureTime": {"type":"string"},
+          "arrivalDate": {"type":"string"},
+          "arrivalTime": {"type":"string"},
+          "stayName": {"type":"string"},
+          "checkInDate": {"type":"string"},
+          "checkInTime": {"type":"string"},
+          "checkOutDate": {"type":"string"},
+          "checkOutTime": {"type":"string"},
+          "address": {"type":"string"},
+          "bookingMemo": {"type":"string"}
+        }
+      },
+      "TravelPlanAlternative": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","alternativeOrder","conditionLabel","content","createdByMemberId"],
+        "properties": {
+          "id": {"$ref":"#/components/schemas/PublicId"},
+          "alternativeOrder": {"type":"integer","format":"int32"},
+          "conditionLabel": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "content": {"type":"string"},
+          "createdByMemberId": {"anyOf":[{"$ref":"#/components/schemas/PublicId"},{"type":"null"}]},
+          "version": {"type":"integer","format":"int32"}
+        }
+      },
+      "TravelPlanMembers": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["viewerRole","members","pastMembers","memberCount","memberLimit"],
+        "properties": {
+          "viewerRole": {"type":"string","enum":["OWNER","MEMBER"]},
+          "members": {"type":"array","items":{"$ref":"#/components/schemas/TravelPlanMember"}},
+          "pastMembers": {"type":"array","items":{"$ref":"#/components/schemas/TravelPlanPastMember"}},
+          "memberCount": {"type":"integer","format":"int32"},
+          "memberLimit": {"type":"integer","format":"int32"}
+        }
+      },
+      "TravelPlanMember": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","displayName","role","currentUser"],
+        "properties": {
+          "id": {"$ref":"#/components/schemas/PublicId"},
+          "displayName": {"type":"string"},
+          "role": {"type":"string","enum":["OWNER","MEMBER"]},
+          "currentUser": {"type":"boolean"}
+        }
+      },
+      "TravelPlanPastMember": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","displayName","rejoinAllowed"],
+        "properties": {
+          "id": {"$ref":"#/components/schemas/PublicId"},
+          "displayName": {"type":"string"},
+          "rejoinAllowed": {"type":"boolean"}
+        }
+      },
+      "TravelPlanInvitePreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["planId","title","startDate","endDate","representativeImageUrl","memberCount","memberLimit","ownerDisplayName","alreadyMember","joinBlocked","rejoinAvailable","rejoinDisplayName","full","dayCount"],
+        "properties": {
+          "planId": {"$ref":"#/components/schemas/PublicId"},
+          "title": {"type":"string"},
+          "startDate": {"type":"string","format":"date"},
+          "endDate": {"type":"string","format":"date"},
+          "representativeImageUrl": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "memberCount": {"type":"integer","format":"int32"},
+          "memberLimit": {"type":"integer","format":"int32"},
+          "ownerDisplayName": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "alreadyMember": {"type":"boolean"},
+          "joinBlocked": {"type":"boolean"},
+          "rejoinAvailable": {"type":"boolean"},
+          "rejoinDisplayName": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "full": {"type":"boolean"},
+          "dayCount": {"type":"integer","format":"int32"}
+        }
+      },
+      "TravelPlanInvitation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["active","link"],
+        "properties": {
+          "active": {"type":"boolean"},
+          "link": {"anyOf":[{"type":"string"},{"type":"null"}]}
+        }
+      },
+      "TravelPlanCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title","startDate","endDate","displayName"],
+        "properties": {
+          "title": {"type":"string"},
+          "startDate": {"type":"string","format":"date"},
+          "endDate": {"type":"string","format":"date"},
+          "displayName": {"type":"string"}
+        }
+      },
+      "TravelPlanId": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {
+          "id": {"$ref":"#/components/schemas/PublicId"}
+        }
+      },
+      "TravelPlanJoin": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {"anyOf":[{"type":"string"},{"type":"null"}]}
+        }
+      },
+      "TravelPlanDayTitleInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["titleVersion"],
+        "properties": {
+          "title": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "titleVersion": {"type":"integer","format":"int32"}
+        }
+      },
+      "TravelPlanDayTitle": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title","titleVersion"],
+        "properties": {
+          "title": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "titleVersion": {"type":"integer","format":"int32"}
+        }
+      },
+      "TravelPlanItemCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "content": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "itemType": {"anyOf":[{"type":"string","enum":["SCHEDULE","ACCOMMODATION","TRANSPORT","FLIGHT","MEAL","SIGHTSEEING","NOTE","STAY","MOVE","FOOD",""]},{"type":"null"}]},
+          "startTime": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "details": {"anyOf":[{"$ref":"#/components/schemas/TravelPlanItemDetails"},{"type":"null"}]},
+          "emptyCard": {"type":"boolean","default":false},
+          "beforeItemId": {"anyOf":[{"$ref":"#/components/schemas/PublicId"},{"type":"null"}]}
+        }
+      },
+      "TravelPlanItemId": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["itemId"],
+        "properties": {
+          "itemId": {"$ref":"#/components/schemas/PublicId"}
+        }
+      },
+      "TravelPlanItemUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version"],
+        "properties": {
+          "content": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "itemType": {"anyOf":[{"type":"string","enum":["SCHEDULE","ACCOMMODATION","TRANSPORT","FLIGHT","MEAL","SIGHTSEEING","NOTE","STAY","MOVE","FOOD",""]},{"type":"null"}]},
+          "startTime": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "details": {"anyOf":[{"$ref":"#/components/schemas/TravelPlanItemDetails"},{"type":"null"}]},
+          "version": {"type":"integer","format":"int32"}
+        }
+      },
+      "TravelPlanAlternativeCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["content"],
+        "properties": {
+          "conditionLabel": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "content": {"type":"string"}
+        }
+      },
+      "TravelPlanAlternativeUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["content","version"],
+        "properties": {
+          "conditionLabel": {"anyOf":[{"type":"string"},{"type":"null"}]},
+          "content": {"type":"string"},
+          "version": {"type":"integer","format":"int32"}
+        }
+      },
+      "TravelPlanVersion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version"],
+        "properties": {
+          "version": {"type":"integer","format":"int32"}
+        }
+      },
+      "TravelPlanMove": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["targetDayId","version"],
+        "properties": {
+          "targetDayId": {"$ref":"#/components/schemas/PublicId"},
+          "version": {"type":"integer","format":"int32"}
+        }
+      },
       "AdminCoursePaging": {
         "type": "object",
         "properties": {

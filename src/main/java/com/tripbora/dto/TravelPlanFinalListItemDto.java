@@ -18,6 +18,8 @@ import java.time.LocalDate;
 @Data
 @NoArgsConstructor
 public class TravelPlanFinalListItemDto {
+    public static final int LIST_PAGE_SIZE = 8;
+
     /** 예전 공동 편집방 번호. 최종본 상세로 가는 길에 쓴다. */
     private Long travelPlanId;
     private Long snapshotId;

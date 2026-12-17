@@ -1,16 +1,12 @@
 package com.tripbora.controller.course.api;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.cfg.CoercionAction;
-import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
-import com.fasterxml.jackson.databind.type.LogicalType;
 import com.tripbora.dto.CourseCreateRequest;
 import com.tripbora.dto.CourseDayForm;
 import com.tripbora.dto.CourseItemForm;
 import com.tripbora.dto.CourseUpdateRequest;
 import com.tripbora.dto.OfficialCourseForm;
+import com.tripbora.web.StrictApiJson;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.Part;
@@ -46,24 +42,7 @@ public final class CourseWriteInput {
     }
 
     public static ObjectMapper strictJson(ObjectMapper applicationMapper) {
-        var json = applicationMapper.copy()
-                .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
-                .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-                .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT);
-        json.coercionConfigFor(LogicalType.Textual)
-                .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
-                .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
-                .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail);
-        for (var type : List.of(LogicalType.Integer, LogicalType.Float, LogicalType.Boolean)) {
-            json.coercionConfigFor(type)
-                    .setCoercion(CoercionInputShape.String, CoercionAction.Fail)
-                    .setCoercion(CoercionInputShape.EmptyString, CoercionAction.Fail);
-        }
-        json.coercionConfigFor(LogicalType.Boolean)
-                .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
-                .setCoercion(CoercionInputShape.Float, CoercionAction.Fail);
-        return json;
+        return StrictApiJson.from(applicationMapper);
     }
 
     Payload read(HttpServletRequest request, boolean creating) {

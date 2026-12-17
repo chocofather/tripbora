@@ -2,6 +2,7 @@ package com.tripbora.config;
 
 import com.tripbora.security.CourseMemberApiSecurity;
 import com.tripbora.security.AdminCourseApiSecurity;
+import com.tripbora.security.DestinationCatalogApiSecurity;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,7 +32,8 @@ public class MultipartLimitExceptionAdvice {
                 originalPath instanceof String path ? path : request.getRequestURI(),
                 request.getContentLengthLong(),
                 exception.getMostSpecificCause().getClass().getSimpleName());
-        if (CourseMemberApiSecurity.WRITE_ROUTES.matches(request) || AdminCourseApiSecurity.MULTIPART_ROUTES.matches(request)) {
+        if (CourseMemberApiSecurity.WRITE_ROUTES.matches(request) || AdminCourseApiSecurity.MULTIPART_ROUTES.matches(request)
+                || DestinationCatalogApiSecurity.ADMIN_ROUTES.matches(request)) {
             CourseMemberApiSecurity.respond(response, CourseMemberApiSecurity.Rejection.PAYLOAD_TOO_LARGE);
             return new ModelAndView();
         }
@@ -43,7 +45,8 @@ public class MultipartLimitExceptionAdvice {
     @ExceptionHandler(MultipartException.class)
     public ModelAndView handleMalformedCourseMultipart(MultipartException exception, HttpServletRequest request,
                                                        HttpServletResponse response) throws IOException {
-        if (!CourseMemberApiSecurity.WRITE_ROUTES.matches(request) && !AdminCourseApiSecurity.MULTIPART_ROUTES.matches(request)) throw exception;
+        if (!CourseMemberApiSecurity.WRITE_ROUTES.matches(request) && !AdminCourseApiSecurity.MULTIPART_ROUTES.matches(request)
+                && !DestinationCatalogApiSecurity.ADMIN_ROUTES.matches(request)) throw exception;
         CourseMemberApiSecurity.respond(response, CourseMemberApiSecurity.Rejection.INVALID_INPUT);
         return new ModelAndView();
     }

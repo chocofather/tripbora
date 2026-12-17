@@ -1,0 +1,114 @@
+= Phase 05 여행지 카탈로그 REST 전환
+
+승인된 link:phase04-architecture.adoc[ADR-04-01~06]과 link:TripBora_2.0_ROADMAP.md[ROADMAP]을 따른다. link:phase04-openapi.json[OpenAPI 3.1.2]에 공개 4개와 관리자 32개 연산을 추가했다. 등록과 편의시설 수정에서 요청 타입이 달라도 같은 연산으로 계산한다.
+
+== 공개 카탈로그와 기존 소비자
+
+[cols="1,2,3",options="header"]
+|===
+| 기능 | REST 대응 | 업무 정책과 기존 진입점
+
+| 국내·해외 목록과 탐색
+| `GET /api/v1/destinations`, `GET /api/v1/destinations/filters`
+| 기존 지역 하위 범위, 공개 필터, 지역별 카테고리 건수, 기본 지역 균형 정렬과 최신·조회·북마크 정렬을 적용한다. 페이지와 크기를 보정한다. 카드 지역명·대표 이미지·변형금지는 `DestinationCards`에서 MVC와 공유한다. `/destinations`, `/destinations/fragment`, `/destinations/list-fragment`는 병행한다.
+
+| 검색과 지역 선택
+| `GET /api/search`, `GET /api/search/regions`, `GET /api/regions`
+| 기존 검색·자동완성을 재사용한다. `/search`가 여행지·코스·여행정보의 통합 검색 화면이며 v1 필터는 여행지 탐색용 지역과 분류를 제공한다.
+
+| 상세·다국어·편의시설
+| `GET /api/v1/destinations/{id}`
+| 숨김·삭제된 여행지는 404다. 기존 언어 협상, 번역 fallback, Wikipedia 출처, 대표 분류, 지역 경로, 관광·숙박·식당/카페·체험·쇼핑 상세와 편의시설을 적용한다. 조회수는 기존 누적·KST 일일 집계를 사용한다. HTML 상세는 SEO와 관리자 비공개 미리보기를 제공한다.
+
+| 지도·관련 콘텐츠
+| 상세의 `map`, `similar`, `commentsUrl`
+| 좌표와 해외 Place ID, 공개 지도 링크를 제공한다. 해외 iframe 및 국내 지도 JS는 기존 MVC에서 렌더링한다. 관련 여행지는 기존 유사 여행지 조회와 북마크 상태를 사용한다. 설명과 가이드는 텍스트로 렌더링한다. 전역 검색 및 계절·인기·랜덤 추천은 기존 discovery 경계의 `/api/search`, `/api/season-destinations/**`, `/api/popular-destinations/**`, `/api/random-recommend/**`를 사용한다.
+
+| 대표 사진·갤러리
+| 상세의 `representativeImages`, `GET /api/v1/destinations/{id}/gallery`
+| 기존 `GET /destinations/{id}/gallery`와 서비스의 등록 사진·공개 동의된 리뷰 사진, 커서·필터·파일 확인·출처·변형금지를 공유한다. 기존 공개 파일·썸네일 URL을 쓴다.
+
+| 북마크·리뷰·관리 조치
+| 기존 `/bookmarks/**`, `/comments/**` 및 리뷰 사진 경로
+| ADR의 community 경계가 리뷰 번역·사진 동의·신고·조치를 소유한다. 관리자 `/admin/review-images/**` 워크플로와 변형금지 썸네일 운영 명령 `/admin/maintenance/no-derivative-thumbnails`를 유지한다.
+|===
+
+== 관리자 대응표
+
+`/admin/api/v1` 카탈로그 경로는 DB 기반 웹 세션과 ADMIN 권한을 사용한다. 상태 변경은 기존 CSRF 정책을 적용한다. 관리자 여행지·지역 편집과 일괄 이미지·여행지 작업에서 JSON ID는 양의 10진 문자열로 보낸다. 라이선스·덮어쓰기 확인값은 JSON boolean이다. 재사용하는 JSON 경로는 기존 입력·상태 코드 계약을 따른다.
+
+[cols="1,2,3",options="header"]
+|===
+| 기능 | REST 대응 | 재사용 경계
+
+| 여행지 관리·데이터 상태
+| `GET/POST /admin/api/v1/destinations`, `GET/PUT/DELETE /admin/api/v1/destinations/{id}`, `POST /admin/api/v1/destinations/bulk-delete`
+| 관리자 검색·범위·데이터 상태 집계와 편집용 번역 슬롯을 MVC와 공유한다. 직접 등록에서 JSON 또는 multipart `destination`·`images`를 지원한다. 기존 저장·삭제 트랜잭션, 연결 코스·북마크·리뷰 정리와 커밋 뒤 파일 삭제를 사용한다.
+
+| 공개 상태
+| 기존 `POST /admin/destinations/{id}/visibility`
+| ADMIN·CSRF 및 boolean 검증, `DestinationService.setPublicVisible`을 사용한다. 관리자 목록에서 `visibility`로 필터링한다.
+
+| 이미지 업로드·정렬·카드 위치
+| 기존 `POST /admin/api/destinations/{id}/images`, `POST /admin/api/destinations/{id}/images/order`, `POST /admin/api/destinations/{id}/images/{imageId}/card-position`
+| 배치 업로드·정렬·위치와 이미지 라이선스의 썸네일 제한을 재사용한다.
+
+| 이미지·출처·저작권 관리
+| `GET /admin/api/v1/destinations/{id}/images`, `PUT …/{imageId}/main`, `POST …/{imageId}/slide-toggle`, `PUT …/{imageId}/metadata`, `POST …/sources/bulk`, `DELETE …/{imageId}`, `POST …/bulk-delete`
+| `DestinationImageService`의 여행지–이미지 소속 확인, 공통 출처 덮어쓰기 확인, 제공처별 수정 제약, 대표 승계·순서·파일 정리를 재사용한다.
+
+| 국가·지역
+| `/admin/api/v1/region-categories` 목록·등록, `/{id}` 조회·수정·삭제, `/parents`, `/bulk`, `/{id}/icon`
+| 기존 부모·코드·다국어 이름 제약, 루트 보호, 행별 저장 결과, 사용 중 삭제 차단을 적용한다. 아이콘은 기존 파일 서비스로 저장한다.
+
+| 카테고리
+| `/admin/api/v1/categories` 목록·등록, `/{id}` 조회·수정·삭제
+| 기존 유형 연결과 언어 슬롯, 이름 중복 및 사용 중 삭제 제한을 적용한다.
+
+| 편의시설
+| `/admin/api/v1/amenities` 목록·등록, `/{id}` 조회·수정, `/{id}/translations` 조회·등록
+| 기존 유형 매핑, 번역 중복·언어 슬롯, 아이콘 업로드·교체를 적용한다. 기존 관리 기능은 등록·수정·번역을 제공한다.
+|===
+
+관리자 여행지 상세의 `typeDetails`에서 유형별 원문을 읽는다. 수정 시 해당 유형의 상위 편집 필드에 제출한다. 예를 들어 관광지는 `typeDetails.attraction`의 원문 필드를 `attractionInfo`에, 편의시설 선택은 `attractionAmenityIds`에 보낸다. 편의시설 등록과 아이콘 교체는 `amenity` JSON 파트와 `icon` 파일을 사용한다.
+
+== 외부 연동과 책임
+
+* KTO Tour API 검색·상세·외국어 매칭·사진·일괄 등록은 `/admin/api/kto/tour/**`, `/admin/api/kto/photos/**` 및 기존 가져오기 화면을 사용한다. KTO 축제 등록은 `travelinfo`와 `ingestion`에 속한다.
+* Wikidata 후보, Wikipedia 원문과 Commons 사진 검색·다운로드는 `/admin/api/wikidata/destinations/**`, `/admin/api/wikidata/bulk/**` 및 기존 등록·Commons 추가 흐름을 사용한다. Pixabay는 `/admin/api/destinations/{id}/pixabay/photos`와 기존 추가 명령을, JSON 마스터·미리보기·등록·갱신 보호는 `/admin/api/destinations/import-json/**`를 사용한다.
+* 등록된 여행지·외부 ID의 중복 제약, 이미지 대표·순서·공개 상태, 저작권·출처 정합성의 쓰기 경계는 카탈로그가 소유한다. 기존 카탈로그와 공급자 서비스 사이의 직접 의존은 Phase 06에서 의존 방향과 트랜잭션을 대조한다.
+
+[[destination-changed-files]]
+== 변경 파일
+
+[cols="1,3",options="header"]
+|===
+| 범위 | 파일
+
+| 공개
+| `PublicDestinationCatalogController.java`, `DestinationCatalogResponse.java`, `DestinationCards.java`, `DestinationController.java`
+
+| 관리
+| `AdminDestinationCatalogController.java`, `AdminDestinationMediaController.java`, `AdminDestinationReferenceController.java`, `AdminDestinationInput.java`, `AdminDestinationViews.java`, `AdminDestinationListing.java`, `AdminDestinationEditing.java`, `AdminDestinationController.java`, `AdminCountryCategoryController.java`, `CategoryService.java`
+
+| 보안·오류
+| `SecurityConfig.java`, `DestinationCatalogApiSecurity.java`, `CourseMemberApiSecurity.java`, `DestinationCatalogApiErrors.java`, `MultipartLimitExceptionAdvice.java`
+
+| 자동 검증
+| `DestinationCatalogApiTest.java`, `AdminDestinationCatalogApiTest.java`
+
+| 계약·진행 상태
+| link:phase04-openapi.json[phase04-openapi.json], link:TripBora_2.0_ROADMAP.md[TripBora_2.0_ROADMAP.md], `phase05-destination-catalog-api.adoc`
+|===
+
+[[destination-verification]]
+== 검증과 이관
+
+* 변경 전 기준은 `d2451f17673331e8e9bfddcb396617794129c627`, Windows, Microsoft OpenJDK 17.0.20.1, Gradle 8.13, Node 24.19.0이다. 기준선 `gradlew.bat --offline test`는 8,660건 중 135건 실패, 3건 건너뜀이다. 프로젝트 외부의 이미 설치된 Gradle 캐시를 사용했다.
+* 최종 `gradlew.bat --offline compileJava test`에서 Java 컴파일을 통과했다. 전체 8,674건 중 8,536건 통과, 135건 실패, 3건 건너뜀이다. JUnit XML에서 실패한 클래스와 테스트 이름 135건이 기준선과 모두 일치했다.
+* 신규 WebMvcTest 14건이 통과했다. Spring Security Filter Chain으로 공개·숨김 조회, 언어·페이지·긴 ID, 갤러리 저작권·커서, 관리자 세션·CSRF, multipart 등록과 이미지 서비스 경계, 기준정보와 OpenAPI 경로를 확인했다.
+* 여행지 JS 74건이 통과했다. KTO·Wikidata·Commons·Pixabay 이름을 포함한 관련 JS 116건 중 111건이 통과했다. Commons 선택기 테스트 5건은 `window.addEventListener is not a function`으로 실패했으며, 기준 커밋에서 추출한 같은 JS와 테스트에서도 동일하게 재현했다.
+* Node에서 기존 OpenAPI 연산 51개와 기존 컴포넌트의 JSON을 기준 커밋과 대조했다. 새 공개 4개와 관리자 32개, 서로 다른 operation ID, 내부 참조 해석을 확인했다.
+* 승인된 격리 DEV 빌드 한 번에서 국내·해외 대표 조회와 HTML–REST 비교, 관리자 등록·수정·공개/숨김·삭제, 사진·대표 승계·라이선스 제약과 외부 공급자 오류를 묶어 확인한다. 실제 DB·파일 저장·삭제·롤백 및 공급자 응답은 격리 환경 검증으로 남긴다.
+* Phase 08은 실제 세션·CSRF, 해외·국내 지도, 모바일·데스크톱 표시와 갤러리·검색 UX, 동일 URL 복귀를 확인한다. Phase 09는 실데이터 목록 성능과 종합 보안을 검증한다. Phase 10은 배포 라우팅·캐시·실제 DB와 파일 롤백을 검증한다.
+* 다음 Phase 05 후보는 여행정보·축제·행사다.

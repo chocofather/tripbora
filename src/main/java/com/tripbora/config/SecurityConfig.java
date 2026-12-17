@@ -1,6 +1,8 @@
 package com.tripbora.config;
 
 import com.tripbora.controller.course.api.PublicCourseCatalogController;
+import com.tripbora.controller.destination.PublicDestinationCatalogController;
+import com.tripbora.security.DestinationCatalogApiSecurity;
 import com.tripbora.security.CourseMemberApiSecurity;
 import com.tripbora.security.AdminCourseApiSecurity;
 import com.tripbora.security.TravelPlanApiSecurity;
@@ -9,6 +11,7 @@ import com.tripbora.security.LoginThrottle;
 import com.tripbora.security.LoginThrottleFilter;
 import com.tripbora.security.MissingEmailAccountFilter;
 import com.tripbora.security.WithdrawalPendingAccountFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -108,6 +111,9 @@ public class SecurityConfig {
                         // v1 경로는 기존 /api/** 공개 규칙보다 먼저 메서드별로 제한한다.
                         .requestMatchers(HttpMethod.GET, PublicCourseCatalogController.PATH,
                                 PublicCourseCatalogController.DETAIL_PATH, PublicCourseCatalogController.FILTERS_PATH).permitAll()
+                        .requestMatchers(HttpMethod.GET, PublicDestinationCatalogController.PATH,
+                                PublicDestinationCatalogController.RESOURCE, PublicDestinationCatalogController.FILTERS,
+                                PublicDestinationCatalogController.GALLERY).permitAll()
                         .requestMatchers(CourseMemberApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
                         .requestMatchers(TravelPlanApiSecurity.PUBLIC_PREVIEW).permitAll()
                         .requestMatchers(TravelPlanApiSecurity.MEMBERS).access(CourseMemberApiSecurity.memberSession())
@@ -249,6 +255,7 @@ public class SecurityConfig {
                                 HttpMethod.GET.name())).permitAll()
 
                         /* === 관리자만 접근 가능한 영역 === */
+                        .requestMatchers(DestinationCatalogApiSecurity.ADMIN_ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers(AdminCourseApiSecurity.ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers("/admin/**").hasRole("ADMIN")
 
@@ -295,11 +302,9 @@ public class SecurityConfig {
                                 new StaticHeadersWriter("Referrer-Policy", "no-referrer"))))
                 .exceptionHandling(exception -> exception
                         .defaultAccessDeniedHandlerFor((request, response, denied) ->
-                                        CourseMemberApiSecurity.respond(response, TravelPlanApiSecurity.MEMBERS.matches(request)
-                                                ? TravelPlanApiSecurity.accessDenied(denied)
-                                                : AdminCourseApiSecurity.accessDenied(request, denied)),
+                                        CourseMemberApiSecurity.respond(response, apiAccessDenied(request, denied)),
                                 new OrRequestMatcher(CourseMemberApiSecurity.MEMBER_ROUTES, AdminCourseApiSecurity.ROUTES,
-                                        TravelPlanApiSecurity.MEMBERS))
+                                        TravelPlanApiSecurity.MEMBERS, DestinationCatalogApiSecurity.ADMIN_ROUTES))
                         .authenticationEntryPoint((request, response, authException) -> {
                             if (CourseMemberApiSecurity.respondIfMatched(request, response,
                                     CourseMemberApiSecurity.Rejection.UNAUTHENTICATED)) {
@@ -321,6 +326,17 @@ public class SecurityConfig {
 
 
         return http.build();
+    }
+
+    /** 기존 접근 거부 핸들러의 등록 형태를 유지한 채 카탈로그 요청의 오류를 연결한다. */
+    private static CourseMemberApiSecurity.Rejection apiAccessDenied(HttpServletRequest request, Exception denied) {
+        if (TravelPlanApiSecurity.MEMBERS.matches(request)) {
+            return TravelPlanApiSecurity.accessDenied(denied);
+        }
+        if (DestinationCatalogApiSecurity.ADMIN_ROUTES.matches(request)) {
+            return DestinationCatalogApiSecurity.accessDenied(denied);
+        }
+        return AdminCourseApiSecurity.accessDenied(request, denied);
     }
 
     /**

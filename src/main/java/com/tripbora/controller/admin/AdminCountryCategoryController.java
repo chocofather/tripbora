@@ -219,7 +219,7 @@ public class AdminCountryCategoryController {
         return redirect.toString();
     }
 
-    private static Page<CountryCategory> pageOf(List<CountryCategory> all, int requestedPage) {
+    static Page<CountryCategory> pageOf(List<CountryCategory> all, int requestedPage) {
         int pages = Math.max(1, (all.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         int pageNum = Math.min(Math.max(1, requestedPage), pages);
         Page<CountryCategory> page = new Page<>(pageNum, PAGE_SIZE);

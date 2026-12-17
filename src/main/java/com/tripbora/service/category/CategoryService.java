@@ -103,7 +103,7 @@ public class CategoryService {
      * 저장된 매핑은 여행지 등록/수정 폼의 유형 필터가 그대로 읽어 간다.
      */
     @Transactional
-    public void createCategory(CategoryForm form) {
+    public Long createCategory(CategoryForm form) {
         if (form == null) {
             throw new CategoryValidationException("name", "카테고리 정보를 입력해 주세요.");
         }
@@ -127,6 +127,7 @@ public class CategoryService {
         }
         // 이름 저장과 같은 트랜잭션에서 번역까지 끝낸다. 비워 둔 언어는 줄을 만들지 않는다.
         saveTranslations(category.getId(), form.getTranslations());
+        return category.getId();
     }
 
     /** 수정 화면 복원용. 이름과 적용 대상 체크 상태를 폼에 담아 돌려준다. */

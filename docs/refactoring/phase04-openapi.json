@@ -1,11 +1,13 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "TripBora — 코스 및 여행계획 API 계약",
-    "version": "0.5.0",
-    "description": "Phase 05 코스 및 여행계획 API 계약이다. 여행계획의 기존 HTTP와 STOMP 재사용 범위는 phase05-travel-plan-api.adoc에 기록한다."
+    "title": "TripBora — 코스·여행계획·여행지 카탈로그 API 계약",
+    "version": "0.5.1",
+    "description": "Phase 05 코스·여행계획·여행지 카탈로그 API 계약이다. 여행계획의 기존 HTTP와 STOMP 재사용 범위는 phase05-travel-plan-api.adoc에 기록한다."
   },
   "tags": [
+    {"name": "DestinationCatalog", "description": "공개 여행지 카탈로그"},
+    {"name": "AdminDestinationCatalog", "description": "관리자 여행지 카탈로그와 기준정보"},
     {
       "name": "Courses",
       "description": "웹과 향후 Android/iOS가 공유하는 공개 코스 조회"
@@ -2777,6 +2779,1489 @@
           "500": {"description":"요청 처리 실패","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Referrer-Policy":{"schema":{"const":"no-referrer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
         }
       }
+    },
+    "/api/v1/destinations": {
+      "get": {
+        "operationId": "listPublicDestinations",
+        "tags": ["DestinationCatalog"],
+        "summary": "공개 여행지 목록",
+        "description": "페이지는 1부터 시작하며 범위를 넘으면 마지막으로 보정한다. 크기는 1~100으로 보정한다. 빈 목록은 page=1, totalPages=0이다. 로그인 세션은 북마크 값에만 반영한다.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["domestic", "overseas"], "default": "domestic"}
+          },
+          {"name": "region", "in": "query", "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          {"name": "category", "in": "query", "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["default", "latest", "views", "bookmarks"], "default": "default"}
+          },
+          {"name": "page", "in": "query", "schema": {"type": "integer", "default": 1}},
+          {"name": "size", "in": "query", "schema": {"type": "integer", "default": 12}}
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "headers": {
+              "Content-Language": {"schema": {"type": "string"}},
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogPage"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/destinations/filters": {
+      "get": {
+        "operationId": "listDestinationFilterOptions",
+        "tags": ["DestinationCatalog"],
+        "summary": "지역 탐색과 카테고리 선택지",
+        "security": [],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["domestic", "overseas"], "default": "domestic"}
+          },
+          {"name": "region", "in": "query", "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "headers": {
+              "Content-Language": {"schema": {"type": "string"}},
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogFilters"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/destinations/{id}": {
+      "get": {
+        "operationId": "getPublicDestination",
+        "tags": ["DestinationCatalog"],
+        "summary": "공개 여행지 상세",
+        "description": "기존 언어 협상과 번역 fallback, 상세 조회수와 세션별 KST 일일 집계를 사용한다. 지도 입력, 대표 이미지 저작권, 유사 여행지와 기존 커뮤니티 주소를 반환한다.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "headers": {
+              "Content-Language": {"schema": {"type": "string"}},
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogDetail"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/api/v1/destinations/{id}/gallery": {
+      "get": {
+        "operationId": "getPublicDestinationGallery",
+        "tags": ["DestinationCatalog"],
+        "summary": "공개 사진과 공개 동의된 리뷰 사진",
+        "description": "커서는 같은 여행지와 필터에서만 재사용할 수 있다.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["ALL", "ADMIN", "TRAVELER"], "default": "ALL"}
+          },
+          {"name": "cursor", "in": "query", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "headers": {
+              "Content-Language": {"schema": {"type": "string"}},
+              "Cache-Control": {"$ref": "#/components/headers/PrivateNoStore"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogGallery"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/destinations": {
+      "get": {
+        "operationId": "listAdminDestinations",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "관리자 여행지 목록",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {"name": "scope", "in": "query", "schema": {"type": "string"}},
+          {"name": "destinationType", "in": "query", "schema": {"type": "string"}},
+          {"name": "dataStatus", "in": "query", "schema": {"type": "string"}},
+          {"name": "continentId", "in": "query", "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          {"name": "countryId", "in": "query", "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          {"name": "cityId", "in": "query", "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          {"name": "regionId", "in": "query", "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          {"name": "districtId", "in": "query", "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          {"name": "keyword", "in": "query", "schema": {"type": "string"}},
+          {"name": "sort", "in": "query", "schema": {"type": "string"}},
+          {"name": "page", "in": "query", "schema": {"type": "integer"}},
+          {"name": "visibility", "in": "query", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationCatalogPage"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAdminDestination",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "여행지 직접 등록",
+        "description": "외부 공급자 선택은 기존 가져오기 경로에서 처리한다. destination JSON 파트와 images 파일을 함께 보낼 수 있다.",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationCatalogWrite"}},
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["destination"],
+                "properties": {
+                  "destination": {"$ref": "#/components/schemas/AdminDestinationCatalogWrite"},
+                  "images": {"type": "array", "items": {"type": "string", "format": "binary"}}
+                }
+              },
+              "encoding": {"destination": {"contentType": "application/json"}}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "요청 성공",
+            "headers": {"Location": {"schema": {"type": "string", "format": "uri-reference"}}},
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationCatalogCreated"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 관련 데이터로 인해 변경 불가",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "413": {
+            "description": "업로드 크기 초과",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/destinations/{id}": {
+      "get": {
+        "operationId": "getAdminDestination",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "여행지 편집 값 조회",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationCatalogEdit"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateAdminDestination",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "여행지 상세와 번역 수정",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationCatalogWrite"}}}
+        },
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 관련 데이터로 인해 변경 불가",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAdminDestination",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "여행지 삭제",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/destinations/bulk-delete": {
+      "post": {
+        "operationId": "deleteAdminDestinationBatch",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "여행지 일괄 삭제",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["destinationIds"],
+                "properties": {
+                  "destinationIds": {
+                    "type": "array",
+                    "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+                    "minItems": 1,
+                    "maxItems": 30
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationCatalogDeleted"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/destinations/{id}/images": {
+      "get": {
+        "operationId": "listAdminDestinationImages",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "사진과 출처 조회",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {
+              "application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/AdminDestinationCatalogImage"}}}
+            }
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/destinations/{id}/images/{imageId}/main": {
+      "put": {
+        "operationId": "setAdminDestinationMainImage",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "대표 사진 지정",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/destinations/{id}/images/{imageId}/slide-toggle": {
+      "post": {
+        "operationId": "toggleAdminDestinationSlide",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "슬라이드 노출 전환",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/destinations/{id}/images/{imageId}/metadata": {
+      "put": {
+        "operationId": "updateAdminDestinationImageMetadata",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "사진별 출처와 라이선스 수정",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sourceName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "photographer": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "licenseType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "licenseDetail": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "sourceUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "commonSourceUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "workPageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/destinations/{id}/images/sources/bulk": {
+      "post": {
+        "operationId": "updateAdminDestinationImageSources",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "사진 공통 출처 적용",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["imageIds"],
+                "properties": {
+                  "imageIds": {"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+                  "sourceName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "photographer": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "licenseType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "licenseDetail": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "commonSourceUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "overwriteFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["sourceName", "photographer", "licenseType", "licenseDetail", "commonSourceUrl"]
+                    }
+                  },
+                  "licenseConfirmed": {"type": "boolean"},
+                  "overwriteConfirmed": {"type": "boolean"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationMediaBulkSourceResult"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/destinations/{id}/images/{imageId}": {
+      "delete": {
+        "operationId": "deleteAdminDestinationImage",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "여행지 사진 삭제",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          },
+          {
+            "name": "imageId",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/destinations/{id}/images/bulk-delete": {
+      "post": {
+        "operationId": "deleteAdminDestinationImages",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "여행지 사진 일괄 삭제",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["imageIds"],
+                "properties": {"imageIds": {"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}}}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationCatalogDeleted"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/region-categories": {
+      "get": {
+        "operationId": "listAdminDestinationRegions",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "관리 지역 목록",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {"type": "string", "enum": ["domestic", "overseas"], "default": "domestic"}
+          },
+          {"name": "depth", "in": "query", "schema": {"type": "integer", "default": 3}},
+          {"name": "parentId", "in": "query", "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          {"name": "page", "in": "query", "schema": {"type": "integer", "default": 1}}
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceRegionPage"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAdminDestinationRegion",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "관리 지역 등록",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceRegionForm"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "요청 성공",
+            "headers": {"Location": {"schema": {"type": "string", "format": "uri-reference"}}},
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceCreated"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 관련 데이터로 인해 변경 불가",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/region-categories/parents": {
+      "get": {
+        "operationId": "listAdminDestinationRegionParents",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "부모 지역 선택지",
+        "security": [{"WebSession": []}],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/AdminDestinationReferenceParentGroup"}}
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/region-categories/{id}": {
+      "get": {
+        "operationId": "getAdminDestinationRegion",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "관리 지역과 번역 조회",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceRegionRow"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateAdminDestinationRegion",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "관리 지역 수정",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceRegionForm"}}}
+        },
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 관련 데이터로 인해 변경 불가",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAdminDestinationRegion",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "관리 지역 삭제",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 관련 데이터로 인해 변경 불가",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/region-categories/bulk": {
+      "post": {
+        "operationId": "createAdminDestinationRegions",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "관리 지역 일괄 등록",
+        "description": "기존 행별 저장 결과와 파일 오류를 본문에 반환한다.",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["json"],
+                "properties": {"json": {"type": "string", "contentMediaType": "application/json"}}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationRegionBatchResult"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/region-categories/{id}/icon": {
+      "put": {
+        "operationId": "updateAdminDestinationRegionIcon",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "지역 아이콘 등록 또는 교체",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["icon"],
+                "properties": {"icon": {"type": "string", "format": "binary"}}
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "413": {
+            "description": "업로드 크기 초과",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/categories": {
+      "get": {
+        "operationId": "listAdminDestinationCategories",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "여행지 분류 목록",
+        "security": [{"WebSession": []}],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/AdminDestinationReferenceReferenceRow"}}
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAdminDestinationCategory",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "여행지 분류 등록",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceCategoryForm"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "요청 성공",
+            "headers": {"Location": {"schema": {"type": "string", "format": "uri-reference"}}},
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceCreated"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 관련 데이터로 인해 변경 불가",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/categories/{id}": {
+      "get": {
+        "operationId": "getAdminDestinationCategory",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "분류 편집 값",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceCategoryEdit"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateAdminDestinationCategory",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "여행지 분류 수정",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceCategoryForm"}}}
+        },
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 관련 데이터로 인해 변경 불가",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteAdminDestinationCategory",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "여행지 분류 삭제",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "404": {
+            "description": "대상을 찾을 수 없음",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 관련 데이터로 인해 변경 불가",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      }
+    },
+    "/admin/api/v1/amenities": {
+      "get": {
+        "operationId": "listAdminDestinationAmenities",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "편의시설 관리 목록",
+        "security": [{"WebSession": []}],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/AdminDestinationReferenceAmenityRow"}}
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAdminDestinationAmenity",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "편의시설과 아이콘 등록",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["amenity", "icon"],
+                "properties": {
+                  "amenity": {"$ref": "#/components/schemas/AdminDestinationReferenceAmenityForm"},
+                  "icon": {"type": "string", "format": "binary"}
+                }
+              },
+              "encoding": {"amenity": {"contentType": "application/json"}}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "요청 성공",
+            "headers": {"Location": {"schema": {"type": "string", "format": "uri-reference"}}},
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceCreated"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 관련 데이터로 인해 변경 불가",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "413": {
+            "description": "업로드 크기 초과",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/amenities/{id}": {
+      "get": {
+        "operationId": "getAdminDestinationAmenity",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "편의시설 편집 값",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceAmenityEdit"}}}
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateAdminDestinationAmenity",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "편의시설 수정 또는 아이콘 교체",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"$ref": "#/components/schemas/AdminDestinationReferenceAmenityForm"}},
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["amenity", "icon"],
+                "properties": {
+                  "amenity": {"$ref": "#/components/schemas/AdminDestinationReferenceAmenityForm"},
+                  "icon": {"type": "string", "format": "binary"}
+                }
+              },
+              "encoding": {"amenity": {"contentType": "application/json"}}
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 관련 데이터로 인해 변경 불가",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "413": {
+            "description": "업로드 크기 초과",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
+    },
+    "/admin/api/v1/amenities/{id}/translations": {
+      "get": {
+        "operationId": "listAdminDestinationAmenityTranslations",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "편의시설 번역 목록",
+        "security": [{"WebSession": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청 성공",
+            "content": {
+              "application/json": {
+                "schema": {"type": "array", "items": {"$ref": "#/components/schemas/AdminDestinationReferenceTranslation"}}
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          }
+        }
+      },
+      "post": {
+        "operationId": "createAdminDestinationAmenityTranslation",
+        "tags": ["AdminDestinationCatalog"],
+        "summary": "편의시설 번역 등록",
+        "security": [{"WebSession": [], "DestinationCatalogCsrf": []}],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["languageCode", "name"],
+                "properties": {"languageCode": {"type": "string"}, "name": {"type": "string"}}
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {"description": "요청 성공"},
+          "400": {
+            "description": "입력 또는 업무 검증 오류",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "401": {
+            "description": "관리자 웹 세션 필요",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "403": {
+            "description": "권한 또는 CSRF 거부",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "409": {
+            "description": "중복 또는 관련 데이터로 인해 변경 불가",
+            "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/DestinationCatalogProblem"}}}
+          },
+          "415": {
+            "description": "지원하지 않는 본문 형식"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4813,6 +6298,1118 @@
         "required": [
           "id"
         ]
+      },
+      "DestinationCatalogPage": {
+        "type": "object",
+        "required": ["items", "page", "size", "totalPages", "totalCount", "type", "regionId", "categoryId", "sort"],
+        "properties": {
+          "items": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogCard"}},{"type": "null"}]
+          },
+          "page": {"type": "integer"},
+          "size": {"type": "integer"},
+          "totalPages": {"type": "integer"},
+          "totalCount": {"type": "integer"},
+          "type": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "regionId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "categoryId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "sort": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogCard": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "shortDescription",
+          "regionName",
+          "imageUrl",
+          "cardImageUrl",
+          "cardImageSrcset",
+          "cardImageCoverScale",
+          "cardPositionX",
+          "cardPositionY",
+          "noDerivatives",
+          "bookmarked",
+          "commentCount",
+          "url"
+        ],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "shortDescription": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "regionName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "imageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "cardImageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "cardImageSrcset": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "cardImageCoverScale": {"type": "number"},
+          "cardPositionX": {"type": "integer"},
+          "cardPositionY": {"type": "integer"},
+          "noDerivatives": {"type": "boolean"},
+          "bookmarked": {"type": "boolean"},
+          "commentCount": {"type": "integer"},
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogRegion": {
+        "type": "object",
+        "required": ["id", "parentId", "name", "code", "depth", "iconUrl"],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "parentId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "code": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "depth": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "iconUrl": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogCategory": {
+        "type": "object",
+        "required": ["id", "name", "count"],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "count": {"anyOf": [{"type": "integer"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogFilters": {
+        "type": "object",
+        "required": ["regions", "categories"],
+        "properties": {
+          "regions": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogRegion"}},{"type": "null"}]
+          },
+          "categories": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogCategory"}},
+              {"type": "null"}
+            ]
+          }
+        }
+      },
+      "DestinationCatalogMapLocation": {
+        "type": "object",
+        "required": ["latitude", "longitude", "googlePlaceId", "countryCode", "googleMapsUrl"],
+        "properties": {
+          "latitude": {"anyOf": [{"type": "number"},{"type": "null"}]},
+          "longitude": {"anyOf": [{"type": "number"},{"type": "null"}]},
+          "googlePlaceId": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "countryCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "googleMapsUrl": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "shortDescription",
+          "description",
+          "type",
+          "season",
+          "thumbnailUrl",
+          "regionPath",
+          "categories",
+          "mainCategoryId",
+          "map",
+          "typeDetails",
+          "wikipediaSource",
+          "representativeImages",
+          "galleryUrl",
+          "commentCount",
+          "commentsUrl",
+          "similar",
+          "url"
+        ],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "shortDescription": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "description": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "type": {
+            "anyOf": [
+              {"type": "string", "enum": ["ATTRACTION", "ACCOMMODATION", "RESTAURANTS", "CAFE", "SHOP", "ACTIVITY"]},
+              {"type": "null"}
+            ]
+          },
+          "season": {
+            "anyOf": [{"type": "string", "enum": ["SPRING", "SUMMER", "FALL", "WINTER", "ALL_SEASONS"]},{"type": "null"}]
+          },
+          "thumbnailUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "regionPath": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogRegion"}},{"type": "null"}]
+          },
+          "categories": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogCategory"}},
+              {"type": "null"}
+            ]
+          },
+          "mainCategoryId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "map": {"anyOf": [{"$ref": "#/components/schemas/DestinationCatalogMapLocation"},{"type": "null"}]},
+          "typeDetails": {"anyOf": [{"$ref": "#/components/schemas/DestinationCatalogDetails"},{"type": "null"}]},
+          "wikipediaSource": {"anyOf": [{"$ref": "#/components/schemas/DestinationCatalogWikipediaSource"},{"type": "null"}]},
+          "representativeImages": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogImage"}},{"type": "null"}]
+          },
+          "galleryUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "commentCount": {"type": "integer"},
+          "commentsUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "similar": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogCard"}},{"type": "null"}]
+          },
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogWikipediaSource": {
+        "type": "object",
+        "required": ["title", "url", "revisionId", "language", "variant", "licenseName", "licenseUrl", "attribution", "modified"],
+        "properties": {
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "revisionId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "language": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "variant": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "attribution": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "modified": {"type": "boolean"}
+        }
+      },
+      "DestinationCatalogGallery": {
+        "type": "object",
+        "required": ["items", "nextCursor", "previousCursor"],
+        "properties": {
+          "items": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogImage"}},{"type": "null"}]
+          },
+          "nextCursor": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "previousCursor": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogImage": {
+        "type": "object",
+        "required": [
+          "id",
+          "key",
+          "url",
+          "main",
+          "slide",
+          "orderIndex",
+          "cardPositionX",
+          "cardPositionY",
+          "noDerivatives",
+          "provider",
+          "sourceTitle",
+          "photographer",
+          "licenseType",
+          "licenseLabel",
+          "licenseDetail",
+          "licenseUrl",
+          "attribution",
+          "attributionUrl",
+          "reviewId",
+          "reviewUrl"
+        ],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "key": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "main": {"type": "boolean"},
+          "slide": {"type": "boolean"},
+          "orderIndex": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "cardPositionX": {"type": "integer"},
+          "cardPositionY": {"type": "integer"},
+          "noDerivatives": {"type": "boolean"},
+          "provider": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceTitle": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "photographer": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseLabel": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseDetail": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "attribution": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "attributionUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "reviewId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "reviewUrl": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogAmenity": {
+        "type": "object",
+        "required": ["id", "code", "name", "iconUrl"],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "code": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "iconUrl": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogDetails": {
+        "type": "object",
+        "required": ["attraction", "accommodation", "restaurant", "activity", "shop"],
+        "properties": {
+          "attraction": {"anyOf": [{"$ref": "#/components/schemas/DestinationCatalogAttraction"},{"type": "null"}]},
+          "accommodation": {"anyOf": [{"$ref": "#/components/schemas/DestinationCatalogAccommodation"},{"type": "null"}]},
+          "restaurant": {"anyOf": [{"$ref": "#/components/schemas/DestinationCatalogRestaurant"},{"type": "null"}]},
+          "activity": {"anyOf": [{"$ref": "#/components/schemas/DestinationCatalogActivity"},{"type": "null"}]},
+          "shop": {"anyOf": [{"$ref": "#/components/schemas/DestinationCatalogShop"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogAttraction": {
+        "type": "object",
+        "required": [
+          "closedDays",
+          "openingHours",
+          "admissionFee",
+          "parkingAvailable",
+          "contactNumber",
+          "homepageUrl",
+          "guide",
+          "amenities"
+        ],
+        "properties": {
+          "closedDays": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "admissionFee": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "parkingAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "contactNumber": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "guide": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "amenities": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogAmenity"}},{"type": "null"}]
+          }
+        }
+      },
+      "DestinationCatalogAccommodation": {
+        "type": "object",
+        "required": [
+          "checkinTime",
+          "checkoutTime",
+          "roomCount",
+          "roomType",
+          "starRating",
+          "breakfastIncluded",
+          "parkingAvailable",
+          "petAllowed",
+          "contactNumber",
+          "homepageUrl",
+          "etc",
+          "amenities"
+        ],
+        "properties": {
+          "checkinTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "checkoutTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "roomCount": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "roomType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "starRating": {"anyOf": [{"type": "number"},{"type": "null"}]},
+          "breakfastIncluded": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "parkingAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "petAllowed": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "contactNumber": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "etc": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "amenities": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogAmenity"}},{"type": "null"}]
+          }
+        }
+      },
+      "DestinationCatalogRestaurant": {
+        "type": "object",
+        "required": [
+          "mainMenu",
+          "priceRange",
+          "openingHours",
+          "breakTime",
+          "closedDays",
+          "parkingAvailable",
+          "petAllowed",
+          "seatCount",
+          "takeoutAvailable",
+          "deliveryAvailable",
+          "reservation",
+          "contactNumber",
+          "homepageUrl",
+          "etc",
+          "amenities"
+        ],
+        "properties": {
+          "mainMenu": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "priceRange": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "breakTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "closedDays": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "parkingAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "petAllowed": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "seatCount": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "takeoutAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "deliveryAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "reservation": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "contactNumber": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "etc": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "amenities": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogAmenity"}},{"type": "null"}]
+          }
+        }
+      },
+      "DestinationCatalogActivity": {
+        "type": "object",
+        "required": [
+          "openingHours",
+          "requiredTime",
+          "admissionFee",
+          "ageLimit",
+          "reservation",
+          "equipmentIncluded",
+          "parkingAvailable",
+          "contactNumber",
+          "homepageUrl",
+          "guide",
+          "amenities"
+        ],
+        "properties": {
+          "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "requiredTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "admissionFee": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "ageLimit": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "reservation": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "equipmentIncluded": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "parkingAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "contactNumber": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "guide": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "amenities": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogAmenity"}},{"type": "null"}]
+          }
+        }
+      },
+      "DestinationCatalogShop": {
+        "type": "object",
+        "required": [
+          "closedDays",
+          "openingHours",
+          "mainProducts",
+          "parkingAvailable",
+          "contactNumber",
+          "homepageUrl",
+          "guide",
+          "amenities"
+        ],
+        "properties": {
+          "closedDays": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "mainProducts": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "parkingAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+          "contactNumber": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "guide": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "amenities": {
+            "anyOf": [{"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogAmenity"}},{"type": "null"}]
+          }
+        }
+      },
+      "AdminDestinationCatalogRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "publicVisible",
+          "type",
+          "regionId",
+          "regionName",
+          "missingImage",
+          "missingMainImage",
+          "missingCategory",
+          "missingDescription",
+          "missingTranslationLanguages"
+        ],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "publicVisible": {"type": "boolean"},
+          "type": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "regionId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "regionName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "missingImage": {"type": "boolean"},
+          "missingMainImage": {"type": "boolean"},
+          "missingCategory": {"type": "boolean"},
+          "missingDescription": {"type": "boolean"},
+          "missingTranslationLanguages": {"anyOf": [{"type": "array", "items": {"type": "string"}},{"type": "null"}]}
+        }
+      },
+      "AdminDestinationCatalogPage": {
+        "type": "object",
+        "required": ["items", "page", "size", "totalCount", "totalPages", "statusCounts", "dataStatusCounts", "hiddenCount"],
+        "properties": {
+          "items": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/AdminDestinationCatalogRow"}},
+              {"type": "null"}
+            ]
+          },
+          "page": {"type": "integer"},
+          "size": {"type": "integer"},
+          "totalCount": {"type": "integer"},
+          "totalPages": {"type": "integer"},
+          "statusCounts": {"anyOf": [{"$ref": "#/components/schemas/DestinationCatalogStatusCounts"},{"type": "null"}]},
+          "dataStatusCounts": {"anyOf": [{"$ref": "#/components/schemas/DestinationCatalogStatusCounts"},{"type": "null"}]},
+          "hiddenCount": {"type": "integer"}
+        }
+      },
+      "AdminDestinationCatalogCreated": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {"id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]}}
+      },
+      "AdminDestinationCatalogDeleted": {"type": "object", "required": ["deleted"], "properties": {"deleted": {"type": "integer"}}},
+      "AdminDestinationCatalogEdit": {
+        "type": "object",
+        "required": [
+          "id",
+          "publicVisible",
+          "sourceType",
+          "externalContentId",
+          "latitude",
+          "longitude",
+          "googlePlaceId",
+          "season",
+          "regionId",
+          "type",
+          "categoryIds",
+          "mainCategoryId",
+          "translations",
+          "typeDetails",
+          "restaurantInfoTranslations",
+          "attractionInfoTranslations",
+          "accommodationInfoTranslations",
+          "activityInfoTranslations",
+          "shopInfoTranslations",
+          "restaurantAmenityIds",
+          "attractionAmenityIds",
+          "accommodationAmenityIds",
+          "activityAmenityIds",
+          "shopAmenityIds",
+          "wikipediaSources"
+        ],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "publicVisible": {"type": "boolean"},
+          "sourceType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "externalContentId": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "latitude": {"anyOf": [{"type": "number"},{"type": "null"}]},
+          "longitude": {"anyOf": [{"type": "number"},{"type": "null"}]},
+          "googlePlaceId": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "season": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "regionId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "type": {
+            "anyOf": [
+              {"type": "string", "enum": ["ATTRACTION", "ACCOMMODATION", "RESTAURANTS", "CAFE", "SHOP", "ACTIVITY"]},
+              {"type": "null"}
+            ]
+          },
+          "categoryIds": {
+            "anyOf": [{"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},{"type": "null"}]
+          },
+          "mainCategoryId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "translations": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {"$ref": "#/components/schemas/DestinationCatalogDestinationTranslationForm"}
+              },
+              {"type": "null"}
+            ]
+          },
+          "typeDetails": {"anyOf": [{"$ref": "#/components/schemas/DestinationCatalogDetails"},{"type": "null"}]},
+          "restaurantInfoTranslations": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {"$ref": "#/components/schemas/DestinationCatalogRestaurantInfoTranslationForm"}
+              },
+              {"type": "null"}
+            ]
+          },
+          "attractionInfoTranslations": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {"$ref": "#/components/schemas/DestinationCatalogAttractionInfoTranslationForm"}
+              },
+              {"type": "null"}
+            ]
+          },
+          "accommodationInfoTranslations": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {"$ref": "#/components/schemas/DestinationCatalogAccommodationInfoTranslationForm"}
+              },
+              {"type": "null"}
+            ]
+          },
+          "activityInfoTranslations": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {"$ref": "#/components/schemas/DestinationCatalogActivityInfoTranslationForm"}
+              },
+              {"type": "null"}
+            ]
+          },
+          "shopInfoTranslations": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogShopInfoTranslationForm"}},
+              {"type": "null"}
+            ]
+          },
+          "restaurantAmenityIds": {
+            "anyOf": [{"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},{"type": "null"}]
+          },
+          "attractionAmenityIds": {
+            "anyOf": [{"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},{"type": "null"}]
+          },
+          "accommodationAmenityIds": {
+            "anyOf": [{"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},{"type": "null"}]
+          },
+          "activityAmenityIds": {
+            "anyOf": [{"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},{"type": "null"}]
+          },
+          "shopAmenityIds": {
+            "anyOf": [{"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},{"type": "null"}]
+          },
+          "wikipediaSources": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {"$ref": "#/components/schemas/AdminDestinationCatalogSource"}
+              },
+              {"type": "null"}
+            ]
+          }
+        }
+      },
+      "AdminDestinationCatalogSource": {
+        "type": "object",
+        "required": ["revisionId", "title", "url", "licenseName", "licenseUrl", "attribution", "modified"],
+        "properties": {
+          "revisionId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "title": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "attribution": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "modified": {"type": "boolean"}
+        }
+      },
+      "AdminDestinationCatalogImage": {
+        "type": "object",
+        "required": [
+          "id",
+          "url",
+          "main",
+          "slide",
+          "orderIndex",
+          "x",
+          "y",
+          "sourceType",
+          "sourceName",
+          "externalContentId",
+          "sourceTitle",
+          "photographer",
+          "licenseType",
+          "licenseDetail",
+          "licenseDisplay",
+          "sourceUrl",
+          "commonSourceUrl",
+          "workPageUrl",
+          "sourceImageUrl",
+          "licenseName",
+          "licenseUrl",
+          "customAttribution",
+          "sourceStatus",
+          "sourceSummary",
+          "noDerivatives"
+        ],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "url": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "main": {"type": "boolean"},
+          "slide": {"type": "boolean"},
+          "orderIndex": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "x": {"type": "integer"},
+          "y": {"type": "integer"},
+          "sourceType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "externalContentId": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceTitle": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "photographer": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseDetail": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseDisplay": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "commonSourceUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "workPageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceImageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "licenseUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "customAttribution": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceStatus": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "sourceSummary": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "noDerivatives": {"type": "boolean"}
+        }
+      },
+      "AdminDestinationMediaBulkSourceResult": {
+        "type": "object",
+        "required": ["appliedImageCount", "skippedFieldCount", "manualReviewImageIds"],
+        "properties": {
+          "appliedImageCount": {"type": "integer"},
+          "skippedFieldCount": {"type": "integer"},
+          "manualReviewImageIds": {
+            "anyOf": [{"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},{"type": "null"}]
+          }
+        }
+      },
+      "AdminDestinationReferenceRegionRow": {
+        "type": "object",
+        "required": ["id", "parentId", "name", "nameEn", "code", "depth", "iconUrl", "translations"],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "parentId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameEn": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "code": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "depth": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+          "iconUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "translations": {"anyOf": [{"type": "object", "additionalProperties": {"type": "string"}},{"type": "null"}]}
+        }
+      },
+      "AdminDestinationReferenceRegionPage": {
+        "type": "object",
+        "required": ["items", "page", "size", "totalCount", "totalPages"],
+        "properties": {
+          "items": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/AdminDestinationReferenceRegionRow"}},
+              {"type": "null"}
+            ]
+          },
+          "page": {"type": "integer"},
+          "size": {"type": "integer"},
+          "totalCount": {"type": "integer"},
+          "totalPages": {"type": "integer"}
+        }
+      },
+      "AdminDestinationReferenceParentOption": {
+        "type": "object",
+        "required": ["id", "label", "codeRequired", "codePrefix"],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "label": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "codeRequired": {"type": "boolean"},
+          "codePrefix": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "AdminDestinationReferenceParentGroup": {
+        "type": "object",
+        "required": ["label", "domestic", "options"],
+        "properties": {
+          "label": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "domestic": {"type": "boolean"},
+          "options": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/AdminDestinationReferenceParentOption"}},
+              {"type": "null"}
+            ]
+          }
+        }
+      },
+      "AdminDestinationReferenceReferenceRow": {
+        "type": "object",
+        "required": ["id", "name", "destinationTypes"],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "destinationTypes": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "AdminDestinationReferenceCategoryEdit": {
+        "type": "object",
+        "required": ["id", "name", "destinationTypes", "translations"],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "destinationTypes": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["ATTRACTION", "ACCOMMODATION", "RESTAURANTS", "CAFE", "SHOP", "ACTIVITY"]
+                }
+              },
+              {"type": "null"}
+            ]
+          },
+          "translations": {
+            "anyOf": [
+              {"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogCategoryTranslationForm"}},
+              {"type": "null"}
+            ]
+          }
+        }
+      },
+      "AdminDestinationReferenceAmenityRow": {
+        "type": "object",
+        "required": ["id", "code", "name", "iconUrl", "destinationTypes"],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "code": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "iconUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "destinationTypes": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "AdminDestinationReferenceAmenityEdit": {
+        "type": "object",
+        "required": ["id", "code", "nameKo", "nameEn", "nameJa", "nameZhCn", "nameZhTw", "destinationTypes", "iconUrl"],
+        "properties": {
+          "id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "code": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameKo": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameEn": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameJa": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameZhCn": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameZhTw": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "destinationTypes": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["ATTRACTION", "ACCOMMODATION", "RESTAURANTS", "CAFE", "SHOP", "ACTIVITY"]
+                }
+              },
+              {"type": "null"}
+            ]
+          },
+          "iconUrl": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "AdminDestinationReferenceTranslation": {
+        "type": "object",
+        "required": ["languageCode", "name"],
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "AdminDestinationReferenceCreated": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {"id": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]}}
+      },
+      "DestinationCatalogDestinationTranslationForm": {
+        "type": "object",
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "description": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "shortDescription": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogCategoryTranslationForm": {
+        "type": "object",
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "name": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogAttractionInfoTranslationForm": {
+        "type": "object",
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "closedDays": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "admissionFee": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "guide": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogAccommodationInfoTranslationForm": {
+        "type": "object",
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "roomType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "etc": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogRestaurantInfoTranslationForm": {
+        "type": "object",
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "mainMenu": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "priceRange": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "breakTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "closedDays": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "etc": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogActivityInfoTranslationForm": {
+        "type": "object",
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "requiredTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "admissionFee": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "ageLimit": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "guide": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogShopInfoTranslationForm": {
+        "type": "object",
+        "properties": {
+          "languageCode": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "closedDays": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "mainProducts": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "guide": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "DestinationCatalogStatusCounts": {
+        "type": "object",
+        "properties": {
+          "total": {"type": "integer"},
+          "hidden": {"type": "integer"},
+          "missingImage": {"type": "integer"},
+          "missingMainImage": {"type": "integer"},
+          "missingCategory": {"type": "integer"},
+          "missingTranslation": {"type": "integer"},
+          "missingDescription": {"type": "integer"}
+        }
+      },
+      "DestinationCatalogProblem": {
+        "type": "object",
+        "required": ["type", "title", "status", "code"],
+        "properties": {
+          "type": {"type": "string"},
+          "title": {"type": "string"},
+          "status": {"type": "integer"},
+          "code": {"type": "string"},
+          "violations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["field", "code"],
+              "properties": {"field": {"type": "string"}, "code": {"type": "string"}}
+            }
+          }
+        }
+      },
+      "AdminDestinationCatalogWrite": {
+        "type": "object",
+        "required": ["regionId", "type", "season"],
+        "properties": {
+          "regionId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+          "type": {"type": "string", "enum": ["ATTRACTION", "ACCOMMODATION", "RESTAURANTS", "CAFE", "SHOP", "ACTIVITY"]},
+          "season": {"type": "string", "enum": ["SPRING", "SUMMER", "FALL", "WINTER", "ALL_SEASONS"]},
+          "latitude": {"anyOf": [{"type": "number"},{"type": "null"}]},
+          "longitude": {"anyOf": [{"type": "number"},{"type": "null"}]},
+          "googlePlaceId": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "categoryIds": {"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          "mainCategoryId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "translations": {"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogDestinationTranslationForm"}},
+          "wikipediaUnlinkLanguages": {"type": "array", "items": {"type": "string"}},
+          "main": {"type": "boolean"},
+          "slide": {"type": "boolean"},
+          "attractionInfo": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "closedDays": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "admissionFee": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "parkingAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "contactNumber": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "guide": {"anyOf": [{"type": "string"},{"type": "null"}]}
+                }
+              },
+              {"type": "null"}
+            ]
+          },
+          "attractionAmenityIds": {"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          "attractionInfoTranslations": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/DestinationCatalogAttractionInfoTranslationForm"}
+          },
+          "accommodationInfo": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "checkinTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "checkoutTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "roomCount": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+                  "roomType": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "starRating": {"anyOf": [{"type": "number"},{"type": "null"}]},
+                  "breakfastIncluded": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "parkingAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "petAllowed": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "contactNumber": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "etc": {"anyOf": [{"type": "string"},{"type": "null"}]}
+                }
+              },
+              {"type": "null"}
+            ]
+          },
+          "accommodationAmenityIds": {"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          "accommodationInfoTranslations": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/DestinationCatalogAccommodationInfoTranslationForm"}
+          },
+          "restaurantInfo": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mainMenu": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "priceRange": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "breakTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "closedDays": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "parkingAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "petAllowed": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "seatCount": {"anyOf": [{"type": "integer"},{"type": "null"}]},
+                  "takeoutAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "deliveryAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "reservation": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "contactNumber": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "etc": {"anyOf": [{"type": "string"},{"type": "null"}]}
+                }
+              },
+              {"type": "null"}
+            ]
+          },
+          "restaurantAmenityIds": {"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          "restaurantInfoTranslations": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/DestinationCatalogRestaurantInfoTranslationForm"}
+          },
+          "activityInfo": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "requiredTime": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "admissionFee": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "ageLimit": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "reservation": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "equipmentIncluded": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "parkingAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "contactNumber": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "guide": {"anyOf": [{"type": "string"},{"type": "null"}]}
+                }
+              },
+              {"type": "null"}
+            ]
+          },
+          "activityAmenityIds": {"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          "activityInfoTranslations": {"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogActivityInfoTranslationForm"}},
+          "shopInfo": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "closedDays": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "openingHours": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "mainProducts": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "parkingAvailable": {"anyOf": [{"type": "boolean"},{"type": "null"}]},
+                  "contactNumber": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "homepageUrl": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                  "guide": {"anyOf": [{"type": "string"},{"type": "null"}]}
+                }
+              },
+              {"type": "null"}
+            ]
+          },
+          "shopAmenityIds": {"type": "array", "items": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
+          "shopInfoTranslations": {"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogShopInfoTranslationForm"}},
+          "imageSourceNames": {"type": "array", "items": {"anyOf": [{"type": "string"},{"type": "null"}]}},
+          "imagePhotographers": {"type": "array", "items": {"anyOf": [{"type": "string"},{"type": "null"}]}},
+          "imageLicenseTypes": {"type": "array", "items": {"anyOf": [{"type": "string"},{"type": "null"}]}},
+          "imageLicenseDetails": {"type": "array", "items": {"anyOf": [{"type": "string"},{"type": "null"}]}},
+          "imageSourceUrls": {"type": "array", "items": {"anyOf": [{"type": "string"},{"type": "null"}]}},
+          "imageCommonSourceUrls": {"type": "array", "items": {"anyOf": [{"type": "string"},{"type": "null"}]}},
+          "imageWorkPageUrls": {"type": "array", "items": {"anyOf": [{"type": "string"},{"type": "null"}]}}
+        }
+      },
+      "AdminDestinationReferenceRegionForm": {
+        "type": "object",
+        "required": ["regionName"],
+        "properties": {
+          "parentId": {"anyOf": [{"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},{"type": "null"}]},
+          "regionName": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameEn": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameJa": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameZhCn": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameZhTw": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "code": {"anyOf": [{"type": "string"},{"type": "null"}]}
+        }
+      },
+      "AdminDestinationReferenceCategoryForm": {
+        "type": "object",
+        "required": ["name", "destinationTypes"],
+        "properties": {
+          "name": {"type": "string"},
+          "destinationTypes": {
+            "type": "array",
+            "items": {"type": "string", "enum": ["ATTRACTION", "ACCOMMODATION", "RESTAURANTS", "CAFE", "SHOP", "ACTIVITY"]}
+          },
+          "translations": {"type": "array", "items": {"$ref": "#/components/schemas/DestinationCatalogCategoryTranslationForm"}}
+        }
+      },
+      "AdminDestinationReferenceAmenityForm": {
+        "type": "object",
+        "required": ["nameKo", "destinationTypes"],
+        "properties": {
+          "code": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameKo": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameEn": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameJa": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameZhCn": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "nameZhTw": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "destinationTypes": {
+            "type": "array",
+            "items": {"type": "string", "enum": ["ATTRACTION", "ACCOMMODATION", "RESTAURANTS", "CAFE", "SHOP", "ACTIVITY"]}
+          }
+        }
+      },
+      "AdminDestinationRegionBatchResult": {
+        "type": "object",
+        "required": ["fileError", "rows"],
+        "properties": {
+          "fileError": {"anyOf": [{"type": "string"},{"type": "null"}]},
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["number", "parent", "name", "status", "message"],
+              "properties": {
+                "number": {"type": "integer"},
+                "parent": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                "name": {"anyOf": [{"type": "string"},{"type": "null"}]},
+                "status": {"type": "string"},
+                "message": {"anyOf": [{"type": "string"},{"type": "null"}]}
+              }
+            }
+          }
+        }
       }
     },
     "headers": {
@@ -4839,6 +7436,12 @@
         "in": "cookie",
         "name": "JSESSIONID",
         "description": "동일 오리진의 기존 Spring Security 웹 세션 쿠키."
+      },
+      "DestinationCatalogCsrf": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-TOKEN",
+        "description": "동일 오리진 관리자 웹 세션에 연결된 Spring Security CSRF 토큰."
       }
     },
     "responses": {

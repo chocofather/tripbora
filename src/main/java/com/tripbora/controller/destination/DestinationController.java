@@ -36,12 +36,8 @@ import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 @Controller
 @RequiredArgsConstructor
@@ -200,7 +196,7 @@ public class DestinationController {
             model.addAttribute("selectedCityName", null);
         }
 
-        DestinationListLocalization localization = localizeDestinationList(
+        DestinationCards.Localization localization = cards().localize(
                 cities, subregions, rawList, regionId, selectedCityName, userId);
         List<DestinationDto> destinations = localization.destinations();
         selectedCityName = localization.selectedRegionName();
@@ -333,9 +329,9 @@ public class DestinationController {
         Map<Long, String> localizedRegionNames =
                 referenceNameLocalizationService.localizeCountryCategories(
                         detailRegions, requestedLanguage);
-        model.addAttribute("regionName", localizedDisplayName(
+        model.addAttribute("regionName", DestinationCards.localizedDisplayName(
                 localizedRegionNames, region.getId(), region.getRegionName()));
-        model.addAttribute("regionPath", parentRegion == null ? null : localizedDisplayName(
+        model.addAttribute("regionPath", parentRegion == null ? null : DestinationCards.localizedDisplayName(
                 localizedRegionNames, parentRegion.getId(), parentRegion.getRegionName()));
 
         // 해외 지도는 Maps Embed API iframe 으로 표시한다. 만들 수 없으면 null → 지도 영역만 감춘다.
@@ -353,11 +349,11 @@ public class DestinationController {
                 .filter(java.util.Objects::nonNull)
                 .sorted(java.util.Comparator.comparing((Long candidate) -> !candidate.equals(mainCategoryId))
                         .thenComparing(java.util.Comparator.naturalOrder()))
-                .filter(candidate -> localizedDisplayName(localizedCategoryNames, candidate, null) != null)
+                .filter(candidate -> DestinationCards.localizedDisplayName(localizedCategoryNames, candidate, null) != null)
                 .findFirst()
                 .orElse(null);
         model.addAttribute("categoryName", categoryId == null ? null
-                : localizedDisplayName(localizedCategoryNames, categoryId, null));
+                : DestinationCards.localizedDisplayName(localizedCategoryNames, categoryId, null));
         // 배지를 누르면 이 카테고리가 선택된 목록(같은 국내/해외 전체 지역)으로 간다.
         model.addAttribute("categoryId", categoryId);
 
@@ -391,18 +387,6 @@ public class DestinationController {
                 dto.getDestination().getLatitude(), dto.getDestination().getLongitude());
 
         return "destination/detail";
-    }
-
-    private String localizedDisplayName(Map<Long, String> localizedNames,
-                                        Long id,
-                                        String baseName) {
-        if (localizedNames != null) {
-            String localizedName = localizedNames.get(id);
-            if (localizedName != null && !localizedName.isBlank()) {
-                return localizedName;
-            }
-        }
-        return baseName;
     }
 
     private List<String> descriptionParagraphs(String description) {
@@ -475,7 +459,7 @@ public class DestinationController {
     }
 
     /** 입력되지 않았거나 공백뿐이면 null. */
-    private String trimmedPlaceId(Destination destination) {
+    static String trimmedPlaceId(Destination destination) {
         String placeId = destination.getGooglePlaceId();
         if (placeId == null || placeId.isBlank()) {
             return null;
@@ -484,7 +468,7 @@ public class DestinationController {
     }
 
     /** "Google 지도에서 크게 보기" 링크. API 키 없이도 열 수 있어 좌표만 있으면 만든다. */
-    private String buildOverseasMapLinkUrl(String countryCode, Destination destination) {
+    static String buildOverseasMapLinkUrl(String countryCode, Destination destination) {
         String position = overseasPosition(countryCode, destination);
         if (position == null) {
             return null;
@@ -500,7 +484,7 @@ public class DestinationController {
     }
 
     /** 해외 여행지의 "위도,경도" 문자열. 국내이거나 좌표가 없으면 null. */
-    private String overseasPosition(String countryCode, Destination destination) {
+    static String overseasPosition(String countryCode, Destination destination) {
         if (countryCode == null || "KR".equals(countryCode)) {
             return null;
         }
@@ -625,7 +609,7 @@ public class DestinationController {
         page = DestinationPagination.page(page, totalCount, size);
         rawList = destinationService.getDestinationsByRegionIdsPaged(regionIds, categoryIds, (page - 1) * size, size, sort);
 
-        DestinationListLocalization localization = localizeDestinationList(
+        DestinationCards.Localization localization = cards().localize(
                 cities, subregions, rawList, regionId, selectedCityName, userId);
         List<DestinationDto> destinations = localization.destinations();
         selectedCityName = localization.selectedRegionName();
@@ -725,7 +709,7 @@ public class DestinationController {
         page = DestinationPagination.page(page, totalCount, size);
         rawList = destinationService.getDestinationsByRegionIdsPaged(regionIds, categoryIds, (page - 1) * size, size, sort);
 
-        DestinationListLocalization localization = localizeDestinationList(
+        DestinationCards.Localization localization = cards().localize(
                 null, subregions, rawList, regionId, selectedCityName, userId);
         List<DestinationDto> destinations = localization.destinations();
         selectedCityName = localization.selectedRegionName();
@@ -749,194 +733,15 @@ public class DestinationController {
         return "destination/fragment :: destinationList";
     }
 
-    /**
-     * 기존 category 주소는 유지한다. 실제 카테고리가 아니면 전체로 본다.
-     *
-     * @return 목록 조회에 쓸 카테고리 ID(0개 또는 1개). 비어 있으면 카테고리 조건 없음(전체)
-     */
-    private List<Long> applyCategoryFilter(String categoryValue, List<Long> regionIds, Model model) {
-        Long requested = parseCategoryId(categoryValue);
-        if (requested == null) {
-            model.addAttribute("selectedCategoryId", null);
-            return List.of();
-        }
-        Map<Long, Integer> counts = destinationService.getCategoryFilterCounts(regionIds, List.of(requested));
-        SupportedLanguage requestedLanguage = SupportedLanguage
-                .fromLocale(LocaleContextHolder.getLocale())
-                .orElse(SupportedLanguage.KOREAN);
-        Map<Long, String> names = !counts.containsKey(requested) ? Map.of()
-                : referenceNameLocalizationService.localizeCategories(List.of(requested), requestedLanguage);
-        Long selectedId = requested != null && counts.containsKey(requested) && names.get(requested) != null
-                ? requested : null;
-
-        model.addAttribute("selectedCategoryId", selectedId);
-        return selectedId == null ? List.of() : List.of(selectedId);
+    private List<Long> applyCategoryFilter(String value, List<Long> regionIds, Model model) {
+        Long selected = cards().selectedCategory(value, regionIds);
+        model.addAttribute("selectedCategoryId", selected);
+        return selected == null ? List.of() : List.of(selected);
     }
 
-    /**
-     * 주소의 category 값(하나). 숫자가 아니거나 0 이하면 전체로 본다.
-     * 예전 다중 선택 주소(category=3&category=5)는 스프링이 "3,5" 로 이어 주므로 그중 첫 번째 올바른 값만 쓴다.
-     */
-    private static Long parseCategoryId(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        for (String part : value.split(",")) {
-            try {
-                long id = Long.parseLong(part.strip());
-                if (id > 0) {
-                    return id;
-                }
-            } catch (NumberFormatException ignored) {
-                // 잘못된 값은 목록 요청을 실패시키지 않고 무시한다.
-            }
-        }
-        return null;
-    }
-
-    private DestinationListLocalization localizeDestinationList(
-            List<CountryCategory> cities,
-            List<CountryCategory> subregions,
-            List<Destination> destinations,
-            Long selectedRegionId,
-            String selectedRegionBaseName,
-            Long userId) {
-        SupportedLanguage requestedLanguage = SupportedLanguage
-                .fromLocale(LocaleContextHolder.getLocale())
-                .orElse(SupportedLanguage.KOREAN);
-        Map<Long, String> baseNames = new LinkedHashMap<>();
-        collectRegionBaseNames(baseNames, cities);
-        collectRegionBaseNames(baseNames, subregions);
-        if (destinations != null) {
-            for (Destination destination : destinations) {
-                if (destination != null && destination.getRegionId() != null) {
-                    baseNames.putIfAbsent(destination.getRegionId(), destination.getRegionName());
-                }
-            }
-        }
-        if (selectedRegionId != null) {
-            baseNames.putIfAbsent(selectedRegionId, selectedRegionBaseName);
-        }
-        // 국내 여행지 카드의 광역지역, 해외 여행지 카드의 국가 이름도 같은 요청 언어로 바꾼다.
-        Map<Long, CountryCategory> domesticProvinces =
-                topRegionsByRegionId(destinations, countryCategoryService.getDomesticRootIds());
-        Map<Long, CountryCategory> overseasCountries =
-                topRegionsByRegionId(destinations, countryCategoryService.getOverseasRootIds());
-        domesticProvinces.values().forEach(province ->
-                baseNames.putIfAbsent(province.getId(), province.getRegionName()));
-        overseasCountries.values().forEach(country ->
-                baseNames.putIfAbsent(country.getId(), country.getRegionName()));
-
-        Map<Long, String> localizedRegionNames =
-                referenceNameLocalizationService.localizeCountryCategoryNames(
-                        baseNames, requestedLanguage);
-        String selectedRegionName = selectedRegionId == null
-                ? null
-                : localizedDisplayName(localizedRegionNames,
-                selectedRegionId, selectedRegionBaseName);
-        List<DestinationDto> localizedDestinations =
-                destinationService.convertToLocalizedDtoWithBookmark(
-                        destinations, userId, requestedLanguage, localizedRegionNames);
-        prefixTopRegions(localizedDestinations, destinations, domesticProvinces, localizedRegionNames);
-        prefixTopRegions(localizedDestinations, destinations, overseasCountries, localizedRegionNames);
-        // 목록 카드는 원본 대신 카드 크기 썸네일을 쓴다. (메인 추천 카드와 같은 규칙)
-        // 카드 사진 칸은 4:3 이다(destination.css 의 aspect-ratio).
-        // 공공누리 제3유형(변경금지)은 줄이고 잘라 만든 썸네일 대신 원본을 쓴다.
-        destinationImageService.markNoDerivatives(localizedDestinations, DestinationDto::getThumbnailPath,
-                DestinationDto::setImageNoDerivatives);
-        cardThumbnailService.applyCardImages(localizedDestinations,
-                destination -> destination.isImageNoDerivatives() ? null : destination.getThumbnailPath(),
-                (destination, image) -> {
-                    destination.setCardImageUrl(image.src());
-                    destination.setCardImageSrcset(image.srcset());
-                    destination.setCardImageCoverScale(image.coverScale(4, 3));
-                });
-        return new DestinationListLocalization(
-                localizedDestinations, localizedRegionNames, selectedRegionName);
-    }
-
-    /**
-     * 여행지 지역 → 그 지역이 속한, 주어진 루트 바로 아래 지역.
-     * 국내 루트면 광역지역(예: 강서구 → 서울), 해외 대륙 루트면 국가(예: 파리 → 프랑스)다.
-     * 국내/해외 여부와 계층은 country_categories 부모 관계로만 판단한다(이름으로 추측하지 않는다).
-     * 지역 자신이 그 단계(광역지역·국가)이거나 다른 루트 아래 지역이면 담지 않는다.
-     */
-    private Map<Long, CountryCategory> topRegionsByRegionId(List<Destination> destinations,
-                                                            List<Long> rootIds) {
-        Map<Long, CountryCategory> topRegions = new LinkedHashMap<>();
-        if (destinations == null || destinations.isEmpty() || rootIds == null || rootIds.isEmpty()) {
-            return topRegions;
-        }
-        Set<Long> rootIdSet = new HashSet<>(rootIds);
-        Set<Long> checkedRegionIds = new HashSet<>();
-        for (Destination destination : destinations) {
-            Long regionId = destination == null ? null : destination.getRegionId();
-            if (regionId == null || !checkedRegionIds.add(regionId)) {
-                continue;
-            }
-            CountryCategory topRegion = topRegionOf(regionId, rootIdSet);
-            if (topRegion != null) {
-                topRegions.put(regionId, topRegion);
-            }
-        }
-        return topRegions;
-    }
-
-    private CountryCategory topRegionOf(Long regionId, Set<Long> rootIds) {
-        Set<Long> visitedIds = new HashSet<>();
-        CountryCategory current = countryCategoryService.getById(regionId);
-        while (current != null && current.getParentId() != null && visitedIds.add(current.getId())) {
-            if (rootIds.contains(current.getParentId())) {
-                return regionId.equals(current.getId()) ? null : current;
-            }
-            current = countryCategoryService.getById(current.getParentId());
-        }
-        return null;
-    }
-
-    /**
-     * 여행지 카드 지역을 "상위 지역 + 최하위 지역"으로 바꾼다.
-     * 국내는 광역지역(예: 서울 강서구), 해외는 국가(예: 프랑스 파리)를 붙인다.
-     * 번역된 두 이름이 같으면(예: 싱가포르) 한 번만 보인다.
-     */
-    private void prefixTopRegions(List<DestinationDto> localizedDestinations,
-                                  List<Destination> destinations,
-                                  Map<Long, CountryCategory> topRegions,
-                                  Map<Long, String> localizedRegionNames) {
-        if (localizedDestinations == null || destinations == null || topRegions.isEmpty()) {
-            return;
-        }
-        Map<Long, Long> regionIdByDestinationId = new HashMap<>();
-        for (Destination destination : destinations) {
-            if (destination != null && destination.getId() != null && destination.getRegionId() != null) {
-                regionIdByDestinationId.put(destination.getId(), destination.getRegionId());
-            }
-        }
-        for (DestinationDto dto : localizedDestinations) {
-            CountryCategory topRegion = topRegions.get(regionIdByDestinationId.get(dto.getId()));
-            if (topRegion == null || dto.getRegionName() == null || dto.getRegionName().isBlank()) {
-                continue;
-            }
-            String topRegionName = localizedDisplayName(
-                    localizedRegionNames, topRegion.getId(), topRegion.getRegionName());
-            if (topRegionName == null || topRegionName.isBlank()
-                    || topRegionName.strip().equals(dto.getRegionName().strip())) {
-                continue;
-            }
-            dto.setRegionName(topRegionName + " " + dto.getRegionName());
-        }
-    }
-
-    private void collectRegionBaseNames(Map<Long, String> baseNames,
-                                        List<CountryCategory> regions) {
-        if (regions == null) {
-            return;
-        }
-        for (CountryCategory region : regions) {
-            if (region != null && region.getId() != null) {
-                baseNames.putIfAbsent(region.getId(), region.getRegionName());
-            }
-        }
+    private DestinationCards cards() {
+        return new DestinationCards(destinationService, countryCategoryService, referenceNameLocalizationService,
+                destinationImageService, cardThumbnailService);
     }
 
     private static void addPagination(Model model, int page, int totalPages, Long regionId) {
@@ -944,11 +749,5 @@ public class DestinationController {
         model.addAttribute("paginationWindows", List.of(
                 DestinationPagination.numbers(page, totalPages, 7),
                 DestinationPagination.numbers(page, totalPages, 3)));
-    }
-
-    private record DestinationListLocalization(
-            List<DestinationDto> destinations,
-            Map<Long, String> regionDisplayNames,
-            String selectedRegionName) {
     }
 }

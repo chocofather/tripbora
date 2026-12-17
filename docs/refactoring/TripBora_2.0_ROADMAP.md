@@ -282,7 +282,14 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] 코스 템플릿·대시보드·투표·채팅 내역·이미지·확정은 기존 HTTP를 재사용하고, 접속·공동 편집·채팅·커밋 후 상태 전파는 기존 STOMP를 사용한다. [재사용 경로](phase05-travel-plan-api.adoc)
 - [x] 최종 작업 트리의 Java 컴파일, 신규 MockMvc 9건 및 29개 연산의 OpenAPI 대조를 검증했다. 관련 회귀 1,474건에서 실패 25건과 건너뜀 1건은 기준선과 같다. 최종 대안 요청 DTO 분리 직전에 실행한 전체 회귀 8,658건의 실패 136건과 건너뜀 3건도 기준선과 같다. 마지막 변경은 관련 회귀에 포함했다. [자동 검증 기록](phase05-travel-plan-api.adoc)
 - [ ] 승인된 8181에서 초대·가입·방장·확정·삭제와 다중 클라이언트 동기화를 대표 여행계획 한 건으로 검증한다. Next.js·브라우저 동등성은 Phase 08, 성능·종합 보안은 Phase 09, 운영 흐름·실제 DB 및 파일 롤백은 Phase 10에서 검증한다. [후속 통합 범위](phase05-travel-plan-api.adoc)
-- [ ] 다음 도메인 후보는 여행지 카탈로그다. 공개 다국어 조회·목록·시설·갤러리와 기존 관리자 편집·사진·출처·공개 상태의 HTTP 경계를 일괄 검토한다. 외부 공급자 가져오기는 현행 ADR의 분리된 책임 경계에서 조사한다.
+
+#### 여행지 카탈로그 도메인 전환
+
+- [x] 공개 국내·해외 목록·필터·다국어 상세·유형별 편의시설·지도·관련 콘텐츠·갤러리와 관리자 여행지·사진·기준정보를 신규 v1 연산 36개로 제공한다. 기존 MVC·Thymeleaf, Spring 세션·ADMIN·CSRF, 코스·여행계획 계약을 유지한다. [기능 대응표](phase05-destination-catalog-api.adoc) · [OpenAPI](phase04-openapi.json)
+- [x] 기존 검색·지역 선택·북마크·리뷰, 공개 상태, 이미지 업로드·정렬·카드 위치를 재사용한다. KTO·Wikidata·Wikipedia·Commons·Pixabay·JSON 가져오기는 ingestion의 기존 진입점을 사용한다. [재사용 및 외부 연동 경계](phase05-destination-catalog-api.adoc)
+- [x] Java 컴파일과 신규 REST 계약·보안 테스트 14건을 통과했다. 전체 Java 8,674건의 실패 135건·건너뜀 3건과 관련 JS 116건의 실패 5건은 기준선과 일치했다. [자동 검증 기록](phase05-destination-catalog-api.adoc#destination-verification)
+- [ ] 승인된 격리 DEV에서 대표 조회·관리·사진·라이선스 및 DB·파일 롤백·실제 공급자 응답을 검증한다. Phase 08의 브라우저 연동, Phase 09의 성능·보안과 Phase 10의 운영 및 롤백은 미완료로 유지한다. [검증 및 이관 범위](phase05-destination-catalog-api.adoc#destination-verification)
+- [ ] 다음 도메인 후보는 여행정보·축제·행사다.
 
 ### Phase 06 — 모듈러 모놀리스 전환 (API 계약 유지)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용

@@ -8,14 +8,14 @@ import java.util.Set;
 import jakarta.servlet.http.HttpServletRequest;
 
 /** 관리자 조회의 허용 필터와 기존 목록의 페이지 범위를 적용한다. */
-record AdminCourseQuery(String keyword, int requestedPage) {
+record AdminListQuery(String keyword, int requestedPage) {
     static void rejectWriteQuery(HttpServletRequest request) {
         if (request.getQueryString() != null && !request.getQueryString().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "쓰기 요청은 쿼리 매개변수를 지원하지 않습니다.");
         }
     }
 
-    static AdminCourseQuery parse(MultiValueMap<String, String> query, Set<String> allowed) {
+    static AdminListQuery parse(MultiValueMap<String, String> query, Set<String> allowed) {
         query.forEach((key, values) -> {
             if (!allowed.contains(key) || values.size() != 1) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원하지 않거나 중복된 검색 조건입니다.");
@@ -32,7 +32,7 @@ record AdminCourseQuery(String keyword, int requestedPage) {
             }
         }
         String keyword = query.getFirst("keyword");
-        return new AdminCourseQuery(keyword == null || keyword.isBlank() ? null : keyword.strip(), number);
+        return new AdminListQuery(keyword == null || keyword.isBlank() ? null : keyword.strip(), number);
     }
 
     Paging paging(long totalItems, int pageSize, int minimumPages) {

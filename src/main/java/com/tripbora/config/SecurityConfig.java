@@ -8,6 +8,7 @@ import com.tripbora.security.TravelInfoApiSecurity;
 import com.tripbora.security.DestinationCatalogApiSecurity;
 import com.tripbora.security.CourseMemberApiSecurity;
 import com.tripbora.security.AdminCourseApiSecurity;
+import com.tripbora.security.AdminMemberApiSecurity;
 import com.tripbora.security.TravelPlanApiSecurity;
 import com.tripbora.security.CommunityApiSecurity;
 import com.tripbora.security.DiaryApiSecurity;
@@ -275,6 +276,7 @@ public class SecurityConfig {
                         .requestMatchers(TravelInfoApiSecurity.ADMIN_ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers(DestinationCatalogApiSecurity.ADMIN_ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers(AdminCourseApiSecurity.ROUTES).access(AdminCourseApiSecurity.adminSession())
+                        .requestMatchers(AdminMemberApiSecurity.ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers("/admin/**").hasRole("ADMIN")
 
                         /* === 로그인한 사용자만 접근 가능한 영역 === */
@@ -324,7 +326,7 @@ public class SecurityConfig {
                                 new OrRequestMatcher(CourseMemberApiSecurity.MEMBER_ROUTES, AdminCourseApiSecurity.ROUTES,
                                         TravelPlanApiSecurity.MEMBERS, DestinationCatalogApiSecurity.ADMIN_ROUTES,
                                         TravelInfoApiSecurity.ADMIN_ROUTES, CommunityApiSecurity.PROTECTED_ROUTES,
-                                        DiaryApiSecurity.ROUTES, AccountApiSecurity.ROUTES))
+                                        DiaryApiSecurity.ROUTES, AccountApiSecurity.ROUTES, AdminMemberApiSecurity.ROUTES))
                         .authenticationEntryPoint((request, response, authException) -> {
                             if (CourseMemberApiSecurity.respondIfMatched(request, response,
                                     CourseMemberApiSecurity.Rejection.UNAUTHENTICATED)) {
@@ -353,7 +355,8 @@ public class SecurityConfig {
         if (AccountApiSecurity.ROUTES.matches(request)) {
             return AccountApiSecurity.accessDenied(request, denied);
         }
-        if (CommunityApiSecurity.PROTECTED_ROUTES.matches(request) || DiaryApiSecurity.ROUTES.matches(request)) {
+        if (CommunityApiSecurity.PROTECTED_ROUTES.matches(request) || DiaryApiSecurity.ROUTES.matches(request)
+                || AdminMemberApiSecurity.ROUTES.matches(request)) {
             return CommunityApiSecurity.accessDenied(denied);
         }
         if (TravelPlanApiSecurity.MEMBERS.matches(request)) {

@@ -60,7 +60,7 @@ public class AdminOfficialCourseController {
 
     @GetMapping
     public ResponseEntity<CoursePage> list(@RequestParam MultiValueMap<String, String> parameters) {
-        var query = AdminCourseQuery.parse(parameters, Set.of("keyword", "status", "page"));
+        var query = AdminListQuery.parse(parameters, Set.of("keyword", "status", "page"));
         String status = parameters.getFirst("status");
         var paging = query.paging(officialCourses.count(query.keyword(), status), OfficialCourseAdminService.PAGE_SIZE, 1);
         var rows = officialCourses.list(query.keyword(), status, paging.page()).stream().map(this::listItem).toList();
@@ -96,7 +96,7 @@ public class AdminOfficialCourseController {
 
     @PostMapping
     public ResponseEntity<Created> create(HttpServletRequest request, @AuthenticationPrincipal CustomUserDetails admin) {
-        AdminCourseQuery.rejectWriteQuery(request);
+        AdminListQuery.rejectWriteQuery(request);
         Long id = officialCourses.create(input.readOfficial(request, true), admin.getId());
         return ResponseEntity.created(URI.create(COURSES + "/" + id)).cacheControl(CACHE_CONTROL)
                 .body(new Created(id.toString()));
@@ -105,7 +105,7 @@ public class AdminOfficialCourseController {
     @PutMapping("/{courseId}")
     public ResponseEntity<Void> replace(@PathVariable String courseId, HttpServletRequest request,
                                          @AuthenticationPrincipal CustomUserDetails admin) {
-        AdminCourseQuery.rejectWriteQuery(request);
+        AdminListQuery.rejectWriteQuery(request);
         officialCourses.update(courseId(courseId), input.readOfficial(request, false), admin.getId());
         return ResponseEntity.noContent().cacheControl(CACHE_CONTROL).build();
     }
@@ -131,7 +131,7 @@ public class AdminOfficialCourseController {
     }
 
     record Created(String id) {}
-    record CoursePage(List<CourseListItem> items, AdminCourseQuery.Paging paging) {}
+    record CoursePage(List<CourseListItem> items, AdminListQuery.Paging paging) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record CourseListItem(String id, String title, String status, String coverImageUrl, String representativeImageUrl,
                           List<String> countryNames, String countryLabel, List<ThemeSummary> themes, int dayCount, Instant createdAt) {}

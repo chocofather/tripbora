@@ -49,7 +49,7 @@ public class AdminCourseModerationController {
 
     @GetMapping
     public ResponseEntity<ModerationPage> list(@RequestParam MultiValueMap<String, String> parameters) {
-        var query = AdminCourseQuery.parse(parameters, Set.of("targetType", "keyword", "page"));
+        var query = AdminListQuery.parse(parameters, Set.of("targetType", "keyword", "page"));
         var type = targetType(parameters.getOrDefault("targetType", List.of("COURSE")).get(0));
         var paging = query.paging(moderation.countModeratedContents(type, query.keyword()), PAGE_SIZE, 0);
         var items = moderation.getModeratedContents(type, query.keyword(), paging.offset(), PAGE_SIZE)
@@ -60,7 +60,7 @@ public class AdminCourseModerationController {
     @PostMapping("/{targetType}/{targetId}/hide")
     public ResponseEntity<Void> hide(@PathVariable String targetType, @PathVariable String targetId,
                     @RequestBody String body, HttpServletRequest request, @AuthenticationPrincipal CustomUserDetails admin) {
-        AdminCourseQuery.rejectWriteQuery(request);
+        AdminListQuery.rejectWriteQuery(request);
         CourseWriteInput.requireType(request.getContentType(), MediaType.APPLICATION_JSON);
         var command = read(body, Hide.class);
         var form = new ContentModerationForm();
@@ -73,7 +73,7 @@ public class AdminCourseModerationController {
     @PostMapping("/{targetType}/{targetId}/restore")
     public ResponseEntity<Void> restore(@PathVariable String targetType, @PathVariable String targetId,
                     @RequestBody String body, HttpServletRequest request, @AuthenticationPrincipal CustomUserDetails admin) {
-        AdminCourseQuery.rejectWriteQuery(request);
+        AdminListQuery.rejectWriteQuery(request);
         CourseWriteInput.requireType(request.getContentType(), MediaType.APPLICATION_JSON);
         var form = new ContentModerationForm();
         form.setReason(read(body, Restore.class).reason());
@@ -102,7 +102,7 @@ public class AdminCourseModerationController {
     private record Hide(String reason, String adminNote) {}
     private record Restore(String reason) {}
 
-    record ModerationPage(List<ModerationItem> items, AdminCourseQuery.Paging paging) {}
+    record ModerationPage(List<ModerationItem> items, AdminListQuery.Paging paging) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record ModerationItem(String id, ModerationTargetType targetType, String targetId, String parentId,
                           String title, String contentSnippet, String authorId, String authorName,

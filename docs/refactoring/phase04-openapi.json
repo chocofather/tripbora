@@ -1,11 +1,12 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "TripBora — 코스·여행계획·여행지·여행정보·커뮤니티·여행일기·회원 API 계약",
-    "version": "0.5.5",
-    "description": "Phase 05 코스·여행계획·여행지 카탈로그·여행정보·축제·행사·커뮤니티·리뷰·여행일기 API 계약이다. 기존 HTTP와 STOMP 재사용 범위는 해당 도메인 문서에 기록한다."
+    "title": "TripBora — 코스·여행계획·여행지·여행정보·커뮤니티·여행일기·회원·관리자 회원 운영 API 계약",
+    "version": "0.5.6",
+    "description": "Phase 05 코스·여행계획·여행지 카탈로그·여행정보·축제·행사·커뮤니티·리뷰·여행일기·회원·관리자 회원 운영 API 계약이다. 기존 HTTP와 STOMP 재사용 범위는 해당 도메인 문서에 기록한다."
   },
   "tags": [
+    {"name":"AdminMembers","description":"ADMIN 회원 조회·이용제한·이의제기 처리"},
     {"name":"Accounts","description":"회원·계정·마이페이지"},
     {"name":"Diaries","description":"회원 여행일기와 표지 라이브러리"},
     {"name":"AdminDiaries","description":"표지 신고·복구와 스티커 관리"},
@@ -22,6 +23,98 @@
     {"name": "TravelPlans", "description": "여행계획과 일정, 참여자 및 초대"}
   ],
   "paths": {
+    "/admin/api/v1/users": {
+      "get": {
+        "operationId": "listAdminUsers",
+        "tags": ["AdminMembers"],
+        "summary": "관리자 회원 목록",
+        "description": "ADMIN 세션 전용. 회원 목록의 기존 검색·정렬과 20건 기준 페이지 보정을 사용한다.",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"keyword","in":"query","schema":{"type":"string"}},{"name":"status","in":"query","schema":{"type":"string","enum":["ALL","INACTIVE","ACTIVE","SUSPENDED","WITHDRAWAL_PENDING","DEACTIVATED","RESTRICTED"],"default":"ALL"}},{"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647,"default":1}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1UserPage"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"401":{"description":"회원 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"403":{"description":"관리자 권한이 없거나 CSRF 토큰이 유효하지 않음 (FORBIDDEN, INVALID_CSRF)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/users/{userId}": {
+      "get": {
+        "operationId": "readAdminUser",
+        "tags": ["AdminMembers"],
+        "summary": "관리자 회원 상세와 제재 이력",
+        "description": "ADMIN 세션 전용. 기존 회원 상세·현재 제재·제재 이력 조회를 사용한다.",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"userId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1UserDetail"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"401":{"description":"회원 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"403":{"description":"관리자 권한이 없거나 CSRF 토큰이 유효하지 않음 (FORBIDDEN, INVALID_CSRF)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"404":{"description":"대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/users/{userId}/restrict": {
+      "post": {
+        "operationId": "restrictAdminUser",
+        "tags": ["AdminMembers"],
+        "summary": "회원 이용제한 적용",
+        "description": "ADMIN 세션과 CSRF가 필요하다. 정상·휴면 일반 회원을 대상으로 한다. 기간제한에는 미래 종료일시가 필요하고 영구제한은 종료일시를 사용하지 않는다.",
+        "security": [{"WebSession":[],"AdminMemberCsrf":[]}],
+        "parameters": [{"name":"userId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Restrict"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"401":{"description":"회원 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"403":{"description":"관리자 권한이 없거나 CSRF 토큰이 유효하지 않음 (FORBIDDEN, INVALID_CSRF)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"404":{"description":"대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"409":{"description":"현재 상태에서 처리할 수 없음 (SANCTION_STATE_CONFLICT, APPEAL_STATE_CONFLICT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/users/{userId}/release": {
+      "post": {
+        "operationId": "releaseAdminUserSanction",
+        "tags": ["AdminMembers"],
+        "summary": "회원 이용제한 해제",
+        "description": "ADMIN 세션과 CSRF가 필요하다. 기존 활성 제재를 해제하고 제재 직전 회원 상태를 복원한다.",
+        "security": [{"WebSession":[],"AdminMemberCsrf":[]}],
+        "parameters": [{"name":"userId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Release"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"401":{"description":"회원 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"403":{"description":"관리자 권한이 없거나 CSRF 토큰이 유효하지 않음 (FORBIDDEN, INVALID_CSRF)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"404":{"description":"대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"409":{"description":"현재 상태에서 처리할 수 없음 (SANCTION_STATE_CONFLICT, APPEAL_STATE_CONFLICT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/appeals": {
+      "get": {
+        "operationId": "listAdminAppeals",
+        "tags": ["AdminMembers"],
+        "summary": "관리자 이의제기 목록",
+        "description": "ADMIN 세션 전용. 접수 이후 상태만 조회하며 PENDING 우선 정렬과 20건 기준 페이지 보정을 사용한다.",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"keyword","in":"query","schema":{"type":"string"}},{"name":"status","in":"query","schema":{"type":"string","enum":["ALL","PENDING","APPROVED","REJECTED"],"default":"ALL"}},{"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647,"default":1}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1AppealPage"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"401":{"description":"회원 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"403":{"description":"관리자 권한이 없거나 CSRF 토큰이 유효하지 않음 (FORBIDDEN, INVALID_CSRF)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/appeals/{appealId}": {
+      "get": {
+        "operationId": "readAdminAppeal",
+        "tags": ["AdminMembers"],
+        "summary": "관리자 이의제기 상세",
+        "description": "ADMIN 세션 전용. 기존 상세 조회를 사용하며 연결된 제재와 처리 내역을 함께 제공한다. 기존 DRAFT 레코드도 상세 조회는 가능하다.",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"appealId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1AppealDetail"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"401":{"description":"회원 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"403":{"description":"관리자 권한이 없거나 CSRF 토큰이 유효하지 않음 (FORBIDDEN, INVALID_CSRF)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"404":{"description":"대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/appeals/{appealId}/approve": {
+      "post": {
+        "operationId": "approveAdminAppeal",
+        "tags": ["AdminMembers"],
+        "summary": "접수된 이의제기 승인",
+        "description": "ADMIN 세션과 CSRF가 필요하다. 연결된 현재 제재를 해제하고 접수된 이의제기를 동일 트랜잭션에서 승인한다.",
+        "security": [{"WebSession":[],"AdminMemberCsrf":[]}],
+        "parameters": [{"name":"appealId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1AppealReply"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"401":{"description":"회원 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"403":{"description":"관리자 권한이 없거나 CSRF 토큰이 유효하지 않음 (FORBIDDEN, INVALID_CSRF)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"404":{"description":"대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"409":{"description":"현재 상태에서 처리할 수 없음 (SANCTION_STATE_CONFLICT, APPEAL_STATE_CONFLICT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/appeals/{appealId}/reject": {
+      "post": {
+        "operationId": "rejectAdminAppeal",
+        "tags": ["AdminMembers"],
+        "summary": "접수된 이의제기 기각",
+        "description": "ADMIN 세션과 CSRF가 필요하다. 제재 상태를 유지하면서 접수된 이의제기를 기각한다.",
+        "security": [{"WebSession":[],"AdminMemberCsrf":[]}],
+        "parameters": [{"name":"appealId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1AppealReply"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"401":{"description":"회원 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"403":{"description":"관리자 권한이 없거나 CSRF 토큰이 유효하지 않음 (FORBIDDEN, INVALID_CSRF)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"404":{"description":"대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"409":{"description":"현재 상태에서 처리할 수 없음 (SANCTION_STATE_CONFLICT, APPEAL_STATE_CONFLICT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminMemberV1Problem"}}}}}
+      }
+    },
     "/api/v1/auth/session": {
       "get": {
         "operationId": "readAccountSession",
@@ -6008,6 +6101,19 @@
   },
   "components": {
     "schemas": {
+      "AdminMemberV1Problem": {"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"status":{"type":"integer"},"code":{"type":"string"},"violations":{"type":"array","items":{"type":"object","properties":{"field":{"type":"string"},"code":{"type":"string"}},"required":["field","code"],"additionalProperties":false}}},"required":["type","title","status","code"],"additionalProperties":false},
+      "AdminMemberV1Paging": {"type":"object","properties":{"page":{"type":"integer","minimum":1},"pageSize":{"type":"integer","const":20},"totalItems":{"type":"integer","minimum":0},"totalPages":{"type":"integer","minimum":0}},"required":["page","pageSize","totalItems","totalPages"],"additionalProperties":false},
+      "AdminMemberV1UserPage": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/AdminMemberV1UserItem"}},"paging":{"$ref":"#/components/schemas/AdminMemberV1Paging"}},"required":["items","paging"],"additionalProperties":false},
+      "AdminMemberV1UserItem": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"displayName":{"type":"string"},"email":{"anyOf":[{"type":"string"},{"type":"null"}]},"role":{"type":"string","enum":["USER","ADMIN"]},"status":{"type":"string","enum":["INACTIVE","ACTIVE","SUSPENDED","WITHDRAWAL_PENDING","DEACTIVATED","RESTRICTED"]},"createdAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}},"required":["id","displayName","email","role","status","createdAt"],"additionalProperties":false},
+      "AdminMemberV1UserDetail": {"type":"object","properties":{"user":{"$ref":"#/components/schemas/AdminMemberV1UserItem"},"nickname":{"anyOf":[{"type":"string"},{"type":"null"}]},"fullName":{"anyOf":[{"type":"string"},{"type":"null"}]},"phone":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"updatedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"lastLogin":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"deletedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"activeSanction":{"anyOf":[{"$ref":"#/components/schemas/AdminMemberV1ActiveSanction"},{"type":"null"}]},"sanctionHistory":{"type":"array","items":{"$ref":"#/components/schemas/AdminMemberV1Sanction"}}},"required":["user","nickname","fullName","phone","birthDate","updatedAt","lastLogin","deletedAt","activeSanction","sanctionHistory"],"additionalProperties":false},
+      "AdminMemberV1Sanction": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"type":{"type":"string","enum":["TEMPORARY","PERMANENT"]},"status":{"type":"string","enum":["ACTIVE","EXPIRED","LIFTED"]},"reason":{"type":"string"},"startsAt":{"anyOf":[{"type":"string","description":"오프셋이나 시간대가 없는 ISO 지역 일시 (예 2026-12-31T18:30:00)"},{"type":"null"}]},"expiresAt":{"anyOf":[{"type":"string","description":"오프셋이나 시간대가 없는 ISO 지역 일시 (예 2026-12-31T18:30:00)"},{"type":"null"}]},"releasedAt":{"anyOf":[{"type":"string","description":"오프셋이나 시간대가 없는 ISO 지역 일시 (예 2026-12-31T18:30:00)"},{"type":"null"}]}},"required":["id","type","status","reason","startsAt","expiresAt","releasedAt"],"additionalProperties":false},
+      "AdminMemberV1ActiveSanction": {"type":"object","properties":{"sanction":{"$ref":"#/components/schemas/AdminMemberV1Sanction"},"createdBy":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},{"type":"null"}]},"adminNote":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["sanction","createdBy","adminNote"],"additionalProperties":false},
+      "AdminMemberV1AppealPage": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/AdminMemberV1AppealItem","properties":{"status":{"type":"string","enum":["PENDING","APPROVED","REJECTED"]}}}},"paging":{"$ref":"#/components/schemas/AdminMemberV1Paging"}},"required":["items","paging"],"additionalProperties":false},
+      "AdminMemberV1AppealItem": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"status":{"type":"string","enum":["DRAFT","PENDING","APPROVED","REJECTED"]},"userId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"displayName":{"type":"string"},"sanctionType":{"type":"string","enum":["TEMPORARY","PERMANENT"]},"content":{"type":"string"},"submittedAt":{"anyOf":[{"type":"string","description":"오프셋이나 시간대가 없는 ISO 지역 일시 (예 2026-12-31T18:30:00)"},{"type":"null"}]}},"required":["id","status","userId","displayName","sanctionType","content","submittedAt"],"additionalProperties":false},
+      "AdminMemberV1AppealDetail": {"type":"object","properties":{"appeal":{"$ref":"#/components/schemas/AdminMemberV1AppealItem"},"nickname":{"anyOf":[{"type":"string"},{"type":"null"}]},"email":{"anyOf":[{"type":"string"},{"type":"null"}]},"sanctionId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"sanctionStatus":{"type":"string","enum":["ACTIVE","EXPIRED","LIFTED"]},"sanctionReason":{"type":"string"},"sanctionStartsAt":{"anyOf":[{"type":"string","description":"오프셋이나 시간대가 없는 ISO 지역 일시 (예 2026-12-31T18:30:00)"},{"type":"null"}]},"sanctionExpiresAt":{"anyOf":[{"type":"string","description":"오프셋이나 시간대가 없는 ISO 지역 일시 (예 2026-12-31T18:30:00)"},{"type":"null"}]},"adminReply":{"anyOf":[{"type":"string"},{"type":"null"}]},"handledAt":{"anyOf":[{"type":"string","description":"오프셋이나 시간대가 없는 ISO 지역 일시 (예 2026-12-31T18:30:00)"},{"type":"null"}]},"handledAdminName":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["appeal","nickname","email","sanctionId","sanctionStatus","sanctionReason","sanctionStartsAt","sanctionExpiresAt","adminReply","handledAt","handledAdminName"],"additionalProperties":false},
+      "AdminMemberV1Restrict": {"type":"object","properties":{"type":{"type":"string","enum":["TEMPORARY","PERMANENT"]},"reason":{"type":"string","description":"공백 제거 후 1~500자"},"adminNote":{"anyOf":[{"type":"string"},{"type":"null"}]},"expiresAt":{"anyOf":[{"type":"string","description":"오프셋이나 시간대가 없는 ISO 지역 일시 (예 2026-12-31T18:30:00)"},{"type":"null"}]}},"required":["type","reason"],"additionalProperties":false,"if":{"properties":{"type":{"const":"TEMPORARY"}},"required":["type"]},"then":{"required":["expiresAt"],"properties":{"expiresAt":{"type":"string","description":"오프셋이나 시간대가 없는 ISO 지역 일시 (예 2026-12-31T18:30:00)"}}}},
+      "AdminMemberV1Release": {"type":"object","properties":{"releaseReason":{"anyOf":[{"type":"string","description":"공백 제거 후 최대 500자"},{"type":"null"}]}},"required":[],"additionalProperties":false},
+      "AdminMemberV1AppealReply": {"type":"object","properties":{"adminReply":{"type":"string","description":"공백 제거 후 1~1000자"}},"required":["adminReply"],"additionalProperties":false},
       "AccountV1Problem": {"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"status":{"type":"integer"},"code":{"type":"string"},"violations":{"type":"array","items":{"type":"object","properties":{"field":{"type":"string"},"code":{"type":"string"}},"required":["field","code"],"additionalProperties":false}}},"required":["type","title","status","code"],"additionalProperties":false},
       "AccountV1Session": {"type":"object","properties":{"authenticated":{"type":"boolean"},"userId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]}},"required":["authenticated","userId"],"additionalProperties":false},
       "AccountV1Policy": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"type":{"type":"string","enum":["TERMS_OF_SERVICE","PRIVACY_POLICY","PRIVACY_COLLECTION","MARKETING_EMAIL","PHOTO_UPLOAD_NOTICE","REVIEW_GALLERY"]},"version":{"type":"string"},"requiresConsent":{"type":"boolean"},"required":{"type":"boolean"},"title":{"anyOf":[{"type":"string"},{"type":"null"}]},"content":{"anyOf":[{"type":"string"},{"type":"null"}]},"contentLocale":{"anyOf":[{"type":"string"},{"type":"null"}]},"effectiveAt":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","type","version","requiresConsent","required","title","content","contentLocale","effectiveAt"],"additionalProperties":false},
@@ -9979,6 +10085,7 @@
       }
     },
     "securitySchemes": {
+      "AdminMemberCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"기존 Spring Security 관리자 세션에 발급된 CSRF 토큰"},
       "AccountCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"Spring Security가 기존 웹 세션에 발급한 CSRF 토큰"},
       "DiaryCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"기존 세션의 CSRF 토큰"},
       "CommunityCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"기존 세션의 CSRF 토큰"},

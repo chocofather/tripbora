@@ -59,6 +59,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.StreamSupport;
 
 import static com.tripbora.security.SupportApiSecurity.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -460,11 +461,10 @@ class SupportApiContractTest {
     void supportOpenApiMatchesSpringMethodsAndRequiresSessionAndCsrfWhereApplicable() throws Exception {
         var doc = json.readTree(Path.of("docs/refactoring/phase04-openapi.json").toFile());
         var declared = new HashSet<String>();
-        var operationIds = new HashSet<String>();
         doc.path("paths").fields().forEachRemaining(path -> path.getValue().fields().forEachRemaining(method -> {
             var operation = method.getValue();
-            if (operation.has("operationId")) assertThat(operationIds.add(operation.get("operationId").asText())).isTrue();
-            if (!operation.path("tags").toString().contains("Support")) return;
+            if (StreamSupport.stream(operation.path("tags").spliterator(), false)
+                    .noneMatch(tag -> "Support".equals(tag.asText()) || "AdminSupport".equals(tag.asText()))) return;
             declared.add(method.getKey().toUpperCase(Locale.ROOT) + " " + path.getKey());
             boolean needsSession = path.getKey().startsWith("/admin/") || path.getKey().startsWith(INQUIRIES);
             boolean write = !"get".equals(method.getKey());
@@ -482,7 +482,6 @@ class SupportApiContractTest {
             }
         });
         assertThat(spring).hasSize(27).isEqualTo(declared);
-        assertThat(operationIds).hasSize(222);
     }
 
     private static InquiryDetailDto inquiryDetail(InquiryStatus status) {

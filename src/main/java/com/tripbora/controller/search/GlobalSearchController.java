@@ -28,7 +28,7 @@ public class GlobalSearchController {
                 .fromLocale(LocaleContextHolder.getLocale())
                 .orElse(SupportedLanguage.KOREAN);
         GlobalSearchPage searchPage = globalSearchService.search(
-                query, type, parsePage(page), requestedLanguage);
+                query, type, GlobalSearchService.parsePage(page), requestedLanguage);
         model.addAttribute("searchPage", searchPage);
         model.addAttribute("searchTypes", GlobalSearchType.values());
         model.addAttribute("pageTitle", messageSource.getMessage(
@@ -36,11 +36,4 @@ public class GlobalSearchController {
         return "search";
     }
 
-    private int parsePage(String page) {
-        try {
-            return Math.max(Integer.parseInt(page), 1);
-        } catch (NumberFormatException ignored) {
-            return 1;
-        }
-    }
 }

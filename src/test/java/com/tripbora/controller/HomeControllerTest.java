@@ -22,6 +22,7 @@ import com.tripbora.service.travelinfo.FestivalDetailService;
 import com.tripbora.service.travelinfo.TravelInfoService;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationViewClock;
+import com.tripbora.service.discovery.HomeDiscoveryService;
 import com.tripbora.service.file.DestinationCardThumbnailService;
 import com.tripbora.service.recommend.DestinationRecommendService;
 import com.tripbora.service.recommend.PopularRecommendService;
@@ -61,7 +62,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(value = HomeController.class,
         properties = {"app.contact-email=contact@tripbora.test",
                 "seo.site-base-url=https://tripbora.com"})
-@Import({SecurityConfig.class, I18nConfig.class})
+@Import({SecurityConfig.class, I18nConfig.class, HomeDiscoveryService.class})
 class HomeControllerTest {
 
     @Autowired

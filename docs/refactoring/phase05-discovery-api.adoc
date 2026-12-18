@@ -1,0 +1,59 @@
+= Phase 05 탐색·추천·홈 데이터 조합 REST API
+
+기준 브랜치는 `refactor/tripbora-2.0`, 기준 커밋은 `7fd858a1`이다. 시작 시 작업 트리는 깨끗했고 OpenAPI 연산은 222개였다. link:phase04-architecture.adoc[승인된 아키텍처]의 `discovery` 경계와 link:phase05-support-api.adoc#support-remaining[이전 전환 조사]에서 기존 탐색·추천 JSON과 홈·통합검색 MVC를 구분했다.
+
+== 전환 대응표
+
+[cols="1,2,2,3",options="header"]
+|===
+| 기능 | 현행 진입점 | 전환 계약 | 재사용 및 보존 사항
+
+| 통합검색
+| `GET /search`
+| `GET /api/v1/discovery/search`
+| `GlobalSearchService`와 `GlobalSearchMapper`의 여행지·커뮤니티·코스·여행정보·이벤트·공지 공개 조건, 검색어 정규화와 LIKE 이스케이프, 관련도·작성일·종류·ID 정렬을 사용한다. 10건 단위 페이지, 빈 검색과 잘못된 유형·페이지 보정, 언어별 여행지 제목·요약과 기존 상세 링크를 유지한다.
+
+| 홈페이지 본문 카드
+| `GET /`
+| `GET /api/v1/discovery/home`
+| `HomeDiscoveryService`가 MVC와 REST에 같은 Hero·프로모션·축제·랜드마크·인기 선택을 제공한다. 기존 HTML은 기존 템플릿과 SEO 모델을 사용한다. Hero와 프로모션의 최대 5건, 축제 최대 8건, 랜드마크 최대 18건, 인기 최대 5건을 유지한다.
+
+| 여행지 탐색·지역 선택·자동완성
+| 카탈로그 v1, `GET /api/search`, `GET /api/search/regions`, `GET /api/regions`
+| 기존 경로 재사용
+| 코스 편집과 지역 선택의 검색 조건·크기·지역 공개 조건을 유지한다. 통합검색은 여행지 자동완성 결과와 다른 화면 계약이다.
+
+| 랜덤 여행 추천
+| `GET /api/random-recommend`, `GET /api/random-recommend/{regionId}`
+| 기존 경로 재사용
+| 국내·해외·전체 범위, 이전 지역 제외와 빈 추천의 204, 지역별 배열의 기존 계약을 유지한다.
+
+| 계절·인기 추천
+| `GET /api/season-destinations`, `GET /api/season-destinations/popular`, `GET /api/popular-destinations/**`
+| 기존 경로 재사용
+| 홈 탭의 계절·테마·최근 조회 집계와 인기 여행지의 국내·해외·카테고리별 데이터를 기존 서비스에서 조회한다. 홈 본문의 인기 영역은 최근 7일 후보가 5곳일 때만 그 목록을 쓰며, 부족하면 기존 국내 인기 목록을 쓴다.
+
+| 이벤트 슬라이드·헤더·회원 상태
+| `GET /api/events/slide`, `GET /api/v1/auth/session`, `GET /api/v1/me/profile`
+| 기존 경로 재사용
+| 이벤트 슬라이드 JSON은 기존 소비자가 사용한다. 홈 프로모션은 진행 중·예정 및 메인 노출 설정을 적용하는 기존 별도 조회다. 로그인 상태와 프로필은 공통 헤더·기존 회원 계약에서 처리한다.
+|===
+
+신규 공개 GET은 2개다. link:phase04-openapi.json[OpenAPI 0.5.8]의 누적 연산은 224개다. 기존 222개 연산과 구성요소를 유지한다. 홈과 검색은 기존 locale 쿠키·브라우저 언어와 공개 범위를 따르고 `Content-Language` 및 `no-store, private`를 반환한다. 기존 이용제한·탈퇴 유예·이메일 미등록 필터를 적용하고 새 JSON 요청은 로그인 복귀 주소를 바꾸지 않는다.
+
+== 홈 조합의 비용과 공개 범위
+
+* 한 요청에서 KST 날짜를 한 번 읽고 각 섹션의 기존 서비스를 한 번 호출한다. 인기 후보가 충분하면 국내 인기 조회를 건너뛰고, 부족한 후보는 이미지 조회와 카드 처리에서도 제외한다.
+* 랜드마크와 실제 노출되는 인기 카드의 이미지 주소를 모아 중복을 제거하고 변경금지 여부를 한 번 일괄 확인한다. 썸네일·위치·비율은 기존 카드 도구를 적용하며 원본 치수 캐시를 계속 사용한다.
+* 랜드마크는 선정된 ID의 카드와 번역을 기존 일괄 조회로 읽는다. 축제 대표 회차·장소, 여행정보와 이벤트 번역도 기존 일괄 경로를 사용한다. 신규 Mapper 호출이나 카드별 SQL을 추가하지 않았다.
+* 응답에는 기존 화면에서 쓰는 카드 표시 데이터만 포함한다. 공개 홈·검색 호출에서 헤더 프로필 조회를 건너뛰며, 사용자별 북마크·프로필·관리 필드는 반환하지 않는다. 검색 요약과 이벤트 프로모션 설명은 기존 일반 텍스트 정책을 재사용한다. 이미지는 기존 공개 이미지 검사를 통과한 주소만 제공한다.
+
+[[discovery-verification]]
+== 검증 기록
+
+* Windows의 Java 17.0.20.1, Gradle 8.13, Node 24.19.0에서 검증했다. 작업 전 전체 Java 기준선은 8,745건 중 실패 135건·건너뜀 3건이다. 변경 전 홈·검색·추천 집중 테스트에서는 176건 중 기준선의 기존 실패 6건을 재현했다.
+* 기존 OpenAPI의 222개 연산과 구성요소를 기준 커밋과 대조했다. 기존 도메인 테스트의 누적 건수 단언은 모든 v1 Spring 경로·HTTP 메서드와 OpenAPI의 집합 일치, 연산 ID 고유성·필수성, 내부 참조를 확인하는 공통 테스트로 옮겼다. 도메인별 매핑과 보안 검증은 계속 실행한다.
+* `compileJava`를 통과했다. 최종 집중 Java 218건 중 212건이 통과했고, 홈 화면 계약 3건·랜덤 여행 화면 2건·통합검색 번역 SQL 1건은 변경 전의 6개 실패와 일치한다. 신규 MockMvc 8건과 전체 v1 매핑 검증 1건은 통과했다.
+* 전체 `gradlew.bat test --offline`는 8,754건 중 8,616건 통과, 기존 실패 135건, 건너뜀 3건이다. XML의 클래스·메서드로 비교한 실패 목록이 기준선과 일치하고 신규 실패는 0건이다. Wikimedia의 `CommonsPhotoImportServiceTest.rateLimitedDownloadCleansTheOtherFileAndIsReportedAsATemporaryLimit`는 이번 전체 회귀에서 통과했다. 같은 단언이 과거 기준 코드에서 간헐적으로 실패한 이력은 link:phase05-course-api.adoc[코스 전환 검증 기록]에 남아 있다.
+* 기존 홈 JavaScript 단위 테스트 26건이 통과했다. Chrome 159.0.8154.108에서 렌더링한 홈 인기 카드 fixture는 360·390·393·430·768·1440px에서 가로 넘침 0, 썸네일 실패 후 원본 대체, 변경금지 비율과 카드 위치를 확인했다.
+* 격리 DEV에서 실제 공개 표본의 홈 섹션·검색 순서·다국어·대표 이미지와 검색 쿼리 시간 및 조회 수를 확인한다. Phase 08에서는 동일 URL의 전체 화면, 헤더·언어·SEO·터치 동작 및 새 API 소비자 연동을 대조한다. 기존 Thymeleaf와 CSS·JavaScript 자산은 유지한다.

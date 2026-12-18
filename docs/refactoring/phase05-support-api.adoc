@@ -12,7 +12,7 @@ ROADMAP의 전환 기록, 대응표 8개, 기존 OpenAPI와 실제 Controller를
 | 남은 도메인·경계 | 확인한 현행 계약과 남은 작업
 
 | 탐색·추천과 홈 조합 (`discovery`)
-| `GlobalSearchController`의 `/search`와 `HomeController`의 `/`는 MVC 조합이다. `/api/search`, `/api/search/regions`, `/api/random-recommend`, `/api/season-destinations`, `/api/popular-destinations/**`의 기존 JSON을 재사용한다. 통합 검색 결과와 홈 데이터 중 새 소비자에 아직 계약이 없는 조회를 조사해 연결한다.
+| `GlobalSearchController`의 `/search`와 `HomeController`의 `/`의 데이터 전환은 link:phase05-discovery-api.adoc[탐색·추천·홈 대응표]에 기록한다. 자동완성·지역 선택·랜덤·계절·인기 추천은 기존 JSON을 사용한다.
 
 | 외부 자료 가져오기 (`ingestion`)
 | 카탈로그·여행정보 문서가 KTO·Wikidata·Pixabay와 여행지 JSON 가져오기의 검색·미리보기·등록·작업 상태 등 기존 관리자 JSON을 재사용한다. 기존 진입점을 그대로 활용할 수 있는 범위와 별도 계약이 필요한 공급자 작업을 정리한다.

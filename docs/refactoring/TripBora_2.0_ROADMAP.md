@@ -327,7 +327,13 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] 공개 공지·FAQ, 회원 1:1 문의, 관리자 공지·FAQ·카테고리 및 문의 답변을 신규 v1 연산 27개로 제공한다. 누적 OpenAPI 연산은 222개다. [전환 대응표](phase05-support-api.adoc) · [OpenAPI](phase04-openapi.json)
 - [x] Java 컴파일과 신규 MockMvc 16건을 통과했다. 집중 테스트 233건에서 기존 실패 2건을 재현했다. 최종 전체 Java 8,745건의 실패 135건과 건너뜀 3건은 기준선과 일치하며 신규 실패는 0건이다. [검증 기록](phase05-support-api.adoc#support-verification)
 - [ ] 격리 DEV의 실데이터·동시 처리·DB 롤백과 Phase 08의 실제 브라우저 연동을 검증한다. [후속 검증 범위](phase05-support-api.adoc#support-verification)
-- [ ] 탐색·추천 및 홈 조합, 외부 자료 가져오기, 공통 운영 경계의 기존 JSON 재사용과 추가 전환 범위를 정리한다. [남은 도메인과 현행 계약](phase05-support-api.adoc#support-remaining)
+- [ ] 외부 자료 가져오기와 공통 운영 경계의 기존 JSON 재사용 및 추가 전환 범위를 정리한다. [남은 도메인과 현행 계약](phase05-support-api.adoc#support-remaining)
+
+#### 탐색·추천 및 홈 데이터 조합 도메인 전환
+
+- [x] 통합검색과 공개 홈 조합 신규 v1 연산 2개를 제공한다. 자동완성·지역 선택·추천·이벤트 슬라이드의 기존 JSON을 재사용하며 누적 OpenAPI 연산은 224개다. [전환 대응표](phase05-discovery-api.adoc) · [OpenAPI](phase04-openapi.json)
+- [x] Java 컴파일과 신규 MockMvc 8건·전체 v1 매핑 검증 1건이 통과했다. 전체 8,754건의 실패 135건과 건너뜀 3건이 기준선과 일치하며 신규 실패는 0건이다. 홈 JavaScript 26건과 Chrome 인기 카드 fixture 6개 폭을 확인했다. [검증 기록](phase05-discovery-api.adoc#discovery-verification)
+- [ ] 격리 DEV 실데이터와 Phase 08 브라우저·SEO·신규 소비자 동등성을 검증한다. [후속 검증 범위](phase05-discovery-api.adoc#discovery-verification)
 
 ### Phase 06 — 모듈러 모놀리스 전환 (API 계약 유지)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용

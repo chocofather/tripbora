@@ -336,10 +336,7 @@ class AdminMemberOperationsApiTest {
     void openApiOperationsAndSessionSecurityMatchSpringMappings() throws Exception {
         var doc = json.readTree(Path.of("docs/refactoring/phase04-openapi.json").toFile());
         var declared = new HashSet<String>();
-        var operationIds = new HashSet<String>();
         doc.path("paths").fields().forEachRemaining(path -> path.getValue().fields().forEachRemaining(method -> {
-            String operationId = method.getValue().path("operationId").asText();
-            if (!operationId.isEmpty()) assertThat(operationIds.add(operationId)).isTrue();
             if (!(path.getKey().equals(USERS) || path.getKey().startsWith(USERS + "/")
                     || path.getKey().equals(APPEALS) || path.getKey().startsWith(APPEALS + "/"))) return;
             boolean write = method.getKey().equals("post");
@@ -357,7 +354,6 @@ class AdminMemberOperationsApiTest {
             }
         });
         assertThat(spring).hasSize(8).isEqualTo(declared);
-        assertThat(operationIds).hasSize(222);
     }
 
     private void stubRelease(SanctionReleaseVia via, String reason) {

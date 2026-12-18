@@ -10,6 +10,7 @@ import com.tripbora.security.CourseMemberApiSecurity;
 import com.tripbora.security.AdminCourseApiSecurity;
 import com.tripbora.security.AdminMemberApiSecurity;
 import com.tripbora.security.SupportApiSecurity;
+import com.tripbora.security.DiscoveryApiSecurity;
 import com.tripbora.security.TravelPlanApiSecurity;
 import com.tripbora.security.CommunityApiSecurity;
 import com.tripbora.security.DiaryApiSecurity;
@@ -137,6 +138,8 @@ public class SecurityConfig {
                         .requestMatchers(SupportApiSecurity.PUBLIC_READS).permitAll()
                         .requestMatchers(SupportApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
                         .requestMatchers(SupportApiSecurity.API_ROUTES).denyAll()
+                        .requestMatchers(DiscoveryApiSecurity.READS).permitAll()
+                        .requestMatchers(DiscoveryApiSecurity.ROUTES).denyAll()
                         .requestMatchers(PublicCourseCatalogController.API_PREFIX,
                                 PublicCourseCatalogController.API_PREFIX + "/**").denyAll()
 
@@ -332,7 +335,7 @@ public class SecurityConfig {
                                         TravelPlanApiSecurity.MEMBERS, DestinationCatalogApiSecurity.ADMIN_ROUTES,
                                         TravelInfoApiSecurity.ADMIN_ROUTES, CommunityApiSecurity.PROTECTED_ROUTES,
                                         DiaryApiSecurity.ROUTES, AccountApiSecurity.ROUTES, AdminMemberApiSecurity.ROUTES,
-                                        SupportApiSecurity.ROUTES))
+                                        SupportApiSecurity.ROUTES, DiscoveryApiSecurity.ROUTES))
                         .authenticationEntryPoint((request, response, authException) -> {
                             if (CourseMemberApiSecurity.respondIfMatched(request, response,
                                     CourseMemberApiSecurity.Rejection.UNAUTHENTICATED)) {
@@ -362,7 +365,8 @@ public class SecurityConfig {
             return AccountApiSecurity.accessDenied(request, denied);
         }
         if (CommunityApiSecurity.PROTECTED_ROUTES.matches(request) || DiaryApiSecurity.ROUTES.matches(request)
-                || AdminMemberApiSecurity.ROUTES.matches(request) || SupportApiSecurity.ROUTES.matches(request)) {
+                || AdminMemberApiSecurity.ROUTES.matches(request) || SupportApiSecurity.ROUTES.matches(request)
+                || DiscoveryApiSecurity.ROUTES.matches(request)) {
             return CommunityApiSecurity.accessDenied(denied);
         }
         if (TravelPlanApiSecurity.MEMBERS.matches(request)) {

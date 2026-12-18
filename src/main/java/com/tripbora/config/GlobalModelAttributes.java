@@ -3,6 +3,8 @@ package com.tripbora.config;
 
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
+import com.tripbora.security.DiscoveryApiSecurity;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -18,7 +20,13 @@ public class GlobalModelAttributes {
     }
 
     @ModelAttribute
-    public void addCommonAttributes(Model model, Authentication auth) {
+    void addBrowserAttributes(Model model, Authentication auth, HttpServletRequest request) {
+        if (!DiscoveryApiSecurity.READS.matches(request)) {
+            addCommonAttributes(model, auth);
+        }
+    }
+
+    void addCommonAttributes(Model model, Authentication auth) {
         CustomUserDetails userDetails = authenticatedUser(auth);
         boolean isLoggedIn = userDetails != null;
         model.addAttribute("isLoggedIn", isLoggedIn);

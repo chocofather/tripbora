@@ -9,6 +9,7 @@ import com.tripbora.model.PendingSocialWithdrawal;
 import com.tripbora.model.SocialAccount;
 import com.tripbora.model.SocialConnectionNotice;
 import com.tripbora.model.SocialProvider;
+import com.tripbora.security.AccountSessionTermination;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.user.AccountReauthenticationService;
 import com.tripbora.service.user.AccountValidationException;
@@ -26,8 +27,6 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler;
-import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -403,7 +402,7 @@ public class MyPageAccountController {
         }
 
         reauthenticationService.clear(session);
-        logout(request, response, authentication);
+        AccountSessionTermination.end(request, response, authentication);
         return "redirect:/login?passwordChanged=true";
     }
 
@@ -438,7 +437,7 @@ public class MyPageAccountController {
         }
 
         reauthenticationService.clear(session);
-        logout(request, response, authentication);
+        AccountSessionTermination.end(request, response, authentication);
         return "redirect:/?withdrawn=true";
     }
 
@@ -507,15 +506,6 @@ public class MyPageAccountController {
         } else {
             bindingResult.rejectValue(exception.getField(), code, exception.getMessage());
         }
-    }
-
-    private void logout(HttpServletRequest request,
-                        HttpServletResponse response,
-                        Authentication authentication) {
-        new CookieClearingLogoutHandler("JSESSIONID")
-                .logout(request, response, authentication);
-        new SecurityContextLogoutHandler()
-                .logout(request, response, authentication);
     }
 
     /** provider 는 enum 그대로 두고 표시 이름만 요청 언어로 고른다. */

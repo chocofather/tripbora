@@ -310,6 +310,12 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] Java 컴파일과 신규 테스트 10건을 통과했다. 전체 8,706건의 실패 135건과 건너뜀 3건은 기준선과 일치한다. [자동 검증 기록](phase05-diary-api.adoc#diary-verification)
 - [ ] 격리 DEV의 실제 개인 데이터·DB·파일 롤백과 탈퇴 파기를 검증한다. 기존 편집 화면과 신규 소비자의 시각적·기능적 동등성 및 PDF 출력은 Phase 08에 이관한다. [후속 검증 범위](phase05-diary-api.adoc#diary-verification)
 
+#### 회원·계정·마이페이지 도메인 전환
+
+- [x] 세션 확인, 가입 정책·로컬 가입·복구 요청, 공개·내 프로필, 언어·북마크·동의 조회, 계정 재인증·비밀번호 변경·탈퇴 신청을 신규 REST 연산 15개로 제공한다. 기존 172개 연산과 브라우저 로그인·로그아웃, OAuth2, 이메일 확인·소셜 연결·탈퇴 철회 경계를 유지한다. [전환 대응표](phase05-account-api.adoc) · [OpenAPI](phase04-openapi.json)
+- [x] Java 컴파일, 신규 MockMvc 11건, 관련 JavaScript 9건이 통과했다. 전체 Java 8,717건에서 실패 135건·건너뜀 3건은 기준선과 동일하다. [자동 검증 기록](phase05-account-api.adoc#account-verification)
+- [ ] 실제 OAuth 공급자·이메일·계정 변경·개인정보 파기와 브라우저 세션·화면 연동은 [후속 검증 범위](phase05-account-api.adoc#account-verification)에 남긴다.
+
 ### Phase 06 — 모듈러 모놀리스 전환 (API 계약 유지)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선

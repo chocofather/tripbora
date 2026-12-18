@@ -62,8 +62,28 @@ public class RestrictedAccountFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain)
             throws ServletException, IOException {
-        Long userId = authenticatedUserId();
-        if (userId == null || !isRestricted(request, userId)) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof CustomUserDetails member) || member.getId() == null) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+        boolean admin = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority).anyMatch("ROLE_ADMIN"::equals);
+        boolean accountApi = AccountApiSecurity.ROUTES.matches(request);
+        if (admin && !accountApi) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        Long userId = member.getId();
+        UserStatus status = readStatus(request, userId);
+        if (accountApi && (status == null || status == UserStatus.INACTIVE
+                || status == UserStatus.SUSPENDED || status == UserStatus.DEACTIVATED)) {
+            CourseMemberApiSecurity.respond(response, CourseMemberApiSecurity.Rejection.FORBIDDEN);
+            return;
+        }
+        if (status != UserStatus.RESTRICTED || admin) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -77,30 +97,15 @@ public class RestrictedAccountFilter extends OncePerRequestFilter {
         blockRequest(request, response);
     }
 
-    /** 관리자와 비로그인 요청은 검사 대상이 아니다. */
-    private Long authenticatedUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
-            return null;
-        }
-        if (!(authentication.getPrincipal() instanceof CustomUserDetails details)) {
-            return null;
-        }
-        boolean admin = authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch("ROLE_ADMIN"::equals);
-        return admin ? null : details.getId();
-    }
-
     /**
      * 상태를 한 번 읽고 이 요청에 한해 남겨 둔다.
      * 뒤따르는 탈퇴 유예 판정이 같은 값을 다시 읽지 않아도 되게 하기 위한 것이고,
      * 요청이 끝나면 함께 사라진다({@link AccountStatusRequestScope}).
      */
-    private boolean isRestricted(HttpServletRequest request, Long userId) {
+    private UserStatus readStatus(HttpServletRequest request, Long userId) {
         UserStatus status = userMapper.findStatusById(userId);
         AccountStatusRequestScope.remember(request, userId, status);
-        return status == UserStatus.RESTRICTED;
+        return status;
     }
 
     private void blockRequest(HttpServletRequest request, HttpServletResponse response)

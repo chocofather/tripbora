@@ -1,11 +1,12 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "TripBora — 코스·여행계획·여행지·여행정보·커뮤니티·여행일기 API 계약",
-    "version": "0.5.4",
+    "title": "TripBora — 코스·여행계획·여행지·여행정보·커뮤니티·여행일기·회원 API 계약",
+    "version": "0.5.5",
     "description": "Phase 05 코스·여행계획·여행지 카탈로그·여행정보·축제·행사·커뮤니티·리뷰·여행일기 API 계약이다. 기존 HTTP와 STOMP 재사용 범위는 해당 도메인 문서에 기록한다."
   },
   "tags": [
+    {"name":"Accounts","description":"회원·계정·마이페이지"},
     {"name":"Diaries","description":"회원 여행일기와 표지 라이브러리"},
     {"name":"AdminDiaries","description":"표지 신고·복구와 스티커 관리"},
     {"name":"Community","description":"커뮤니티 게시글과 내 활동"},
@@ -21,6 +22,151 @@
     {"name": "TravelPlans", "description": "여행계획과 일정, 참여자 및 초대"}
   ],
   "paths": {
+    "/api/v1/auth/session": {
+      "get": {
+        "operationId": "readAccountSession",
+        "tags": ["Accounts"],
+        "summary": "웹 세션 인증 상태",
+        "security": [],
+        "description": "비로그인은 authenticated=false다. 계정 상태로 차단되면 기존 격리 정책에 따른 403이다.",
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1Session"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/auth/signup-policies": {
+      "get": {
+        "operationId": "listSignupPolicies",
+        "tags": ["Accounts"],
+        "summary": "현재 가입 정책과 번역 조회",
+        "security": [],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}}},"content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/AccountV1Policy"}}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/auth/registrations": {
+      "post": {
+        "operationId": "registerLocalAccount",
+        "tags": ["Accounts"],
+        "summary": "로컬 회원가입",
+        "security": [{"AccountCsrf":[]}],
+        "description": "기존 정책 버전·나이·비밀번호 검증과 이메일 인증 대기 세션을 사용한다.",
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1Registration"}}}},
+        "responses": {"201":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1Registered"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"409":{"description":"이미 로그인한 상태","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"429":{"description":"요청 한도 초과","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Retry-After":{"schema":{"type":"integer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/auth/password-reset-requests": {
+      "post": {
+        "operationId": "requestPasswordReset",
+        "tags": ["Accounts"],
+        "summary": "비밀번호 재설정 이메일 요청",
+        "security": [{"AccountCsrf":[]}],
+        "description": "계정 존재나 발송 결과와 무관하게 같은 202 응답을 반환한다. 재설정 확인은 기존 링크 흐름을 사용한다.",
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1Recovery"}}}},
+        "responses": {"202":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"429":{"description":"요청 한도 초과","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Retry-After":{"schema":{"type":"integer"}}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/preferences/language": {
+      "get": {
+        "operationId": "readLanguagePreferences",
+        "tags": ["Accounts"],
+        "summary": "현재 언어와 지원 언어 조회",
+        "security": [],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1Language"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      },
+      "put": {
+        "operationId": "setLanguagePreference",
+        "tags": ["Accounts"],
+        "summary": "기존 언어 쿠키 변경",
+        "security": [{"AccountCsrf":[]}],
+        "description": "기존 로케일 쿠키를 발급한다. 지원하지 않는 값은 기존 기본 언어를 사용한다.",
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1LanguageChange"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/users/{userId}": {
+      "get": {
+        "operationId": "readPublicMemberProfile",
+        "tags": ["Accounts"],
+        "summary": "공개 프로필과 공개 활동",
+        "security": [],
+        "parameters": [{"name":"userId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}},{"name":"type","in":"query","schema":{"type":"string","enum":["all","question","tip","course"]}},{"name":"page","in":"query","schema":{"type":"integer","default":1}},{"name":"size","in":"query","schema":{"type":"integer","default":10}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1PublicProfilePage"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/me/profile": {
+      "get": {
+        "operationId": "readMyProfile",
+        "tags": ["Accounts"],
+        "summary": "내 프로필 조회",
+        "security": [{"WebSession":[]}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1Profile"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      },
+      "put": {
+        "operationId": "updateMyProfile",
+        "tags": ["Accounts"],
+        "summary": "내 닉네임과 프로필 이미지 수정",
+        "security": [{"WebSession":[],"AccountCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1ProfileInput"}},"multipart/form-data":{"schema":{"type":"object","properties":{"profile":{"$ref":"#/components/schemas/AccountV1ProfileInput"},"profileImageFile":{"type":"string","format":"binary"}},"required":["profile"],"additionalProperties":false},"encoding":{"profile":{"contentType":"application/json"}}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"413":{"description":"multipart 업로드 한도 초과","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/me/bookmarks": {
+      "get": {
+        "operationId": "listMyBookmarks",
+        "tags": ["Accounts"],
+        "summary": "내 여행지·커뮤니티·여행정보 북마크",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"section","in":"query","schema":{"type":"string","enum":["destination","community","travel-info"],"default":"destination"}},{"name":"type","in":"query","schema":{"type":"string","enum":["all","question","tip","course"]}},{"name":"scope","in":"query","schema":{"type":"string","enum":["all","domestic","international"]}},{"name":"page","in":"query","schema":{"type":"integer","default":1}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1BookmarkPage"}}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/me/account": {
+      "get": {
+        "operationId": "readMyAccount",
+        "tags": ["Accounts"],
+        "summary": "내 계정 정보와 소셜 연결 상태",
+        "security": [{"WebSession":[]}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1Account"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/me/consents": {
+      "get": {
+        "operationId": "readMyConsentStatuses",
+        "tags": ["Accounts"],
+        "summary": "본인의 정책 동의 상태 조회",
+        "security": [{"WebSession":[]}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}}},"content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/AccountV1Consent"}}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/me/account/password-verification": {
+      "post": {
+        "operationId": "verifyMyCurrentPassword",
+        "tags": ["Accounts"],
+        "summary": "세션의 현재 비밀번호 재인증",
+        "security": [{"WebSession":[],"AccountCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1Verify"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/me/account/password": {
+      "put": {
+        "operationId": "changeMyPassword",
+        "tags": ["Accounts"],
+        "summary": "내 비밀번호 변경 및 세션 종료",
+        "security": [{"WebSession":[],"AccountCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1Password"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
+    "/api/v1/me/account/withdrawal": {
+      "post": {
+        "operationId": "requestMyWithdrawal",
+        "tags": ["Accounts"],
+        "summary": "로컬 비밀번호 회원의 탈퇴 신청 및 세션 종료",
+        "security": [{"WebSession":[],"AccountCsrf":[]}],
+        "description": "기존 재인증과 확인 문구를 요구한다. 탈퇴 유예 이후 개인정보 파기는 기존 배치 경계에서 수행한다.",
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccountV1Withdrawal"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"입력 오류","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"401":{"description":"로그인 필요","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"403":{"description":"세션·재인증·계정 상태·CSRF 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}},"404":{"description":"접근 가능한 대상 없음","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AccountV1Problem"}}}}}
+      }
+    },
     "/api/v1/diaries": {
       "get": {
         "operationId": "listDiaries",
@@ -5862,6 +6008,23 @@
   },
   "components": {
     "schemas": {
+      "AccountV1Problem": {"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"status":{"type":"integer"},"code":{"type":"string"},"violations":{"type":"array","items":{"type":"object","properties":{"field":{"type":"string"},"code":{"type":"string"}},"required":["field","code"],"additionalProperties":false}}},"required":["type","title","status","code"],"additionalProperties":false},
+      "AccountV1Session": {"type":"object","properties":{"authenticated":{"type":"boolean"},"userId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]}},"required":["authenticated","userId"],"additionalProperties":false},
+      "AccountV1Policy": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"type":{"type":"string","enum":["TERMS_OF_SERVICE","PRIVACY_POLICY","PRIVACY_COLLECTION","MARKETING_EMAIL","PHOTO_UPLOAD_NOTICE","REVIEW_GALLERY"]},"version":{"type":"string"},"requiresConsent":{"type":"boolean"},"required":{"type":"boolean"},"title":{"anyOf":[{"type":"string"},{"type":"null"}]},"content":{"anyOf":[{"type":"string"},{"type":"null"}]},"contentLocale":{"anyOf":[{"type":"string"},{"type":"null"}]},"effectiveAt":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["id","type","version","requiresConsent","required","title","content","contentLocale","effectiveAt"],"additionalProperties":false},
+      "AccountV1Registration": {"type":"object","properties":{"userEmail":{"type":"string","format":"email","maxLength":100},"userPassword":{"type":"string","format":"password","writeOnly":true},"passwordConfirm":{"type":"string","format":"password","writeOnly":true},"birthDate":{"type":"string","format":"date"},"nickname":{"type":"string","minLength":2,"maxLength":16},"shownPolicyVersionIds":{"type":"array","items":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}},"agreedPolicyVersionIds":{"type":"array","items":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}}},"required":["userEmail","userPassword","passwordConfirm","birthDate","nickname"],"additionalProperties":false},
+      "AccountV1Registered": {"type":"object","properties":{"verificationEmailRequested":{"type":"boolean"},"verificationUrl":{"type":"string"}},"required":["verificationEmailRequested","verificationUrl"],"additionalProperties":false},
+      "AccountV1Recovery": {"type":"object","properties":{"userEmail":{"type":"string","format":"email"}},"required":["userEmail"],"additionalProperties":false},
+      "AccountV1Language": {"type":"object","properties":{"current":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]},"supported":{"type":"array","items":{"type":"object","properties":{"tag":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]},"label":{"type":"string"}},"required":["tag","label"],"additionalProperties":false}}},"required":["current","supported"],"additionalProperties":false},
+      "AccountV1LanguageChange": {"type":"object","properties":{"languageTag":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}},"required":["languageTag"],"additionalProperties":false},
+      "AccountV1Profile": {"type":"object","properties":{"nickname":{"type":"string"},"email":{"anyOf":[{"type":"string","format":"email"},{"type":"null"}]},"profileImage":{"type":"string"}},"required":["nickname","email","profileImage"],"additionalProperties":false},
+      "AccountV1ProfileInput": {"type":"object","properties":{"nickname":{"type":"string"}},"required":["nickname"],"additionalProperties":false},
+      "AccountV1PublicProfilePage": {"type":"object","properties":{"profile":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"nickname":{"type":"string"},"profileImage":{"type":"string"}},"required":["id","nickname","profileImage"],"additionalProperties":false},"contents":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"kind":{"type":"string","enum":["post","course"]},"postType":{"anyOf":[{"type":"string"},{"type":"null"}]},"title":{"type":"string"},"createdAt":{"anyOf":[{"type":"string"},{"type":"null"}]},"views":{"type":"integer"},"commentCount":{"type":"integer"},"bookmarkCount":{"type":"integer"},"url":{"type":"string"}},"required":["id","kind","postType","title","createdAt","views","commentCount","bookmarkCount","url"],"additionalProperties":false}},"type":{"type":"string","enum":["all","question","tip","course"]},"page":{"type":"integer"},"pageSize":{"type":"integer"},"totalCount":{"type":"integer"},"totalPages":{"type":"integer"}},"required":["profile","contents","type","page","pageSize","totalCount","totalPages"],"additionalProperties":false},
+      "AccountV1BookmarkPage": {"type":"object","properties":{"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},"kind":{"type":"string","enum":["destination","travel-info","post","course"]},"title":{"type":"string"},"region":{"anyOf":[{"type":"string"},{"type":"null"}]},"scope":{"anyOf":[{"type":"string"},{"type":"null"}]},"contentType":{"anyOf":[{"type":"string"},{"type":"null"}]},"categoryId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]},"categoryName":{"anyOf":[{"type":"string"},{"type":"null"}]},"authorName":{"anyOf":[{"type":"string"},{"type":"null"}]},"thumbnailUrl":{"anyOf":[{"type":"string"},{"type":"null"}]},"imageNoDerivatives":{"type":"boolean"},"createdAt":{"anyOf":[{"type":"string"},{"type":"null"}]},"bookmarkedAt":{"anyOf":[{"type":"string"},{"type":"null"}]},"views":{"anyOf":[{"type":"integer"},{"type":"null"}]},"url":{"type":"string"}},"required":["id","kind","title","region","scope","contentType","categoryId","categoryName","authorName","thumbnailUrl","imageNoDerivatives","createdAt","bookmarkedAt","views","url"],"additionalProperties":false}},"section":{"type":"string"},"scope":{"type":"string"},"type":{"type":"string"},"page":{"type":"integer"},"pageSize":{"type":"integer"},"totalCount":{"type":"integer"},"totalPages":{"type":"integer"}},"required":["items","section","scope","type","page","pageSize","totalCount","totalPages"],"additionalProperties":false},
+      "AccountV1Account": {"type":"object","properties":{"email":{"anyOf":[{"type":"string","format":"email"},{"type":"null"}]},"fullName":{"anyOf":[{"type":"string"},{"type":"null"}]},"phone":{"anyOf":[{"type":"string"},{"type":"null"}]},"birthDate":{"anyOf":[{"type":"string","format":"date"},{"type":"null"}]},"localPassword":{"type":"boolean"},"recentlyVerified":{"type":"boolean"},"providers":{"type":"array","items":{"type":"object","properties":{"provider":{"type":"string","enum":["GOOGLE","KAKAO","NAVER"]},"connected":{"type":"boolean"}},"required":["provider","connected"],"additionalProperties":false}},"withdrawalConfirmationPhrase":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["email","fullName","phone","birthDate","localPassword","recentlyVerified","providers","withdrawalConfirmationPhrase"],"additionalProperties":false},
+      "AccountV1Consent": {"type":"object","properties":{"type":{"type":"string","enum":["TERMS_OF_SERVICE","PRIVACY_POLICY","PRIVACY_COLLECTION","MARKETING_EMAIL","PHOTO_UPLOAD_NOTICE","REVIEW_GALLERY"]},"currentVersionId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]},"status":{"type":"string","enum":["CURRENT_AGREED","LEGACY_ONLY_VALID","NEW_CONSENT_REQUIRED","DECLINED","WITHDRAWN","NO_RECORD","NO_ACTIVE_POLICY"]}},"required":["type","currentVersionId","status"],"additionalProperties":false},
+      "AccountV1Verify": {"type":"object","properties":{"currentPassword":{"type":"string","format":"password","writeOnly":true}},"required":["currentPassword"],"additionalProperties":false},
+      "AccountV1Password": {"type":"object","properties":{"newPassword":{"type":"string","format":"password","writeOnly":true},"newPasswordConfirm":{"type":"string","format":"password","writeOnly":true}},"required":["newPassword","newPasswordConfirm"],"additionalProperties":false},
+      "AccountV1Withdrawal": {"type":"object","properties":{"confirmationPhrase":{"type":"string"}},"required":["confirmationPhrase"],"additionalProperties":false},
       "DiaryV1Problem": {"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"status":{"type":"integer"},"code":{"type":"string"}},"required":["type","title","status","code"],"additionalProperties":false},
       "DiaryV1Created": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"}},"required":["id"],"additionalProperties":false},
       "DiaryV1Settings": {"type":"object","properties":{"title":{"type":"string","maxLength":150},"startDate":{"type":"string","format":"date"},"endDate":{"type":"string","format":"date"},"coverStyle":{"anyOf":[{"type":"string"},{"type":"null"}]},"notebookType":{"anyOf":[{"type":"string","enum":["CLASSIC","SPIRAL"]},{"type":"null"}]},"coverSelectionType":{"anyOf":[{"type":"string","enum":["PRESET","CUSTOM"]},{"type":"null"}]},"customCoverDesignId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"양의 Java long 범위 문자열"},{"type":"null"}]}},"required":["title","startDate","endDate"],"additionalProperties":false},
@@ -9816,6 +9979,7 @@
       }
     },
     "securitySchemes": {
+      "AccountCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"Spring Security가 기존 웹 세션에 발급한 CSRF 토큰"},
       "DiaryCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"기존 세션의 CSRF 토큰"},
       "CommunityCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"기존 세션의 CSRF 토큰"},
       "WebSession": {

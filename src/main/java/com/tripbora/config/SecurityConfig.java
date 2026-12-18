@@ -11,6 +11,7 @@ import com.tripbora.security.AdminCourseApiSecurity;
 import com.tripbora.security.TravelPlanApiSecurity;
 import com.tripbora.security.CommunityApiSecurity;
 import com.tripbora.security.DiaryApiSecurity;
+import com.tripbora.security.AccountApiSecurity;
 import com.tripbora.security.RestrictedAccountFilter;
 import com.tripbora.security.LoginThrottle;
 import com.tripbora.security.LoginThrottleFilter;
@@ -129,6 +130,8 @@ public class SecurityConfig {
                         .requestMatchers(CommunityApiSecurity.PUBLIC_ROUTES).permitAll()
                         .requestMatchers(CommunityApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
                         .requestMatchers(DiaryApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
+                        .requestMatchers(AccountApiSecurity.PUBLIC_ROUTES).permitAll()
+                        .requestMatchers(AccountApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
                         .requestMatchers(PublicCourseCatalogController.API_PREFIX,
                                 PublicCourseCatalogController.API_PREFIX + "/**").denyAll()
 
@@ -321,7 +324,7 @@ public class SecurityConfig {
                                 new OrRequestMatcher(CourseMemberApiSecurity.MEMBER_ROUTES, AdminCourseApiSecurity.ROUTES,
                                         TravelPlanApiSecurity.MEMBERS, DestinationCatalogApiSecurity.ADMIN_ROUTES,
                                         TravelInfoApiSecurity.ADMIN_ROUTES, CommunityApiSecurity.PROTECTED_ROUTES,
-                                        DiaryApiSecurity.ROUTES))
+                                        DiaryApiSecurity.ROUTES, AccountApiSecurity.ROUTES))
                         .authenticationEntryPoint((request, response, authException) -> {
                             if (CourseMemberApiSecurity.respondIfMatched(request, response,
                                     CourseMemberApiSecurity.Rejection.UNAUTHENTICATED)) {
@@ -347,6 +350,9 @@ public class SecurityConfig {
 
     /** 기존 접근 거부 핸들러의 등록 형태를 유지한 채 카탈로그 요청의 오류를 연결한다. */
     private static CourseMemberApiSecurity.Rejection apiAccessDenied(HttpServletRequest request, Exception denied) {
+        if (AccountApiSecurity.ROUTES.matches(request)) {
+            return AccountApiSecurity.accessDenied(request, denied);
+        }
         if (CommunityApiSecurity.PROTECTED_ROUTES.matches(request) || DiaryApiSecurity.ROUTES.matches(request)) {
             return CommunityApiSecurity.accessDenied(denied);
         }

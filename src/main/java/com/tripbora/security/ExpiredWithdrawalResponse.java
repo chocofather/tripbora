@@ -4,8 +4,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler;
-import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 
 /**
  * 유예가 끝난 탈퇴 계정으로 들어온 인증 요청의 공통 마무리.
@@ -24,7 +22,6 @@ public final class ExpiredWithdrawalResponse {
     /** 인증 세션과 로그인 쿠키를 모두 정리한다. */
     public static void endSession(HttpServletRequest request, HttpServletResponse response) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        new CookieClearingLogoutHandler("JSESSIONID").logout(request, response, authentication);
-        new SecurityContextLogoutHandler().logout(request, response, authentication);
+        AccountSessionTermination.end(request, response, authentication);
     }
 }

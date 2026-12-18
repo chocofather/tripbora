@@ -207,11 +207,11 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 
 ### Phase 05 — REST API 전환 (기존 화면 유지)
 - [x] `CourseCatalogService.browse`를 재사용하는 `GET /api/v1/courses`를 구현하고 8181의 확보된 복제 데이터 표본에서 기존 목록과 비교했다.
-- [ ] 기존 Service/MyBatis 재사용 및 MVC와 REST 병행, 중복 비즈니스 로직 방지
-- [ ] 승인된 도메인 단위로 기존 REST·MVC의 계약과 재사용 범위를 분석하고 REST 구현과 OpenAPI 문서화, 핵심 비즈니스 로직 및 보안 검증을 묶어 진행
+- [x] 기존 Service/MyBatis 재사용 및 MVC와 REST 병행, 중복 비즈니스 로직 방지
+- [x] 승인된 도메인 단위로 기존 REST·MVC의 계약과 재사용 범위를 분석하고 REST 구현과 OpenAPI 문서화, 핵심 비즈니스 로직 및 보안 자동 검증을 완료했다.
 - [ ] 일반 조회는 자동 계약 및 Service 회귀 테스트, 일반 CRUD는 자동 테스트와 대표 실데이터 검증으로 확인
 - [ ] 인증·인가·개인정보·관리자 권한·데이터 삭제·파일·트랜잭션 경계를 집중 검증하고, 도메인에서 발견된 신규 결함과 보안 문제를 해소
-- [ ] 기존 API 소비자 및 WebSocket/STOMP 계약 유지
+- [x] 기존 API 소비자 및 WebSocket/STOMP 계약을 유지했다. 브라우저 연동과 실제 세션·실시간 흐름 증거는 후속 검증에 포함한다.
 완료 기준은 웹·앱 공통 REST 계약, 핵심 비즈니스 로직, 보안과 기존 소비자 회귀 증거를 확보하는 것이다. 기존 Thymeleaf 화면을 보존하며, 새 프론트엔드 연동 검증은 Phase 08에서 수행한다. 도메인 작업 절차와 검증 이관 기준은 [3절](#3-공통-작업-절차-도메인-단위)을 따른다.
 
 #### 첫 공개 코스 API 작업 범위와 완료 기준 (이력)
@@ -327,7 +327,6 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] 공개 공지·FAQ, 회원 1:1 문의, 관리자 공지·FAQ·카테고리 및 문의 답변을 신규 v1 연산 27개로 제공한다. 누적 OpenAPI 연산은 222개다. [전환 대응표](phase05-support-api.adoc) · [OpenAPI](phase04-openapi.json)
 - [x] Java 컴파일과 신규 MockMvc 16건을 통과했다. 집중 테스트 233건에서 기존 실패 2건을 재현했다. 최종 전체 Java 8,745건의 실패 135건과 건너뜀 3건은 기준선과 일치하며 신규 실패는 0건이다. [검증 기록](phase05-support-api.adoc#support-verification)
 - [ ] 격리 DEV의 실데이터·동시 처리·DB 롤백과 Phase 08의 실제 브라우저 연동을 검증한다. [후속 검증 범위](phase05-support-api.adoc#support-verification)
-- [ ] 공통 운영 화면과 유지보수의 기존 요청 및 전환 경계를 검토한다. [남은 도메인과 현행 계약](phase05-support-api.adoc#support-remaining)
 
 #### 탐색·추천 및 홈 데이터 조합 도메인 전환
 
@@ -340,6 +339,17 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] 외부 여행지·TourAPI 축제 단건 등록, 외부 사진 초기 정보, 관광사진·Commons·Pixabay 추가의 신규 v1 연산 6개를 구현했다. 검색·후보 조회·일괄 등록·JSON 미리보기와 병합은 기존 JSON을 재사용한다. 누적 OpenAPI 연산은 230개다. [전환 대응표](phase05-ingestion-api.adoc) · [OpenAPI](phase04-openapi.json)
 - [x] Java 컴파일, 신규 MockMvc 8건, 전체 v1 매핑 검증을 통과했다. 전체 Java 8,762건의 실패 135건과 건너뜀 3건이 기준선과 일치하며 신규 실패는 0건이다. 기존 축제 일괄등록은 오프라인 Chrome fixture 8개 폭에서 검증했다. [검증 기록](phase05-ingestion-api.adoc#ingestion-verification)
 - [ ] 격리 DEV의 동시 처리·롤백·파일 정리와 Phase 08의 관리자 브라우저 연동을 검증한다. [후속 검증 범위](phase05-ingestion-api.adoc#ingestion-verification)
+
+#### 공통 운영 화면·유지보수 도메인 전환
+
+- [x] 관리자 대시보드와 공공누리 제3유형 여행지 썸네일 정리의 dry-run·실행을 v1 연산 3개로 제공한다. 기존 관리자 세션·CSRF, 라이선스·파일 보호 규칙과 MVC를 유지한다. 누적 OpenAPI 연산은 233개다. [전환 대응표](phase05-operations-api.adoc) · [OpenAPI](phase04-openapi.json)
+- [x] 컴파일, 신규 MockMvc 8건, 임시 디렉터리 파일 경계 테스트 2건과 전체 v1 매핑 검증을 통과했다. 최종 전체 8,772건에서 실패 135건과 건너뜀 3건이 기준선과 일치하고 신규 실패는 0건이다. [검증 기록](phase05-operations-api.adoc#operations-verification)
+- [ ] 격리 DEV의 실제 라이선스·동시 처리·파일 저장소와 Phase 08 관리자 브라우저 연동을 검증한다.
+
+#### Phase 05 전체 점검
+
+- [x] 승인된 REST 구현 범위 전체의 Spring 매핑·OpenAPI, 기존 JSON 재사용, MVC·리다이렉트·STOMP 유지 근거와 기준선 실패 목록을 대조했다. [종합 완료 보고서](phase05-completion.adoc) · [기준선 실패 목록](phase05-baseline-failures.adoc)
+- [ ] 대표 실데이터 CRUD·DB와 파일 롤백·실제 공급자 및 브라우저 통합의 잔여 검증을 수행한다. [완료 조건과 이관](phase05-completion.adoc#phase05-gates)
 
 ### Phase 06 — 모듈러 모놀리스 전환 (API 계약 유지)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용

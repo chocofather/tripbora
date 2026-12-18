@@ -5,7 +5,9 @@ import com.tripbora.config.CustomLogoutSuccessHandler;
 import com.tripbora.config.SecurityConfig;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.destination.DestinationService;
+import com.tripbora.service.admin.AdminDashboardService;
+import com.tripbora.service.comment.ReviewImageService;
+import com.tripbora.service.comment.ReviewPhotoAdminService;
 import com.tripbora.service.user.AdminAppealService;
 import com.tripbora.service.user.AdminUserService;
 import org.jsoup.Jsoup;
@@ -28,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AdminController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, AdminDashboardService.class, ReviewPhotoAdminService.class})
 class AdminDashboardControllerTest {
     @MockitoBean com.tripbora.repository.comment.DestinationCommentImageMapper reviewImages;
     @Test void dashboardLinksPendingQueueWithIndexedCount() throws Exception {
@@ -41,7 +43,7 @@ class AdminDashboardControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private DestinationService destinationService;
+    private ReviewImageService reviewImageService;
     @MockitoBean
     private AdminUserService adminUserService;
     @MockitoBean

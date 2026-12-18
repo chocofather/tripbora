@@ -8,13 +8,18 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -79,7 +84,20 @@ public class DestinationThumbnailCacheCleanupService {
         if (plan.fileCount() != expectedFileCount || plan.totalBytes() != expectedTotalBytes) {
             throw new PlanChangedException(plan);
         }
+        return deletePlan(plan);
+    }
 
+    /** REST 실행은 파일 수와 용량이 같아도 미리 본 경로가 바뀌면 정리하지 않는다. */
+    public CleanupResult executeConfirmed(int expectedFileCount, long expectedTotalBytes, String expectedFingerprint) {
+        CleanupPlan plan = plan();
+        if (plan.fileCount() != expectedFileCount || plan.totalBytes() != expectedTotalBytes
+                || !plan.fingerprint().equals(expectedFingerprint)) {
+            throw new PlanChangedException(plan);
+        }
+        return deletePlan(plan);
+    }
+
+    private CleanupResult deletePlan(CleanupPlan plan) {
         List<String> originalsBefore = existingOriginals(plan);
         List<CleanupTarget> deleted = new ArrayList<>();
         List<String> failed = new ArrayList<>();
@@ -214,6 +232,21 @@ public class DestinationThumbnailCacheCleanupService {
 
         public boolean isEmpty() {
             return targets.isEmpty();
+        }
+
+        /** 상대 경로와 크기를 정렬해 같은 계획을 파일 나열 순서와 무관하게 비교한다. */
+        public String fingerprint() {
+            try {
+                var digest = MessageDigest.getInstance("SHA-256");
+                digest.update(Integer.toString(noDerivativeOriginalCount).getBytes(StandardCharsets.UTF_8));
+                for (var target : targets.stream().sorted(Comparator.comparing(CleanupTarget::relativePath)).toList()) {
+                    String entry = "\n" + target.relativePath().replace('\\', '/') + "\0" + target.bytes();
+                    digest.update(entry.getBytes(StandardCharsets.UTF_8));
+                }
+                return HexFormat.of().formatHex(digest.digest());
+            } catch (NoSuchAlgorithmException exception) {
+                throw new IllegalStateException("정리 계획 검증에 필요한 SHA-256을 사용할 수 없습니다.", exception);
+            }
         }
 
         /** 버전/폭별 파일 수. 대상이 없는 칸도 0 으로 보여 준다. */

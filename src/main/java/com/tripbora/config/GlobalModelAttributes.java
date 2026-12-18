@@ -3,6 +3,7 @@ package com.tripbora.config;
 
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
+import com.tripbora.security.AdminOperationsApiSecurity;
 import com.tripbora.security.DiscoveryApiSecurity;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
@@ -21,7 +22,7 @@ public class GlobalModelAttributes {
 
     @ModelAttribute
     void addBrowserAttributes(Model model, Authentication auth, HttpServletRequest request) {
-        if (!DiscoveryApiSecurity.READS.matches(request)) {
+        if (!DiscoveryApiSecurity.READS.matches(request) && !AdminOperationsApiSecurity.ROUTES.matches(request)) {
             addCommonAttributes(model, auth);
         }
     }

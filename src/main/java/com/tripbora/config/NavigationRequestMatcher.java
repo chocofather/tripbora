@@ -3,6 +3,7 @@ package com.tripbora.config;
 import com.tripbora.security.CourseMemberApiSecurity;
 import com.tripbora.security.AdminCourseApiSecurity;
 import com.tripbora.security.AdminMemberApiSecurity;
+import com.tripbora.security.AdminOperationsApiSecurity;
 import com.tripbora.security.SupportApiSecurity;
 import com.tripbora.security.DiscoveryApiSecurity;
 import com.tripbora.security.IngestionApiRoutes;
@@ -54,6 +55,7 @@ public class NavigationRequestMatcher implements RequestMatcher {
                 || SupportApiSecurity.ROUTES.matches(request)
                 || DiscoveryApiSecurity.ROUTES.matches(request)
                 || IngestionApiRoutes.OPTIONS_READ.matches(request)
+                || AdminOperationsApiSecurity.ROUTES.matches(request)
                 || TravelPlanApiSecurity.ROUTES.matches(request)) {
             return false;
         }

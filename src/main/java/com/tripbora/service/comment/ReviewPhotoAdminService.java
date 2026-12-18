@@ -21,6 +21,10 @@ public class ReviewPhotoAdminService {
     public record Destinations(List<ReviewDestinationAdminDto> destinations, boolean hasNext) {}
     public record Detail(ReviewDestinationAdminDto destination, List<ReviewImageAdminDto> photos, boolean hasNext) {}
 
+    public long countPending() {
+        return images.countPendingPhotos();
+    }
+
     @Transactional(readOnly = true)
     public ReviewDestinationAdminDto summary(Long destinationId) {
         var row=destinationRows(List.of(destinationId)).get(destinationId);

@@ -1,0 +1,164 @@
+= TripBora 2.0 Phase 05 종합 완료 보고서
+
+기준 브랜치는 `refactor/tripbora-2.0`, 마지막 도메인의 기준 커밋은 `431b8636`이다. 승인된 Phase 05 REST 구현 범위를 끝내고 운영 화면·유지보수의 3개 계약을 추가했다. link:phase04-openapi.json[OpenAPI 0.5.10]의 233개 연산은 Spring v1의 경로와 HTTP 메서드에 모두 대응한다. 대표 실데이터 CRUD 및 고위험 운영 통합의 미검증 범위는 아래에 기록한다.
+
+[[phase05-contracts]]
+== 전체 계약과 기존 소비자
+
+[cols="2,1,5",options="header"]
+|===
+| 도메인 | 누적 v1 연산 | 기존 JSON·화면 소비자 재사용
+
+| link:phase05-course-api.adoc[여행 코스]
+| 22
+| 기존 `/course-comments/**` 댓글·추천·첨부·번역, 코스 번역과 이미지 업로드를 재사용한다. `/courses`, `/course/*`, `/board` 연결, 공개 상세 방문 집계와 관리자 화면을 보존한다.
+
+| link:phase05-travel-plan-api.adoc[여행계획]
+| 51
+| 투표·채팅 메시지 및 이미지, 일정 확정의 기존 JSON과 STOMP 요청, 클라이언트 재연결 규칙을 보존한다. 초대 링크, 로그인 복귀, 화면별 편집·조회 경로를 유지한다.
+
+| link:phase05-destination-catalog-api.adoc[여행지·기준정보]
+| 87
+| 지역 조회, 댓글·북마크·갤러리, 관리자 이미지 업로드·순서·위치의 기존 JSON을 적용한다. 이미지 렌더링과 변형금지 라이선스 판정은 기존 썸네일 제공 경로를 사용한다.
+
+| link:phase05-travel-information-api.adoc[여행정보·축제·이벤트]
+| 114
+| 편집기 이미지 업로드, 이벤트 슬라이드 JSON 및 기존 HTML 렌더러를 재사용한다. TourAPI 검색·후보의 소비자는 기존 관리자 JSON을 사용한다.
+
+| link:phase05-community-api.adoc[커뮤니티·리뷰]
+| 133
+| 게시글·여행지·코스 댓글, 북마크와 번역, 사진 공개 동의 및 관리자 리뷰 사진 심사의 비교·매칭·워크플로 JSON을 재사용한다. 기존 게시판 목록·fragment, 상세·편집·관리자 폼을 보존한다.
+
+| link:phase05-diary-api.adoc[여행일기]
+| 172
+| 기존 PIN, 비공개 사진 스트림, 작성기·표지 미리보기와 체험 가져오기, 편집 리소스와 브라우저 PDF 흐름을 재사용한다.
+
+| link:phase05-account-api.adoc[회원·계정·마이페이지]
+| 187
+| 브라우저 로그인·로그아웃, OAuth2 연결·콜백, 계정 복구 확인, 이메일 인증, 언어 쿠키 및 활동 연계를 유지한다. 기존 닉네임·이메일·비밀번호 관련 JSON의 호출자를 보존한다.
+
+| link:phase05-admin-member-operations-api.adoc[관리자 회원·제재·이의제기]
+| 195
+| 회원의 제한 안내·이의제기 제출, 관리자 폼과 제재 만료·탈퇴·파기 스케줄을 유지한다.
+
+| link:phase05-support-api.adoc[고객지원]
+| 222
+| 공지·FAQ 및 마이페이지 문의 화면, 기존 에디터와 업로드 흐름을 유지한다. 공개·관리자 권한과 기존 문의 데이터 경계를 v1에 연결한다.
+
+| link:phase05-discovery-api.adoc[탐색·추천·홈]
+| 224
+| 통합검색 자동완성, 룰렛 지역, 랜덤·인기·계절 추천, 이벤트 JSON을 재사용한다. `/search`와 `/`는 기존 Thymeleaf와 SEO 계약을 유지한다.
+
+| link:phase05-ingestion-api.adoc[외부 자료 가져오기]
+| 230
+| TourAPI·관광사진·Wikimedia·Pixabay 조회, 후보·일괄 등록·작업 상태 및 여행지 JSON 미리보기·등록·병합의 관리자 JSON을 유지한다.
+
+| link:phase05-operations-api.adoc[공통 운영·유지보수]
+| 233
+| 대시보드 집계와 캐시 dry-run·정리를 v1에 연결했다. 관리자 홈과 수동 정리 폼은 기존 경로에 남긴다.
+|===
+
+== Controller 대조와 유지 경로
+
+애플리케이션 클래스패스에서 Spring의 매핑 해석기로 Controller 144개를 조사했다. HTTP 핸들러·패턴 조합 735개와 STOMP 메시지 매핑 9개를 확인했다. Controller 35개에서 v1 경로를 사용한다. v1 매핑 244개에서 JSON·multipart 등 같은 경로·메서드의 복수 표현을 합치면 233개이며, 일반 `/api/v1` 115개와 관리자 `/admin/api/v1` 118개다. 나머지 Controller 109개의 HTML·기존 JSON·바이너리·메시지·리다이렉트는 위 도메인 대응표와 아래 경로의 책임에 연결했다. 승인된 운영 범위에서 REST 대응이 필요한 추가 기능은 확인되지 않았다. 정적 리소스와 Spring Security 필터 경로는 MVC 핸들러 수와 별도로 확인했다.
+
+[cols="2,4",options="header"]
+|===
+| 유지한 경로·Controller 예 | 유지 근거
+
+| `HomeController`, `GlobalSearchController`, `BoardController`, `CourseController`, `LegacyCourseController`, 목적지·행사·게시물·지원·관리자 폼
+| 기존 페이지·fragment, SEO 본문, 링크와 리다이렉트, 폼 오류·성공 이동을 소비자가 사용한다. 데이터 작업은 해당 v1 또는 기존 JSON에 대응하며 화면 연동은 Phase 08에서 검증한다.
+
+| `LoginController`, `SocialSignupController`, `SocialLinkController`, `EmailVerificationController`, `AccountRecoveryController`, `LocaleController`와 보안 필터의 `/login`, `/logout`, OAuth2 콜백
+| 웹 세션·SavedRequest·OAuth2 공급자 왕복·이메일 링크·확인 폼·언어 쿠키를 유지한다. 승인된 세션 인증과 동일 오리진 CSRF를 적용한다.
+
+| `GuestDiaryDemoController`, `GuestDiaryImportController`, `DiaryPinController`, `DiaryPrivatePhotoController`, `DestinationCardThumbnailController`, `EditorImageUploadApi`, `SeoController`
+| 체험의 브라우저 저장과 기존 가져오기, 인증된 바이너리/캐시, 업로드와 미디어, `robots.txt`·`sitemap.xml` 등은 각각의 응답 형식과 보안 경계를 유지한다.
+
+| `TravelPlanChatWebSocketController`, `TravelPlanPresenceController`, `/ws`, 기존 채팅·투표 API
+| 방 접근, 사용자별 구독·삭제, 재연결 및 실시간 순서의 기존 계약을 재사용한다. REST 매핑 건수에서 STOMP를 제외한다.
+
+| `/admin` 및 `/admin/maintenance/no-derivative-thumbnails`, 도메인별 관리자 MVC, 보관·만료·파기 스케줄과 배포 설정
+| HTTP 화면과 기존 수동 확인을 유지하고 대시보드·썸네일에 신규 REST를 병행 제공한다. 도메인별 업무 명령은 해당 서비스에 남겨 둔다. 백그라운드 스케줄, `custom.upload-path`와 운영 환경 설정은 기존 실행·배포 경계를 유지한다.
+|===
+
+[[phase05-controllers-without-v1]]
+=== v1 매핑이 없는 Controller 목록
+
+모든 클래스 이름의 접두 패키지는 `com.tripbora`다. 아래 클래스는 MVC, 기존 HTTP 또는 STOMP 경로에 남아 있는 실제 매핑의 소유자다. 위 대응표는 해당 도메인이 제공하는 새 v1과 재사용 경계를 연결한다.
+
+[cols="1,5",options="header"]
+|===
+| 상대 패키지 | Controller
+
+| `api` | `EditorImageUploadApi`
+| `controller` | `HomeController`, `LocaleController`, `PolicyController`
+| `controller.admin` | `AdminAmenityController`, `AdminAppealController`, `AdminCategoryController`, `AdminContentModerationController`, `AdminController`, `AdminCountryCategoryController`, `AdminCourseController`, `AdminDestinationController`, `AdminDestinationImageController`, `AdminDestinationImageOrderApiController`, `AdminDestinationImagePositionApiController`, `AdminDestinationImageUploadApiController`, `AdminDestinationImportController`, `AdminDestinationPixabayApiController`, `AdminDestinationThumbnailCleanupController`, `AdminDestinationViewController`, `AdminDestinationVisibilityController`, `AdminDiaryCoverLibraryReportController`, `AdminDiaryCoverLibraryRestoreController`, `AdminDiaryStickerController`, `AdminEventController`, `AdminFaqCategoryController`, `AdminFaqController`, `AdminFestivalController`, `AdminInfoCategoryController`, `AdminInquiryController`, `AdminKtoEnglishTourController`, `AdminKtoFestivalBulkController`, `AdminKtoFestivalController`, `AdminKtoForeignTourController`, `AdminKtoPhotoController`, `AdminKtoTourBulkImportController`, `AdminKtoTourController`, `AdminNoticeController`, `AdminReviewImageController`, `AdminTravelInfoContentImageApiController`, `AdminTravelInfoController`, `AdminUserController`, `AdminWikidataBulkImportController`, `AdminWikidataDestinationController`
+| `controller.board` | `BoardController`
+| `controller.bookmark` | `ContentBookmarkController`
+| `controller.comment` | `CommentEditController`, `DestinationCommentImageController`, `GalleryConsentController`, `MyReviewImageController`
+| `controller.course` | `CourseCatalogController`, `CourseCommentController`, `CourseController`, `CourseTranslationController`, `LegacyCourseController`
+| `controller.destination` | `DestinationBookmarkController`, `DestinationCardThumbnailController`, `DestinationCommentController`, `DestinationController`, `DestinationGalleryController`, `RegionController`
+| `controller.diary` | `DiaryController`, `DiaryCoverDesignController`, `DiaryCoverLibraryController`, `DiaryPinController`, `DiaryPrivatePhotoController`, `GuestDiaryDemoController`, `GuestDiaryImportController`
+| `controller.event` | `EventApiController`, `EventController`
+| `controller.faq` | `FaqController`
+| `controller.inquiry` | `InquiryController`
+| `controller.notice` | `NoticeController`
+| `controller.post` | `PostCommentController`, `PostController`, `UserPostTranslationController`
+| `controller.recommend` | `DestinationRecommendController`, `PopularRecommendController`, `RandomRecommendController`, `RandomTravelController`
+| `controller.search` | `DestinationSearchController`, `GlobalSearchController`
+| `controller.travelinfo` | `TravelInfoController`
+| `controller.travelplan` | `TravelPlanChatController`, `TravelPlanChatImageController`, `TravelPlanChatWebSocketController`, `TravelPlanController`, `TravelPlanDashboardController`, `TravelPlanEditorController`, `TravelPlanFinalizeController`, `TravelPlanInvitationController`, `TravelPlanMemberController`, `TravelPlanPollController`, `TravelPlanPresenceController`
+| `controller.user` | `AccountEmailRequiredController`, `AccountRecoveryController`, `AccountRestrictedController`, `EmailVerificationController`, `LoginController`, `MyPageAccountController`, `MyPageController`, `PublicProfileController`, `SocialLinkController`, `SocialSignupController`, `UserApiController`, `UserController`, `WithdrawalPendingController`
+| `seo` | `SeoController`
+| `service.recommend` | `RouletteRegionController`
+|===
+
+[[phase05-baseline]]
+== 기존 실패와 결함 기록
+
+* 전체 기준선은 Java 8,762건, 실패 135건, 건너뜀 3건이다. 최종 전체 회귀 8,772건 중 8,634건이 통과했고 135건이 실패했으며 3건을 건너뛰었다. link:phase05-baseline-failures.adoc[135건의 클래스·메서드 목록]과 최종 실패 목록이 일치하므로 신규 실패는 0건이다. Gradle 종료 코드 1은 기준선 실패 때문이다.
+* `DestinationThumbnailCacheCleanupServiceTest` 7건과 비공개 파일 링크 테스트의 Windows 환경 실패는 심볼릭 링크 테스트의 파일 생성·권한 경계에 속한다. 신규 정리 검증은 `@TempDir`에 캐시와 원본을 만들어 경로·크기가 달라진 계획과 라이선스가 다른 파일의 보존을 확인했다. 운영 파일 삭제를 수행하지 않았다.
+* `CommonsPhotoImportServiceTest.rateLimitedDownloadCleansTheOtherFileAndIsReportedAsATemporaryLimit`는 기준 코드 반복 실행 120회 중 20회 재현된 기존 간헐 실패다. 이번 첫 전체 실행에서도 같은 정리 단언이 한 번 실패했고, 동일 조건의 최종 전체 실행에서는 통과했다. JavaScript Commons 선택기 5건의 `window.addEventListener is not a function`도 이전 단계에서 기준 커밋으로 재현했다. link:phase05-course-api.adoc[Wikimedia 기준 재현] · link:phase05-ingestion-api.adoc[기존 화면 및 JS 검증]
+* 기존 MVC 썸네일 정리 폼의 미리보기 확인은 파일 수와 총량만 비교하므로 대상이 같은 크기의 다른 파일로 바뀌면 구별하지 못한다. 신규 REST는 상대 경로와 개별 크기를 포함한 계획 해시를 확인한다. 기존 MVC 폼의 보완과 실제 저장소 동시성 검증은 유지보수 후속 범위에 남긴다.
+
+[[phase05-gates]]
+== 완료 판정과 미검증 범위
+
+[cols="2,4",options="header"]
+|===
+| ROADMAP 조건 | 결과
+
+| 승인 도메인의 REST 구현·OpenAPI·Spring 매핑
+| 충족. 모든 v1 매핑과 문서 정의의 집합 일치, 연산 ID 고유성, 내부 참조 및 기존 230개 정의와 공통 컴포넌트 보존을 검증했다.
+
+| 핵심 업무 로직·권한·기존 소비자 회귀
+| 오프라인 검증을 완료했다. 기존 서비스·Mapper 및 세션·CSRF 규칙을 재사용했고 렌더링과 계약 테스트를 실행했다. 실제 브라우저와 외부 세션의 통합 확인은 해당 후속 단계에 남는다.
+
+| 대표 실데이터 CRUD 및 고위험 통합
+| 일부 미충족. 공개 코스 등 이미 검증한 8181 표본 증거를 유지한다. 다른 도메인의 실제 DB·파일 삭제·롤백·동시 처리·파기와 외부 계정 연결의 증거는 별도 승인된 격리 환경에서 확보해야 한다.
+|===
+
+Phase 05의 REST 구현과 자동 회귀 범위는 종료한다. ROADMAP의 대표 실데이터 및 남은 고위험 통합을 완료로 표시하지 않는다. 실제 운영 승인도 후속 검증 대상이다.
+
+[cols="1,4",options="header"]
+|===
+| 이관 단계 | 미검증 항목
+
+| 격리 DEV 대표 검증
+| 사용자·관리자 대표 CRUD, 소유자·타인 비교, 공개·숨김·PIN·제재 상태, MySQL 잠금과 실제 트랜잭션, 업로드·교체·삭제·파기 및 파일 롤백. 외부 TourAPI·Wikidata·Commons·Pixabay의 실제 라이선스·쿼터·장애, Google·Kakao·Naver OAuth와 이메일 전달은 별도 승인 범위에 둔다.
+
+| Phase 08
+| 모든 신규 REST의 실제 브라우저 연동과 데스크톱·모바일 동등성, 세션·CSRF·로그인 복귀와 다국어·SEO, 다중 탭 STOMP·초대, 여행일기 자유 편집·복원·PDF, 관리자 대시보드·가져오기·유지보수 화면의 상호작용.
+
+| Phase 09
+| 실데이터의 조회·저장·파일 처리 성능, 종합 인가·세션·CSRF·개인정보·파일 경로 안전성 및 저장소 동시성. Windows 링크 테스트는 필요한 권한이 있는 격리 환경에서 다시 검증한다.
+
+| Phase 10
+| 실제 사용자 흐름과 복제 환경의 DB·파일 장애·복구·롤백, 운영 라우팅·캐시, 배포·복원과 개인정보 보관·파기 연계.
+|===
+
+[[phase06-scope]]
+== ROADMAP의 다음 단계
+
+Phase 06은 233개 REST 계약을 고정한 모듈러 모놀리스 전환이다. 도메인별 공개 인터페이스와 내부 구현 경계를 정하고 타 모듈 Mapper 직접 참조와 순환 의존을 줄인다. Spring DI와 MyBatis scan·XML namespace, 트랜잭션·Security 및 테스트 경로를 검증하고 ArchUnit 또는 Spring Modulith로 경계를 자동 검사하는 방식을 검토한다. 단일 배포 구조를 유지한다. 이번 변경에는 Phase 06 구현을 포함하지 않았다. link:TripBora_2.0_ROADMAP.md[ROADMAP]

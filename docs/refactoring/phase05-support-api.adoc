@@ -18,7 +18,7 @@ ROADMAP의 전환 기록, 대응표 8개, 기존 OpenAPI와 실제 Controller를
 | KTO·Wikidata·Pixabay와 여행지 JSON의 검색·미리보기·일괄등록·작업 상태는 기존 관리자 JSON을 재사용한다. 단건 외부 등록 및 사진 가져오기 계약은 link:phase05-ingestion-api.adoc[외부 자료 가져오기 대응표]에 기록한다.
 
 | 공통 운영 화면과 유지보수
-| `AdminController`의 운영 대시보드 조합과 `AdminDestinationThumbnailCleanupController`의 파일 정리 폼이 남아 있다. 화면 조합, 승인과 파일 동작을 별도 검토하고 기존 운영 경로를 유지한다.
+| `AdminController`의 운영 대시보드 조합과 `AdminDestinationThumbnailCleanupController`의 파일 정리 폼은 link:phase05-operations-api.adoc[공통 운영·유지보수 대응표]에 기록했다. 기존 운영 경로를 유지하고 집계와 정리 계약을 병행한다.
 |===
 
 `PolicyController`의 이용약관·개인정보 처리방침 본문은 회원 v1의 가입 정책 API가 같은 `SignupPolicyService`에서 제공한다. 내 동의는 회원 v1, 리뷰 사진 약관은 기존 `/review-photo-terms` JSON을 재사용한다. 기존 전환 문서가 재사용하도록 지정한 STOMP·채팅, 언어 쿠키, 로그인·OAuth, 이의제기 제출, 파일 업로드, 여행일기 PDF 경로도 해당 기능의 계약으로 유지한다.

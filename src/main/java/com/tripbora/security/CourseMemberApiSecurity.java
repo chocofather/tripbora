@@ -80,7 +80,8 @@ public final class CourseMemberApiSecurity {
                 && !AccountApiSecurity.ROUTES.matches(request)
                 && !AdminMemberApiSecurity.ROUTES.matches(request)
                 && !SupportApiSecurity.ROUTES.matches(request)
-                && !DiscoveryApiSecurity.ROUTES.matches(request)) {
+                && !DiscoveryApiSecurity.ROUTES.matches(request)
+                && !AdminOperationsApiSecurity.ROUTES.matches(request)) {
             return false;
         }
         respond(response, rejection);

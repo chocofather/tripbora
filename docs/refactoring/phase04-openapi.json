@@ -1,11 +1,12 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "TripBora — 코스·여행계획·여행지·여행정보·커뮤니티·여행일기·회원·관리자 회원 운영·고객지원·탐색·외부 자료 가져오기 API 계약",
-    "version": "0.5.9",
-    "description": "Phase 05 코스·여행계획·여행지 카탈로그·여행정보·축제·행사·커뮤니티·리뷰·여행일기·회원·관리자 회원 운영·고객지원·탐색·외부 자료 가져오기 API 계약이다. 기존 HTTP와 STOMP 재사용 범위는 해당 도메인 문서에 기록한다."
+    "title": "TripBora — 코스·여행계획·여행지·여행정보·커뮤니티·여행일기·회원·관리자 회원 운영·고객지원·탐색·외부 자료 가져오기·관리자 공통 운영 API 계약",
+    "version": "0.5.10",
+    "description": "Phase 05의 웹·앱 공통 REST 계약이다. 도메인별 기존 HTTP·STOMP 재사용과 관리자 운영 범위는 Phase 05 종합 보고서와 전환 대응표에 기록한다."
   },
   "tags": [
+    {"name":"AdminOperations","description":"ADMIN 대시보드와 변형금지 썸네일 캐시 유지보수"},
     {"name":"AdminIngestion","description":"ADMIN 단건 외부 등록과 사진 가져오기"},
     {"name":"Discovery","description":"공개 통합검색과 홈 데이터 조합"},
     {"name":"Support","description":"공개 공지·FAQ와 회원 본인의 1:1 문의"},
@@ -27,6 +28,55 @@
     {"name": "TravelPlans", "description": "여행계획과 일정, 참여자 및 초대"}
   ],
   "paths": {
+    "/admin/api/v1/dashboard": {
+      "get": {
+        "operationId": "readAdminDashboard",
+        "tags": ["AdminOperations"],
+        "summary": "관리자 홈 집계",
+        "description": "ADMIN 세션 전용. 기존 홈의 전체·활성·제한 회원, 대기 이의제기와 리뷰 사진 수를 반환한다.",
+        "security": [{"WebSession":[]}],
+        "responses": {
+          "200": {"description":"기존 관리자 홈 집계","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Dashboard"}}}},
+          "401": {"description":"관리자 웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Problem"}}}},
+          "403": {"description":"권한 또는 CSRF 거부","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Problem"}}}},
+          "500": {"description":"서버가 조회 또는 정리를 완료하지 못함 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Problem"}}}}
+        }
+      }
+    },
+    "/admin/api/v1/maintenance/no-derivative-thumbnails": {
+      "get": {
+        "operationId": "previewAdminNoDerivativeThumbnailCleanup",
+        "tags": ["AdminOperations"],
+        "summary": "변경금지 썸네일 정리 미리보기",
+        "description": "ADMIN 세션 전용. 기존 라이선스 조회로 선별한 캐시와 요약을 제공한다. 파일과 DB는 변경하지 않는다.",
+        "security": [{"WebSession":[]}],
+        "responses": {
+          "200": {"description":"정리 계획. 정리 대상이 없으면 빈 목록","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Plan"}}}},
+          "401": {"description":"관리자 웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Problem"}}}},
+          "403": {"description":"권한 또는 CSRF 거부","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Problem"}}}},
+          "500": {"description":"서버가 조회 또는 정리를 완료하지 못함 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Problem"}}}}
+        }
+      }
+    },
+    "/admin/api/v1/maintenance/no-derivative-thumbnails/execute": {
+      "post": {
+        "operationId": "executeAdminNoDerivativeThumbnailCleanup",
+        "tags": ["AdminOperations"],
+        "summary": "확인한 변경금지 썸네일 캐시 정리",
+        "description": "ADMIN 세션과 CSRF가 필요하다. 미리보기의 파일 수·용량·계획 해시를 재검사하고 확인 값 DELETE를 요구한다. 정리 결과의 실패 경로와 사후 확인 상태를 반환한다.",
+        "security": [{"WebSession":[],"AdminMemberCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Execution"}}}},
+        "responses": {
+          "200": {"description":"처리 결과. 일부 실패는 failed, targetsGone, originalsKept에 표시","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Result"}}}},
+          "400": {"description":"잘못된 입력 또는 확인 값 누락 (INVALID_INPUT, CONFIRMATION_REQUIRED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Problem"}}}},
+          "401": {"description":"관리자 웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Problem"}}}},
+          "403": {"description":"권한 또는 CSRF 거부","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Problem"}}}},
+          "409": {"description":"재검사 중 계획 변경이 감지되어 정리 중단. currentPlan에 최신 계획 반환 (PLAN_CHANGED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Problem"}}}},
+          "415": {"description":"지원하지 않는 본문 형식"},
+          "500": {"description":"서버가 조회 또는 정리를 완료하지 못함 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/AdminOperationsV1Problem"}}}}
+        }
+      }
+    },
     "/admin/api/v1/destinations/external-import": {
       "post": {
         "operationId": "importAdminExternalDestination",
@@ -6448,6 +6498,12 @@
   },
   "components": {
     "schemas": {
+      "AdminOperationsV1Dashboard": {"type":"object","properties":{"totalUserCount":{"type":"integer","minimum":0},"activeUserCount":{"type":"integer","minimum":0},"restrictedUserCount":{"type":"integer","minimum":0},"pendingAppealCount":{"type":"integer","minimum":0},"pendingReviewPhotoCount":{"type":"integer","minimum":0}},"required":["totalUserCount","activeUserCount","restrictedUserCount","pendingAppealCount","pendingReviewPhotoCount"],"additionalProperties":false},
+      "AdminOperationsV1Target": {"type":"object","properties":{"version":{"type":"string","enum":["v1","v2"]},"width":{"type":"integer","enum":[480,960]},"relativePath":{"type":"string","description":"서버 업로드 폴더 기준 상대 경로. 경로 구분자는 /."},"bytes":{"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$","description":"Java long 범위의 0 이상 10진 문자열"}},"required":["version","width","relativePath","bytes"],"additionalProperties":false},
+      "AdminOperationsV1Plan": {"type":"object","properties":{"noDerivativeOriginalCount":{"type":"integer","minimum":0},"fileCount":{"type":"integer","minimum":0,"maximum":2147483647},"totalBytes":{"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$","description":"Java long 범위의 0 이상 10진 문자열"},"planFingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},"countsByVariant":{"type":"object","additionalProperties":{"type":"integer","minimum":0}},"targets":{"type":"array","items":{"$ref":"#/components/schemas/AdminOperationsV1Target"}}},"required":["noDerivativeOriginalCount","fileCount","totalBytes","planFingerprint","countsByVariant","targets"],"additionalProperties":false},
+      "AdminOperationsV1Execution": {"type":"object","properties":{"expectedFileCount":{"type":"integer","minimum":0,"maximum":2147483647},"expectedTotalBytes":{"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$","description":"Java long 범위의 0 이상 10진 문자열"},"planFingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},"confirm":{"type":"string","const":"DELETE"}},"required":["expectedFileCount","expectedTotalBytes","planFingerprint","confirm"],"additionalProperties":false},
+      "AdminOperationsV1Result": {"type":"object","properties":{"plan":{"$ref":"#/components/schemas/AdminOperationsV1Plan"},"deleted":{"type":"array","items":{"$ref":"#/components/schemas/AdminOperationsV1Target"}},"deletedBytes":{"type":"string","pattern":"^(0|[1-9][0-9]{0,18})$","description":"Java long 범위의 0 이상 10진 문자열"},"failed":{"type":"array","items":{"type":"string","description":"서버 업로드 폴더 기준 상대 경로. 경로 구분자는 /."}},"targetsGone":{"type":"boolean"},"originalsKept":{"type":"boolean"}},"required":["plan","deleted","deletedBytes","failed","targetsGone","originalsKept"],"additionalProperties":false},
+      "AdminOperationsV1Problem": {"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"status":{"type":"integer"},"code":{"type":"string"},"currentPlan":{"$ref":"#/components/schemas/AdminOperationsV1Plan"}},"required":["type","title","status","code"],"additionalProperties":false},
       "AdminIngestionV1Problem": {"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"status":{"type":"integer"},"code":{"type":"string"},"field":{"type":"string"},"duplicate":{"$ref":"#/components/schemas/AdminIngestionV1Duplicate"},"item":{"$ref":"#/components/schemas/AdminIngestionV1Item"}},"required":["type","title","status","code"],"additionalProperties":false},
       "AdminIngestionV1Duplicate": {"type":"object","properties":{"destinationId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 10진 문자열"},{"type":"null"}]},"reason":{"anyOf":[{"type":"string"},{"type":"null"}]},"distanceMeters":{"anyOf":[{"type":"integer"},{"type":"null"}]}},"required":["destinationId","reason","distanceMeters"],"additionalProperties":false},
       "AdminIngestionV1Item": {"type":"object","properties":{"position":{"type":"integer","minimum":1},"stage":{"type":"string","enum":["license","validation","download","persist"]}},"required":["position","stage"],"additionalProperties":false},

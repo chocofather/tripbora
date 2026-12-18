@@ -1,0 +1,80 @@
+= Phase 05 외부 자료 가져오기 REST API
+
+기준 브랜치는 `refactor/tripbora-2.0`, 기준 커밋은 `bbaf4e53`이다. 시작 시 작업 트리와 인덱스는 깨끗했다. link:phase04-architecture.adoc[승인된 아키텍처]에서 `ingestion`은 공급자 데이터 확인·변환·저장 조율을 맡고 여행지·여행정보의 저장 경계를 재사용한다. 기준 OpenAPI는 224개 연산이며, `AdminIngestion`의 6개 연산을 추가한 계약은 230개다.
+
+== 전환 대응표
+
+[cols="2,3,4",options="header"]
+|===
+| 기존 화면 요청 | 신규 REST | 재사용 경계와 성공 응답
+
+| `POST /admin/destinations`의 외부 선택 등록
+| `POST /admin/api/v1/destinations/external-import`
+| `DestinationSaveOrchestrationService`와 `DestinationSavePersistenceService`. 기존 여행지 입력, TourAPI 콘텐츠 ID·관광사진 또는 Wikidata QID·Wikipedia 판본·Commons 사진을 받는다. JSON과 `import` JSON 및 반복 가능한 `images` 파일 파트를 지원한다. 저장 완료 시 `201`, 문자열 ID 및 기존 v1 상세 `Location`을 반환한다.
+
+| `POST /admin/festivals/create`의 TourAPI 축제 등록
+| `POST /admin/api/v1/festivals/external-import`
+| `FestivalRegistrationService`가 공급자 값과 사진 이용 조건을 확인한다. 저장 완료 시 `201`, 문자열 ID, 기존 v1 상세 `Location` 및 기존 정책에 따른 사진 경고를 반환한다.
+
+| `GET /admin/destinations/{id}/images`에서 외부 사진 패널에 전달하는 값
+| `GET /admin/api/v1/destinations/{destinationId}/images/import-options`
+| `AdminExternalImageOptions`를 MVC와 공유한다. `200`으로 해외 여부, QID, Commons 기본 검색어·등록된 파일명 및 Pixabay 사용 가능 여부·기본 검색어·선택 한도를 반환한다.
+
+| `POST /admin/destinations/{id}/images/kto`
+| `POST /admin/api/v1/destinations/{destinationId}/images/kto`
+| `KtoSelectedPhotoRequestParser`와 `DestinationKtoImageManagementService`의 검증·저장 경계. 기존 선택 순서와 대표 사진 선택을 전달하고 성공 시 `204`를 반환한다.
+
+| `POST /admin/destinations/{id}/images/commons`
+| `POST /admin/api/v1/destinations/{destinationId}/images/commons`
+| `DestinationCommonsImageManagementService`의 QID 후보 또는 해외 여행지 검색 결과 추가. 성공 시 `200`과 추가 건수를 반환한다.
+
+| `POST /admin/destinations/{id}/images/pixabay`
+| `POST /admin/api/v1/destinations/{destinationId}/images/pixabay`
+| `DestinationPixabayImageManagementService`의 기존 검색 결과 사진 ID 선택. 성공 시 `200`과 추가 건수를 반환한다.
+|===
+
+수동 생성·편집은 기존 카탈로그·축제 v1과 MVC를 사용한다. 기존 여행지 편집 폼의 저장은 `DestinationService.updateDestination`에 위임하며 공급자 사진 추가는 기존 이미지 관리 메뉴에서 이뤄진다. 이 경계와 방문 URL, 화면 이동, Thymeleaf·CSS·JavaScript는 유지한다.
+
+== 재사용한 JSON과 외부 연동
+
+[cols="1,3",options="header"]
+|===
+| 기능 | 기존 계약
+
+| TourAPI 여행지·다국어·관광사진
+| `/admin/api/kto/tour/{search,detail,english-match,english-detail,foreign-match,foreign-detail}`, `/admin/api/kto/tour/bulk/{areas,candidates,import}`, `/admin/api/kto/photos/search`
+
+| TourAPI 축제·일괄 작업
+| `/admin/api/kto/festivals/{search,search-by-keyword,detail,images}`, `/admin/api/kto/festivals/bulk/{preview,start,jobs/{id}}`
+
+| Wikimedia 미리보기·후보·일괄 등록
+| `/admin/api/wikidata/destinations/{search,search-details,preview,wikipedia,commons-photos,commons-search}`, `/admin/api/wikidata/bulk/{search,regions/resolve,regions/candidates,review,register}`
+
+| Pixabay 사진 검색
+| `/admin/api/destinations/{id}/pixabay/photos`
+
+| 여행지 JSON 마스터·미리보기·등록·병합
+| `/admin/api/destinations/import-json/{master,preview,register,update/preview,update/apply,update/status}`
+|===
+
+== 접근 제어와 저장 정책
+
+* 기존 관리자 카탈로그·여행정보 보안 영역에서 ADMIN 웹 세션과 계정 상태를 확인한다. 모든 POST에는 기존 CSRF 정책을 적용한다. 가져오기 옵션 조회가 로그인 복귀 경로를 덮어쓰지 않으며 응답은 `private, no-store`를 사용한다. 옵션 조회에는 API 키 없이 사용 가능 여부만 담는다. 오류 응답은 예외 원문, 외부 응답 본문·URL 및 인증정보를 포함하지 않는다. 공급자가 대기 시간을 제공하는 요청 제한은 `429`와 `Retry-After`로 전달한다. 공급자 장애와 구분 가능한 타임아웃은 각각 `502`와 `504`로 처리한다. 기존 클라이언트가 하나의 공급자 장애로 분류하는 오류는 `502`로 전달한다.
+* 기존 Service·Mapper가 여행지의 콘텐츠 ID·QID 확정 중복을 차단하고 이름·지역·좌표 등으로 확인이 필요한 중복을 재검사한다. 축제는 외부 ID와 개최연도 조합을 유지한다. 대상 여행지가 없으면 사진 가져오기 서비스 호출 전에 `404`를 반환한다. Wikimedia 번역과 판본은 `ko`, `en`, `ja`, `zh-CN`, `zh-TW` 슬롯 순서를 사용한다. TourAPI 국내·외국어 조회와 축제 원문·번역 저장은 기존 경계를 사용한다.
+* 관광사진 원본 주소와 재조회 근거를 바탕으로 서버가 이용 조건을 정한다. Commons는 후보와 원본 메타데이터를 확인하며 Pixabay는 기존 검색 결과에서 검증된 사진의 출처와 Pixabay Content License를 저장한다. 기존 대표 사진 지정, 파일 정리, 트랜잭션과 롤백 정책을 재사용한다. 축제의 선택적 이미지 실패 경고와 일괄 등록 정책도 기존 경계를 따른다. Mapper, 스키마와 마이그레이션 변경은 없다.
+
+[[ingestion-verification]]
+== 검증
+
+* Windows PowerShell, Java 17.0.20.1, Node.js 24.19.0 및 Gradle 8.13의 오프라인 검증을 사용했다. Java 전체 기준선은 8,754건, 실패 135건, 건너뜀 3건이다. 초기 공급자·저장 집중 기준선은 633건에서 기존 실패 5건을 재현했다.
+* `compileJava`와 신규 MockMvc 8건을 통과했다. 집중 Java 719건 중 714건이 통과했고 기존 실패 5건을 재현했다. 신규 테스트는 ADMIN 세션·CSRF, 로그인 복귀, JSON·multipart, 번역·판본 식별자, 중복, 요청 제한, 타임아웃, 응답의 내부 데이터 차단을 검증한다. 기존 테스트는 Mock 공급자 매핑, 사진 라이선스와 트랜잭션 실패·정리를 계속 검증한다.
+* 전체 v1 Spring 매핑 계약 테스트를 통과했다. 정적 OpenAPI 비교에서 기존 224개 연산의 정의와 기존 컴포넌트가 기준 커밋과 일치했다. 전체 230개 `operationId`는 고유하고 내부 `$ref`가 해석된다.
+* 전체 `gradlew.bat test --offline`는 8,762건 중 8,624건 통과, 135건 실패, 3건 건너뜀이다. 테스트 XML의 클래스·메서드로 대조한 실패 135건이 기준선과 일치하며 신규 실패는 0건이다. Gradle 테스트 작업은 기존 실패로 종료 코드 1을 반환했다.
+* 관련 JavaScript 68건 중 63건이 통과했다. Commons 선택기 fixture의 `window.addEventListener is not a function` 5건은 기준 커밋에서 추출한 JS와 fixture로 같은 테스트를 재실행해 재현했다. 외부 호스트 해석을 차단한 Chrome 159.0.8154.108의 축제 일괄등록 fixture는 360·390·393·430·768·1024·1280·1440px에서 가로 넘침이 없었고, 포스터 선택·미리보기·연속 선택 및 준비 상태를 확인했다.
+* Wikimedia 병렬 다운로드의 `CommonsPhotoImportServiceTest.rateLimitedDownloadCleansTheOtherFileAndIsReportedAsATemporaryLimit`는 link:phase05-course-api.adoc[이전 기준 코드] 반복 실행 120회 중 20회 같은 정리 단언으로 실패했다. 이번 집중 테스트와 전체 회귀에서 모두 통과했다.
+
+== 후속 검증
+
+* 격리 DEV에서 공급자 Mock과 대표 데이터를 연결해 실제 DB 동시성·중복 충돌·롤백 및 다운로드 파일 정리 결과를 확인한다. 이번 검증은 Mock과 파일 fixture를 사용했다.
+* Phase 08에서 관리자 브라우저의 단건 등록·다국어 탭·사진 선택·라이선스 표시·실패 복귀와 신규 REST 연동을 검증한다. 이 작업에서 UI 리소스 변경은 없으며 화면 요청은 기존 경로를 사용한다.
+* 실제 공급자 호출, 유료 요청과 운영 데이터 변경은 실행하지 않았다. 승인된 환경의 인증·쿼터·장애·실제 자료 적합성 확인은 후속 통합 검증에 남긴다.

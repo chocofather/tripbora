@@ -281,10 +281,13 @@ public class FestivalRegistrationService {
         try {
             detail = ktoFestivalService.getImageDetail(externalContentId);
         } catch (KtoTourApiException exception) {
-            throw new FestivalValidationException("ktoFestivalContentId", "TourAPI 축제 정보를 다시 확인하지 못했습니다.");
+            var reason = exception.getKind() == KtoTourApiException.Kind.CONFIGURATION
+                    ? FestivalValidationException.Reason.CONFIGURATION : FestivalValidationException.Reason.UPSTREAM;
+            throw new FestivalValidationException("ktoFestivalContentId", "TourAPI 축제 정보를 다시 확인하지 못했습니다.", reason);
         }
         if (detail == null || !externalContentId.equals(optionalText(detail.contentId()))) {
-            throw new FestivalValidationException("ktoFestivalContentId", "TourAPI 축제 정보를 다시 확인하지 못했습니다.");
+            throw new FestivalValidationException("ktoFestivalContentId", "TourAPI 축제 정보를 다시 확인하지 못했습니다.",
+                    FestivalValidationException.Reason.UPSTREAM);
         }
         String copyrightDivisionCode = optionalText(detail.copyrightDivisionCode());
         log.info("TourAPI 축제 대표이미지 저작권 코드 확인: contentId={}, cpyrhtDivCd={}",
@@ -463,7 +466,7 @@ public class FestivalRegistrationService {
     /** 다른 연도 개최분은 막지 않는다. 같은 축제의 같은 해 개최분만 중복이다. */
     private FestivalValidationException duplicateTourApiFestival() {
         return new FestivalValidationException("ktoFestivalContentId",
-                "이미 등록된 해당 연도의 TourAPI 축제·행사입니다.");
+                "이미 등록된 해당 연도의 TourAPI 축제·행사입니다.", FestivalValidationException.Reason.DUPLICATE);
     }
 
     private SelectedThumbnail resolveThumbnailSelection(String externalContentId,

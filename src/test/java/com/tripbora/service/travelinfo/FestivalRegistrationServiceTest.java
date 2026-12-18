@@ -193,7 +193,8 @@ class FestivalRegistrationServiceTest {
                 .thenReturn(1);
 
         assertThatThrownBy(() -> service.create(form, 7L))
-                .isInstanceOf(FestivalValidationException.class)
+                .isInstanceOfSatisfying(FestivalValidationException.class,
+                        error -> assertThat(error.reason()).isEqualTo(FestivalValidationException.Reason.DUPLICATE))
                 .hasMessage("이미 등록된 해당 연도의 TourAPI 축제·행사입니다.");
 
         verify(festivalInfoMapper).countOccurrence("KTO_TOURAPI", "12345", 2026);

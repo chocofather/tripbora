@@ -106,7 +106,7 @@ public class AdminDestinationCatalogController {
     }
 
     private ResponseEntity<Created> register(DestinationForm form, CustomUserDetails administrator) {
-        validateBase(form);
+        AdminDestinationInput.validateBase(form);
         if (hasText(form.getKtoContentId()) || hasText(form.getWikidataQid())
                 || hasText(form.getCommonsSelectedPhotosJson())
                 || (hasText(form.getKtoSelectedPhotosJson()) && !"[]".equals(form.getKtoSelectedPhotosJson().strip()))
@@ -122,7 +122,7 @@ public class AdminDestinationCatalogController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void update(@PathVariable Long id, @RequestBody JsonNode body) {
         var form = AdminDestinationInput.destination(json, body);
-        validateBase(form);
+        AdminDestinationInput.validateBase(form);
         form.setDestinationId(id);
         destinations.updateDestination(id, form);
     }
@@ -137,13 +137,6 @@ public class AdminDestinationCatalogController {
     @PostMapping(value = "/bulk-delete", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Deleted deleteBatch(@RequestBody Selection selection) {
         return new Deleted(destinations.deleteByIds(AdminDestinationInput.ids(selection.destinationIds())));
-    }
-
-    private void validateBase(DestinationForm form) {
-        if (form.getType() == null || form.getSeason() == null || form.getRegionId() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
-        DestinationService.resolveMainCategoryId(form.getCategoryIds(), form.getMainCategoryId());
     }
 
     private static boolean hasText(String value) {

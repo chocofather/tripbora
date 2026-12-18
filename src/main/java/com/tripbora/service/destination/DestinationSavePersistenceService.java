@@ -158,10 +158,10 @@ public class DestinationSavePersistenceService {
     }
 
     @Transactional
-    public void registerDestination(DestinationForm form,
+    public Long registerDestination(DestinationForm form,
                                     Long userId,
                                     List<PreparedKtoPhoto> preparedPhotos) {
-        registerDestination(form, userId, null, preparedPhotos);
+        return registerDestination(form, userId, null, preparedPhotos);
     }
 
     /**

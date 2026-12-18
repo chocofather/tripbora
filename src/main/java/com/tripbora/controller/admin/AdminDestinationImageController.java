@@ -95,17 +95,15 @@ public class AdminDestinationImageController {
           QID가 있으면 Wikidata 후보를 바로 불러오고, 없거나 후보가 없으면 검색으로 찾는다(기본 검색어: 이름 + 도시 + 국가).
           이미 있는 파일은 후보에서 선택할 수 없게 표시한다.
         */
-        boolean overseas = commonsImageManagementService.isOverseasDestination(id);
-        model.addAttribute("overseasDestination", overseas);
-        model.addAttribute("commonsSearchQuery", overseas ? commonsImageManagementService.defaultSearchQuery(id) : "");
-        model.addAttribute("wikidataQid", commonsImageManagementService.findWikidataQid(id));
-        model.addAttribute("registeredCommonsFiles", commonsImageManagementService.registeredCommonsFileNames(images));
+        var options = AdminExternalImageOptions.load(id, images, commonsImageManagementService, pixabayImageManagementService);
+        model.addAttribute("overseasDestination", options.overseasDestination());
+        model.addAttribute("commonsSearchQuery", options.commonsSearchQuery());
+        model.addAttribute("wikidataQid", options.wikidataQid());
+        model.addAttribute("registeredCommonsFiles", options.registeredCommonsFiles());
         // Pixabay 스톡 사진은 국내·해외 모두 쓸 수 있다. 키가 없으면 검색 대신 안내만 보인다.
-        boolean pixabayConfigured = pixabayImageManagementService.isConfigured();
-        model.addAttribute("pixabayConfigured", pixabayConfigured);
-        model.addAttribute("pixabaySearchQuery",
-                pixabayConfigured ? pixabayImageManagementService.defaultSearchQuery(id) : "");
-        model.addAttribute("pixabaySelectionLimit", DestinationPixabayImageManagementService.MAX_SELECTION);
+        model.addAttribute("pixabayConfigured", options.pixabayConfigured());
+        model.addAttribute("pixabaySearchQuery", options.pixabaySearchQuery());
+        model.addAttribute("pixabaySelectionLimit", options.pixabaySelectionLimit());
         model.addAttribute("imageLicenseOptions", DestinationImageLicenseType.values());
         model.addAttribute("imageLicenseCodes", Arrays.stream(DestinationImageLicenseType.values())
                 .map(DestinationImageLicenseType::getCode)

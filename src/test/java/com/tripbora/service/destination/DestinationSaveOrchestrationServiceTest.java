@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -95,7 +96,8 @@ class DestinationSaveOrchestrationServiceTest {
                 DestinationDuplicateStatus.REGISTERED, DestinationDuplicateReason.EXTERNAL_CONTENT_ID,
                 6L, "창덕궁", null, "같은 외부 콘텐츠 ID"));
 
-        service.registerDestination(acknowledged, 7L, List.of());
+        when(persistenceService.registerDestination(acknowledged, 7L, "126508", List.of())).thenReturn(42L);
+        assertThat(service.registerDestination(acknowledged, 7L, List.of())).isEqualTo(42L);
         assertThatThrownBy(() -> service.registerDestination(confirmed, 7L, List.of()))
                 .isInstanceOf(DuplicateDestinationException.class);
 
@@ -109,7 +111,8 @@ class DestinationSaveOrchestrationServiceTest {
         DestinationForm form = new DestinationForm();
         form.getTranslations().get(0).setName("경복궁");
 
-        service.registerDestination(form, 7L, List.of());
+        when(persistenceService.registerDestination(form, 7L, List.of())).thenReturn(42L);
+        assertThat(service.registerDestination(form, 7L, List.of())).isEqualTo(42L);
 
         verify(duplicateService, never()).check(any());
         verify(persistenceService).registerDestination(form, 7L, List.of());

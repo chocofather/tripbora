@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tripbora.dto.CountryCategoryForm;
 import com.tripbora.dto.DestinationForm;
+import com.tripbora.service.destination.DestinationService;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.stream.StreamSupport;
@@ -44,6 +47,13 @@ final class AdminDestinationInput {
         if (value == null || value.isNull()) return false;
         if (!value.isBoolean()) throw invalidInput();
         return value.booleanValue();
+    }
+
+    static void validateBase(DestinationForm form) {
+        if (form.getType() == null || form.getSeason() == null || form.getRegionId() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        DestinationService.resolveMainCategoryId(form.getCategoryIds(), form.getMainCategoryId());
     }
 
     private static void requireObject(JsonNode body) {

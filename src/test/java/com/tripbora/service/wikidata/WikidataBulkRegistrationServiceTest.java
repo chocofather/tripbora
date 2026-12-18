@@ -228,7 +228,7 @@ class WikidataBulkRegistrationServiceTest {
         stubPreview("Q10", new RegionMatch(200L, null, false, "", List.of()));
         doThrow(new CommonsPhotoSelectionException("다음 Commons 사진은 자동 저장할 수 없습니다. A.jpg: 라이선스"))
                 .doThrow(new IllegalStateException("prepare failed", new CommonsRateLimitException(java.time.Duration.ofSeconds(8))))
-                .doNothing()
+                .doReturn(42L)
                 .when(orchestration).registerDestination(any(), any(), any());
 
         var license = service.register(new WikidataBulkRegistrationService.RegisterRequest(

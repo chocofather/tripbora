@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tripbora.dto.EventForm;
 import com.tripbora.dto.EventTranslationForm;
+import com.tripbora.dto.FestivalCreateForm;
 import com.tripbora.web.StrictApiJson;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
@@ -23,10 +24,29 @@ public class AdminTravelInfoInput {
     }
 
     <T> T read(byte[] bytes, Class<T> type, String... idFields) {
+        return bind(readObject(bytes), type, idFields);
+    }
+
+    FestivalCreateForm readExternalFestival(byte[] bytes) {
+        var tree = readObject(bytes);
+        var contentId = tree.path("ktoFestivalContentId");
+        var thumbnail = tree.path("ktoThumbnailImageSelection");
+        if (!contentId.isTextual() || contentId.textValue().isBlank()
+                || (!thumbnail.isMissingNode() && !thumbnail.isNull() && !thumbnail.isTextual())) throw invalid();
+        return bind(tree, FestivalCreateForm.class, "categoryId");
+    }
+
+    private ObjectNode readObject(byte[] bytes) {
         try {
-            if (!(json.readTree(bytes) instanceof ObjectNode tree)) {
-                throw invalid();
-            }
+            if (json.readTree(bytes) instanceof ObjectNode tree) return tree;
+        } catch (IOException ex) {
+            throw invalid();
+        }
+        throw invalid();
+    }
+
+    private <T> T bind(ObjectNode tree, Class<T> type, String... idFields) {
+        try {
             for (String field : idFields) {
                 var node = tree.get(field);
                 if (node == null || node.isNull()) continue;

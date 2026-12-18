@@ -30,10 +30,10 @@ public class DestinationSaveOrchestrationService {
     @Autowired private CommonsPhotoImportService commonsPhotoImportService;
     @Autowired private DestinationDuplicateService duplicateService;
 
-    public void registerDestination(DestinationForm form,
+    public Long registerDestination(DestinationForm form,
                                     Long userId,
                                     List<KtoSelectedPhotoRequest> selectedPhotos) {
-        register(form, userId, selectedPhotos, false);
+        return register(form, userId, selectedPhotos, false);
     }
 
     /**
@@ -50,7 +50,7 @@ public class DestinationSaveOrchestrationService {
 
     /**
      * @param imported JSON 일괄등록이면 true. 외부 ID가 없어도 중복 판별을 하고, 저장된 여행지 번호를 돌려준다.
-     * @return 저장된 여행지 번호. 기존 관리자 직접 등록(imported=false, 외부 ID 없음)은 null
+     * @return 저장된 여행지 번호
      */
     private Long register(DestinationForm form,
                           Long userId,
@@ -111,8 +111,7 @@ public class DestinationSaveOrchestrationService {
             // TourAPI 후보를 고른 등록은 contentId 를 남겨, 이후 TourAPI 목록에서 같은 곳을 등록됨으로 본다.
             // contentId 가 없으면 지금처럼 관리자 직접 등록(ADMIN)이다.
             if (ktoContentId == null && !imported) {
-                persistenceService.registerDestination(form, userId, preparedPhotos);
-                return null;
+                return persistenceService.registerDestination(form, userId, preparedPhotos);
             }
             return persistenceService.registerDestination(form, userId, ktoContentId, preparedPhotos);
         } catch (RuntimeException exception) {

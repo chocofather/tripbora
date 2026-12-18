@@ -9,6 +9,7 @@ import com.tripbora.security.DestinationCatalogApiSecurity;
 import com.tripbora.security.CourseMemberApiSecurity;
 import com.tripbora.security.AdminCourseApiSecurity;
 import com.tripbora.security.AdminMemberApiSecurity;
+import com.tripbora.security.SupportApiSecurity;
 import com.tripbora.security.TravelPlanApiSecurity;
 import com.tripbora.security.CommunityApiSecurity;
 import com.tripbora.security.DiaryApiSecurity;
@@ -133,6 +134,9 @@ public class SecurityConfig {
                         .requestMatchers(DiaryApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
                         .requestMatchers(AccountApiSecurity.PUBLIC_ROUTES).permitAll()
                         .requestMatchers(AccountApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
+                        .requestMatchers(SupportApiSecurity.PUBLIC_READS).permitAll()
+                        .requestMatchers(SupportApiSecurity.MEMBER_ROUTES).access(CourseMemberApiSecurity.memberSession())
+                        .requestMatchers(SupportApiSecurity.API_ROUTES).denyAll()
                         .requestMatchers(PublicCourseCatalogController.API_PREFIX,
                                 PublicCourseCatalogController.API_PREFIX + "/**").denyAll()
 
@@ -277,6 +281,7 @@ public class SecurityConfig {
                         .requestMatchers(DestinationCatalogApiSecurity.ADMIN_ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers(AdminCourseApiSecurity.ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers(AdminMemberApiSecurity.ROUTES).access(AdminCourseApiSecurity.adminSession())
+                        .requestMatchers(SupportApiSecurity.ADMIN_ROUTES).access(AdminCourseApiSecurity.adminSession())
                         .requestMatchers("/admin/**").hasRole("ADMIN")
 
                         /* === 로그인한 사용자만 접근 가능한 영역 === */
@@ -326,7 +331,8 @@ public class SecurityConfig {
                                 new OrRequestMatcher(CourseMemberApiSecurity.MEMBER_ROUTES, AdminCourseApiSecurity.ROUTES,
                                         TravelPlanApiSecurity.MEMBERS, DestinationCatalogApiSecurity.ADMIN_ROUTES,
                                         TravelInfoApiSecurity.ADMIN_ROUTES, CommunityApiSecurity.PROTECTED_ROUTES,
-                                        DiaryApiSecurity.ROUTES, AccountApiSecurity.ROUTES, AdminMemberApiSecurity.ROUTES))
+                                        DiaryApiSecurity.ROUTES, AccountApiSecurity.ROUTES, AdminMemberApiSecurity.ROUTES,
+                                        SupportApiSecurity.ROUTES))
                         .authenticationEntryPoint((request, response, authException) -> {
                             if (CourseMemberApiSecurity.respondIfMatched(request, response,
                                     CourseMemberApiSecurity.Rejection.UNAUTHENTICATED)) {
@@ -356,7 +362,7 @@ public class SecurityConfig {
             return AccountApiSecurity.accessDenied(request, denied);
         }
         if (CommunityApiSecurity.PROTECTED_ROUTES.matches(request) || DiaryApiSecurity.ROUTES.matches(request)
-                || AdminMemberApiSecurity.ROUTES.matches(request)) {
+                || AdminMemberApiSecurity.ROUTES.matches(request) || SupportApiSecurity.ROUTES.matches(request)) {
             return CommunityApiSecurity.accessDenied(denied);
         }
         if (TravelPlanApiSecurity.MEMBERS.matches(request)) {

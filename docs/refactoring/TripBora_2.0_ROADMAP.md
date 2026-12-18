@@ -322,6 +322,13 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] Java 컴파일과 관리자 권한·CSRF·로그인 복귀·상태 전이 집중 테스트 158건을 통과했다. 전체 Java 8,729건의 실패 135건과 건너뜀 3건은 기준선과 일치하고 신규 실패는 0건이다. [검증 기록](phase05-admin-member-operations-api.adoc#admin-member-verification)
 - [ ] 격리 DEV의 실제 DB 잠금·트랜잭션과 브라우저 검증을 수행한다. 신규 REST의 브라우저 연동과 화면 동등성은 Phase 08에서 확인한다. [후속 검증 범위](phase05-admin-member-operations-api.adoc#admin-member-verification)
 
+#### 고객지원 도메인 전환
+
+- [x] 공개 공지·FAQ, 회원 1:1 문의, 관리자 공지·FAQ·카테고리 및 문의 답변을 신규 v1 연산 27개로 제공한다. 누적 OpenAPI 연산은 222개다. [전환 대응표](phase05-support-api.adoc) · [OpenAPI](phase04-openapi.json)
+- [x] Java 컴파일과 신규 MockMvc 16건을 통과했다. 집중 테스트 233건에서 기존 실패 2건을 재현했다. 최종 전체 Java 8,745건의 실패 135건과 건너뜀 3건은 기준선과 일치하며 신규 실패는 0건이다. [검증 기록](phase05-support-api.adoc#support-verification)
+- [ ] 격리 DEV의 실데이터·동시 처리·DB 롤백과 Phase 08의 실제 브라우저 연동을 검증한다. [후속 검증 범위](phase05-support-api.adoc#support-verification)
+- [ ] 탐색·추천 및 홈 조합, 외부 자료 가져오기, 공통 운영 경계의 기존 JSON 재사용과 추가 전환 범위를 정리한다. [남은 도메인과 현행 계약](phase05-support-api.adoc#support-remaining)
+
 ### Phase 06 — 모듈러 모놀리스 전환 (API 계약 유지)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선

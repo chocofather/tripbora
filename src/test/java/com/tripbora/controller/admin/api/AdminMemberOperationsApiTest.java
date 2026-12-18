@@ -357,7 +357,7 @@ class AdminMemberOperationsApiTest {
             }
         });
         assertThat(spring).hasSize(8).isEqualTo(declared);
-        assertThat(operationIds).hasSize(195);
+        assertThat(operationIds).hasSize(222);
     }
 
     private void stubRelease(SanctionReleaseVia via, String reason) {

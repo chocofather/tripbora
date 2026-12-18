@@ -1,0 +1,93 @@
+= Phase 05 고객지원 REST API
+
+기준 브랜치는 `refactor/tripbora-2.0`, 기준 커밋은 `d9b91c1b`다. 작업 시작 시 Git 작업 트리는 깨끗했고 OpenAPI 연산은 195개였다. link:phase04-architecture.adoc[승인된 아키텍처]의 고객지원 경계는 공지·FAQ·1:1 문의를 소유하며 회원 세션과 관리자 권한을 `identity`에서 재사용한다.
+
+[[support-remaining]]
+== 대상 선정과 남은 범위
+
+ROADMAP의 전환 기록, 대응표 8개, 기존 OpenAPI와 실제 Controller를 함께 대조했다. 코스, 여행계획, 여행지·기준정보, 여행정보·축제·행사, 커뮤니티·리뷰, 여행일기, 회원·계정·마이페이지, 관리자 회원 운영은 신규 v1 또는 각 표의 재사용 계약이 있다. 기존 공지·FAQ·1:1 문의는 사용자와 관리자 화면에 있지만 기존 OpenAPI에 대응 연산이 없었다. 앞서 전환한 회원·관리자 경계를 이용해 독립적인 업무 도메인 하나로 검증할 수 있어 고객지원을 먼저 전환한다.
+
+[cols="1,3",options="header"]
+|===
+| 남은 도메인·경계 | 확인한 현행 계약과 남은 작업
+
+| 탐색·추천과 홈 조합 (`discovery`)
+| `GlobalSearchController`의 `/search`와 `HomeController`의 `/`는 MVC 조합이다. `/api/search`, `/api/search/regions`, `/api/random-recommend`, `/api/season-destinations`, `/api/popular-destinations/**`의 기존 JSON을 재사용한다. 통합 검색 결과와 홈 데이터 중 새 소비자에 아직 계약이 없는 조회를 조사해 연결한다.
+
+| 외부 자료 가져오기 (`ingestion`)
+| 카탈로그·여행정보 문서가 KTO·Wikidata·Pixabay와 여행지 JSON 가져오기의 검색·미리보기·등록·작업 상태 등 기존 관리자 JSON을 재사용한다. 기존 진입점을 그대로 활용할 수 있는 범위와 별도 계약이 필요한 공급자 작업을 정리한다.
+
+| 공통 운영 화면과 유지보수
+| `AdminController`의 운영 대시보드 조합과 `AdminDestinationThumbnailCleanupController`의 파일 정리 폼이 남아 있다. 화면 조합, 승인과 파일 동작을 별도 검토하고 기존 운영 경로를 유지한다.
+|===
+
+`PolicyController`의 이용약관·개인정보 처리방침 본문은 회원 v1의 가입 정책 API가 같은 `SignupPolicyService`에서 제공한다. 내 동의는 회원 v1, 리뷰 사진 약관은 기존 `/review-photo-terms` JSON을 재사용한다. 기존 전환 문서가 재사용하도록 지정한 STOMP·채팅, 언어 쿠키, 로그인·OAuth, 이의제기 제출, 파일 업로드, 여행일기 PDF 경로도 해당 기능의 계약으로 유지한다.
+
+== 전환 대응표
+
+`P`는 `/api/v1/support`, `A`는 `/admin/api/v1`이다. 표의 `{id}`는 각 리소스의 기존 ID다.
+
+[cols="1,2,2,3",options="header"]
+|===
+| 기능 | 기존 화면 및 요청 | REST | 재사용하는 업무 계약
+
+| 공개 공지 목록·상세
+| GET `/support/notices`, `/support/notices/{id}`
+| GET `P/notices`, `P/notices/{id}`
+| `NoticeService`와 `NoticeMapper`의 상단 고정·정렬·10건 페이지·조회수·언어 대체, 기존 HTML 정화를 재사용한다. 공개 상세 GET의 조회수 부수 효과와 관리자 편집 조회의 조회수 비변경을 보존한다.
+
+| 공개 FAQ
+| GET `/support/faq`
+| GET `P/faqs`
+| `FaqService`의 공개 목록·번역·배지·카테고리 순서와 MVC가 공유하는 필터 선택을 사용한다. 해당 카테고리가 없으면 전체를 표시한다.
+
+| 내 문의 조회·작성
+| GET/POST `/support/inquiries`, GET `/support/inquiries/{id}`
+| GET/POST `P/inquiries`, GET `P/inquiries/{id}`
+| `InquiryService`의 회원 ID 한정 목록·상세, 답변과 신규 문의의 답변 대기 상태를 사용한다. 작성 고객 ID는 세션에서 읽는다.
+
+| 내 문의 편집·삭제
+| GET/POST `/support/inquiries/{id}/edit`, POST `/support/inquiries/{id}/delete`
+| GET `P/inquiries/{id}/edit`, PUT/DELETE `P/inquiries/{id}`
+| 기존 소유권과 답변 대기 상태 조건을 적용한다. 타인 요청은 없는 대상과 같은 404를 반환하고, 편집 상태 충돌은 409, 삭제 불가 상태는 기존과 같이 404다.
+
+| 관리자 공지
+| `/admin/notices` 목록·등록, `/{id}/edit`, `/{id}/delete`
+| GET/POST `A/notices`, GET/PUT/DELETE `A/notices/{id}`
+| 기존 원문, 번역 탭, 상단 고정, Quill 본문 정화, 동일 트랜잭션의 원문·번역 저장을 사용한다. 별도 에디터 이미지 업로드는 `POST /api/upload/editor-image`를 재사용한다.
+
+| 관리자 FAQ
+| `/admin/faqs` 목록·등록, `/{id}/edit`, `/{id}/delete`
+| GET/POST `A/faqs`, GET/PUT/DELETE `A/faqs/{id}`
+| 기존 공개 여부·노출 순서·카테고리·원문 및 언어별 부분 번역을 사용한다. 공개 목록은 계속 공개 상태인 질문만 반환한다.
+
+| 관리자 FAQ 카테고리
+| `/admin/faq-categories` 목록·등록, `/edit/{id}`, `/{id}/delete`
+| GET/POST `A/faq-categories`, GET/PUT/DELETE `A/faq-categories/{id}`
+| `FaqCategoryService`의 번역 검증·중복 이름·사용 중 삭제 차단과 기존 외래 키 정책을 사용한다.
+
+| 관리자 문의·답변
+| GET `/admin/inquiries`, GET `/{id}`, POST `/{id}/answer`
+| GET `A/inquiries`, GET `A/inquiries/{id}`, PUT `A/inquiries/{id}/answer`
+| 기존 20건 페이지·접수/답변 상태 필터, 문의 행 잠금, 답변 작성·수정과 문의 상태 갱신을 사용한다. 관리자 답변 작성자 ID는 세션으로 결정한다.
+|===
+
+신규 REST 연산은 공개 3개, 회원 문의 6개, 관리자 18개로 총 27개다. link:phase04-openapi.json[OpenAPI 0.5.7]의 누적 연산은 222개다. 기존 MVC URL, Thymeleaf 폼·리다이렉트, 템플릿·CSS·JavaScript·SEO를 유지한다. 관리자 화면의 신규·수정 폼은 기존 MVC가 렌더링하며 REST 소비자는 업무 필드, 번역 슬롯, 카테고리 목록을 각각 조회한다. 관리자 대시보드 및 문의 보존기간·회원 탈퇴에 따른 정리는 기존 서비스와 배치를 계속 사용한다.
+
+== 보안·데이터 경계
+
+* 공개 공지·FAQ는 GET만 허용한다. 개인 문의에는 회원 ID가 있는 Spring 세션, 관리자 기능에는 같은 세션과 `ROLE_ADMIN`이 필요하다. 변경에는 기존 CSRF가 필요하다. 새 JSON 경로는 로그인 복귀 대상으로 저장하지 않으며 회원 격리·탈퇴 유예·이메일 미등록 정책은 기존 필터가 적용한다.
+* 답변과 문의 내용은 일반 텍스트다. 내 문의 응답은 내부 사용자 ID와 운영용 작성자 정보를 포함하지 않으며, 관리자 문의에는 기존 화면에 표시된 작성자 이름을 포함한다. 응답은 `no-store, private`를 사용한다. 공개 조회는 기존 언어 협상과 원문 대체를 적용한다.
+* 공지와 FAQ 입력은 상단 고정·공개 여부를 명시한다. 번역에서 보내지 않은 언어는 보존하며, 보낸 언어의 값을 모두 비우면 해당 언어만 지운다. 본문과 번역 검증·콘텐츠 정화·잠금·파일 및 DB 정책은 기존 서비스가 담당한다.
+* 생성은 `201`과 문자열 ID·`Location`, 성공한 수정·삭제는 `204`를 반환한다. 입력 오류, 인증·인가, 대상 없음과 상태 충돌을 JSON Problem으로 응답한다.
+
+[[support-verification]]
+== 검증 기록
+
+* Windows에서 Java 17.0.20.1, Gradle 8.13, Node 24.19.0을 사용했다. 기준 커밋의 전체 Java 회귀는 8,729건 중 실패 135건·건너뜀 3건이다. 변경 전 고객지원 집중 테스트 196건의 실패 2건은 기준선의 `AdminNoticeControllerTest.adminCanOpenListAndFormWithQuill`, `NoticeControllerTest.guestCanOpenNoticeListWithPinnedRowsAndPagination`와 일치한다.
+* 최종 `gradlew.bat compileJava`가 통과했다. 고객지원·보안·관리자 회원 집중 테스트 233건 중 231건이 통과했고 기존 공지 화면 실패 2건만 재현됐다. 신규 MockMvc 16건을 통과했다. 실제 Security Filter Chain, 쿠키 언어 협상, Jsoup 정화, 소유권·문의 상태·DB 호출 순서와 27개 Spring 매핑을 검증했다.
+* OpenAPI의 기존 195개 경로 연산·구성요소는 기준 커밋과 일치하고 연산 ID 222개는 고유하다. 첫 전체 회귀에서 기존 관리자 회원 계약 테스트의 전체 연산 수 기대값 195를 확인해 계약 추가분을 포함한 222로 갱신했다. 관리자 회원의 8개 매핑·권한 검증은 유지한다. 변경하지 않은 FAQ 가로 스크롤과 공지 Quill 초기화 스크립트의 Node 구문 검사 및 DOM 모형 검증을 통과했다.
+* 기대값 갱신 후 전체 회귀에서는 기존 실패 135건 외에 `CommonsPhotoImportServiceTest.rateLimitedDownloadCleansTheOtherFileAndIsReportedAsATemporaryLimit`가 한 번 실패했다. 해당 코드는 이번 작업 범위에서 변경되지 않았고 link:phase05-course-api.adoc[코스 도메인 기준선]에서 같은 단언 실패가 기준 코드 반복 실행 120회 중 20회 재현됐다. 동일 조건의 최종 전체 회귀에서 이 테스트는 통과했다.
+* 최종 `gradlew.bat test --offline` 결과는 8,745건 중 통과 8,607건, 기존 실패 135건, 건너뜀 3건이다. `build/test-results/test`의 실패 테스트 식별자(클래스와 메서드)를 기준선과 대조했다. 실패 목록은 같고 신규 실패는 0건이다.
+* 승인된 격리 DEV에서 실제 공지·FAQ 번역과 노출, 문의 소유권, 답변·편집 경합 및 커밋·롤백을 대표 표본으로 확인한다. 실제 저장·삭제·파일·파기 작업은 해당 검증 승인 뒤 수행한다.
+* Phase 08에서 실제 브라우저의 공지 Quill·첨부, FAQ 카테고리 전환, 사용자·관리자 문의 화면과 세션·CSRF 전달을 비교한다. 실제 DB와 브라우저 연동은 자동 테스트와 별도로 판정한다.

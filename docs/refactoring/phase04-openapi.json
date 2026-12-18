@@ -1,11 +1,13 @@
 {
   "openapi": "3.1.2",
   "info": {
-    "title": "TripBora — 코스·여행계획·여행지·여행정보·커뮤니티·여행일기·회원·관리자 회원 운영 API 계약",
-    "version": "0.5.6",
-    "description": "Phase 05 코스·여행계획·여행지 카탈로그·여행정보·축제·행사·커뮤니티·리뷰·여행일기·회원·관리자 회원 운영 API 계약이다. 기존 HTTP와 STOMP 재사용 범위는 해당 도메인 문서에 기록한다."
+    "title": "TripBora — 코스·여행계획·여행지·여행정보·커뮤니티·여행일기·회원·관리자 회원 운영·고객지원 API 계약",
+    "version": "0.5.7",
+    "description": "Phase 05 코스·여행계획·여행지 카탈로그·여행정보·축제·행사·커뮤니티·리뷰·여행일기·회원·관리자 회원 운영·고객지원 API 계약이다. 기존 HTTP와 STOMP 재사용 범위는 해당 도메인 문서에 기록한다."
   },
   "tags": [
+    {"name":"Support","description":"공개 공지·FAQ와 회원 본인의 1:1 문의"},
+    {"name":"AdminSupport","description":"ADMIN 공지·FAQ·카테고리·문의 답변"},
     {"name":"AdminMembers","description":"ADMIN 회원 조회·이용제한·이의제기 처리"},
     {"name":"Accounts","description":"회원·계정·마이페이지"},
     {"name":"Diaries","description":"회원 여행일기와 표지 라이브러리"},
@@ -23,6 +25,259 @@
     {"name": "TravelPlans", "description": "여행계획과 일정, 참여자 및 초대"}
   ],
   "paths": {
+    "/api/v1/support/notices": {
+      "get": {
+        "operationId": "listSupportNotices",
+        "tags": ["Support"],
+        "summary": "공개 공지 목록",
+        "description": "상단 고정 우선과 기존 최신순 정렬, 10건 단위 페이지 및 언어 대체 정책을 적용한다.",
+        "security": [],
+        "parameters": [{"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647,"default":1}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1NoticePage"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/api/v1/support/notices/{noticeId}": {
+      "get": {
+        "operationId": "readSupportNotice",
+        "tags": ["Support"],
+        "summary": "공개 공지 상세",
+        "description": "기존 상세 방문과 같이 조회수를 한 번 증가시킨 후 내용을 읽는다. 원문과 번역 본문에는 기존 정화 정책을 적용한다.",
+        "security": [],
+        "parameters": [{"name":"noticeId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1NoticeDetail"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/api/v1/support/faqs": {
+      "get": {
+        "operationId": "listSupportFaqs",
+        "tags": ["Support"],
+        "summary": "공개 FAQ와 카테고리",
+        "description": "공개 질문만 노출 순서대로 돌려준다. 없거나 잘못된 카테고리 값은 기존 화면과 같이 전체로 처리한다.",
+        "security": [],
+        "parameters": [{"name":"category","in":"query","schema":{"type":"string"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Content-Language":{"schema":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1FaqBrowse"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/api/v1/support/inquiries": {
+      "get": {
+        "operationId": "listMySupportInquiries",
+        "tags": ["Support"],
+        "summary": "내 1:1 문의 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647,"default":1}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1InquiryPage"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "post": {
+        "operationId": "createMySupportInquiry",
+        "tags": ["Support"],
+        "summary": "1:1 문의 작성",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1InquiryForm"}}}},
+        "responses": {"201":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1Created"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/api/v1/support/inquiries/{inquiryId}": {
+      "get": {
+        "operationId": "readMySupportInquiry",
+        "tags": ["Support"],
+        "summary": "내 문의와 답변 상세",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"inquiryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1InquiryDetail"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "put": {
+        "operationId": "updateMySupportInquiry",
+        "tags": ["Support"],
+        "summary": "답변 대기 중인 내 문의 수정",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "parameters": [{"name":"inquiryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1InquiryForm"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"409":{"description":"문의 상태 또는 사용 중인 카테고리 충돌 (INQUIRY_STATE_CONFLICT, FAQ_CATEGORY_IN_USE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "delete": {
+        "operationId": "deleteMySupportInquiry",
+        "tags": ["Support"],
+        "summary": "답변 대기 중인 내 문의 삭제",
+        "description": "없는 문의·타인의 문의·답변 대기 상태가 아닌 문의 삭제는 기존 정책에 따라 404다.",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "parameters": [{"name":"inquiryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/api/v1/support/inquiries/{inquiryId}/edit": {
+      "get": {
+        "operationId": "readMySupportInquiryEdit",
+        "tags": ["Support"],
+        "summary": "내 문의 편집값 확인",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"inquiryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1InquiryForm"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"409":{"description":"문의 상태 또는 사용 중인 카테고리 충돌 (INQUIRY_STATE_CONFLICT, FAQ_CATEGORY_IN_USE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/notices": {
+      "get": {
+        "operationId": "listAdminSupportNotices",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 공지사항 목록",
+        "security": [{"WebSession":[]}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/SupportV1AdminNoticeItem"}}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "post": {
+        "operationId": "createAdminSupportNotice",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 공지사항 등록",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1NoticeInput"}}}},
+        "responses": {"201":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1Created"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/notices/{noticeId}": {
+      "get": {
+        "operationId": "readAdminSupportNotice",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 공지사항 원문과 번역 조회",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"noticeId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1NoticeForm"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "put": {
+        "operationId": "updateAdminSupportNotice",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 공지사항 수정",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "parameters": [{"name":"noticeId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1NoticeInput"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "delete": {
+        "operationId": "deleteAdminSupportNotice",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 공지사항 삭제",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "parameters": [{"name":"noticeId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/faqs": {
+      "get": {
+        "operationId": "listAdminSupportFaqs",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 FAQ 목록",
+        "security": [{"WebSession":[]}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/SupportV1AdminFaqItem"}}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "post": {
+        "operationId": "createAdminSupportFaq",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 FAQ 등록",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1FaqInput"}}}},
+        "responses": {"201":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1Created"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/faqs/{faqId}": {
+      "get": {
+        "operationId": "readAdminSupportFaq",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 FAQ 원문과 번역 조회",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"faqId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1FaqForm"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "put": {
+        "operationId": "updateAdminSupportFaq",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 FAQ 수정",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "parameters": [{"name":"faqId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1FaqInput"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "delete": {
+        "operationId": "deleteAdminSupportFaq",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 FAQ 삭제",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "parameters": [{"name":"faqId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/faq-categories": {
+      "get": {
+        "operationId": "listAdminSupportFaqCategorys",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 FAQ 카테고리 목록",
+        "security": [{"WebSession":[]}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"type":"array","items":{"$ref":"#/components/schemas/SupportV1CategoryItem"}}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "post": {
+        "operationId": "createAdminSupportFaqCategory",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 FAQ 카테고리 등록",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1CategoryInput"}}}},
+        "responses": {"201":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"},"Location":{"schema":{"type":"string"}}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1Created"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/faq-categories/{categoryId}": {
+      "get": {
+        "operationId": "readAdminSupportFaqCategory",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 FAQ 카테고리 원문과 번역 조회",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"categoryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1CategoryForm"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "put": {
+        "operationId": "updateAdminSupportFaqCategory",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 FAQ 카테고리 수정",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "parameters": [{"name":"categoryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1CategoryInput"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      },
+      "delete": {
+        "operationId": "deleteAdminSupportFaqCategory",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 FAQ 카테고리 삭제",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "parameters": [{"name":"categoryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"409":{"description":"문의 상태 또는 사용 중인 카테고리 충돌 (INQUIRY_STATE_CONFLICT, FAQ_CATEGORY_IN_USE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/inquiries": {
+      "get": {
+        "operationId": "listAdminSupportInquiries",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 문의 목록",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"page","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647,"default":1}},{"name":"status","in":"query","schema":{"type":"string","enum":["ALL","PENDING","ANSWERED"],"default":"ALL"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1AdminInquiryPage"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/inquiries/{inquiryId}": {
+      "get": {
+        "operationId": "readAdminSupportInquiry",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 문의와 답변 상세",
+        "security": [{"WebSession":[]}],
+        "parameters": [{"name":"inquiryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "responses": {"200":{"description":"성공","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1AdminInquiryDetail"}}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
+    "/admin/api/v1/inquiries/{inquiryId}/answer": {
+      "put": {
+        "operationId": "saveAdminSupportInquiryAnswer",
+        "tags": ["AdminSupport"],
+        "summary": "관리자 답변 등록·수정",
+        "description": "기존 문의 잠금·답변 저장·ANSWERED 상태 전이를 한 트랜잭션에서 수행한다.",
+        "security": [{"WebSession":[],"SupportCsrf":[]}],
+        "parameters": [{"name":"inquiryId","in":"path","required":true,"schema":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SupportV1AnswerInput"}}}},
+        "responses": {"204":{"description":"처리 완료","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}}},"400":{"description":"잘못된 입력 (INVALID_INPUT)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"401":{"description":"웹 세션 필요 (UNAUTHENTICATED)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"403":{"description":"권한, 계정 상태 또는 CSRF 검증으로 차단","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"404":{"description":"조회하거나 변경할 수 있는 대상 없음 (NOT_FOUND)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"409":{"description":"문의 상태 또는 사용 중인 카테고리 충돌 (INQUIRY_STATE_CONFLICT, FAQ_CATEGORY_IN_USE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"415":{"description":"지원하지 않는 본문 형식 (UNSUPPORTED_MEDIA_TYPE)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}},"500":{"description":"서버 오류 (INTERNAL_ERROR)","headers":{"Cache-Control":{"$ref":"#/components/headers/PrivateNoStore"}},"content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/SupportV1Problem"}}}}}
+      }
+    },
     "/admin/api/v1/users": {
       "get": {
         "operationId": "listAdminUsers",
@@ -6101,6 +6356,39 @@
   },
   "components": {
     "schemas": {
+      "SupportV1Problem": {"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"status":{"type":"integer"},"code":{"type":"string"},"violations":{"type":"array","items":{"type":"object","properties":{"field":{"type":"string"},"code":{"type":"string"}},"required":["field","code"],"additionalProperties":false}}},"required":["type","title","status","code"],"additionalProperties":false},
+      "SupportV1Created": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"}},"required":["id"],"additionalProperties":false},
+      "SupportV1Paging": {"type":"object","properties":{"page":{"type":"integer","minimum":1},"pageSize":{"type":"integer","enum":[10,20]},"totalItems":{"type":"integer","minimum":0},"totalPages":{"type":"integer","minimum":0}},"required":["page","pageSize","totalItems","totalPages"],"additionalProperties":false},
+      "SupportV1NoticePage": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/SupportV1NoticeItem"}},"paging":{"$ref":"#/components/schemas/SupportV1Paging"}},"required":["items","paging"],"additionalProperties":false},
+      "SupportV1NoticeItem": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"title":{"type":"string"},"pinned":{"type":"boolean"},"views":{"type":"integer","minimum":0},"createdAt":{"type":"string","format":"date-time"}},"required":["id","title","pinned","views","createdAt"],"additionalProperties":false},
+      "SupportV1AdminNoticeItem": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"title":{"type":"string"},"pinned":{"type":"boolean"},"views":{"type":"integer","minimum":0},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}},"required":["id","title","pinned","views","createdAt","updatedAt"],"additionalProperties":false},
+      "SupportV1NoticeDetail": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"title":{"type":"string"},"content":{"type":"string","description":"기존 공지 HTML 정화 정책을 적용하는 본문"},"views":{"type":"integer","minimum":0},"createdAt":{"type":"string","format":"date-time"}},"required":["id","title","content","views","createdAt"],"additionalProperties":false},
+      "SupportV1NoticeTranslation": {"type":"object","properties":{"languageCode":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]},"title":{"anyOf":[{"type":"string"},{"type":"null"}]},"content":{"anyOf":[{"type":"string","description":"기존 공지 HTML 정화 정책을 적용하는 본문"},{"type":"null"}]}},"required":["languageCode"],"additionalProperties":false},
+      "SupportV1NoticeTranslationInput": {"type":"object","properties":{"languageCode":{"anyOf":[{"type":"string"},{"type":"null"}]},"title":{"anyOf":[{"type":"string"},{"type":"null"}]},"content":{"anyOf":[{"type":"string","description":"기존 공지 HTML 정화 정책을 적용하는 본문"},{"type":"null"}]}},"required":[],"additionalProperties":false},
+      "SupportV1NoticeForm": {"type":"object","properties":{"title":{"type":"string"},"content":{"type":"string","description":"기존 공지 HTML 정화 정책을 적용하는 본문"},"pinned":{"type":"boolean"},"translations":{"type":"array","items":{"$ref":"#/components/schemas/SupportV1NoticeTranslation"}}},"required":["title","content","pinned","translations"],"additionalProperties":false},
+      "SupportV1NoticeInput": {"type":"object","properties":{"title":{"type":"string","description":"공백 제거 후 1~255자"},"content":{"type":"string","description":"기존 공지 HTML 정화 정책을 적용하는 본문"},"pinned":{"type":"boolean"},"translations":{"anyOf":[{"type":"array","items":{"anyOf":[{"$ref":"#/components/schemas/SupportV1NoticeTranslationInput"},{"type":"null"}]}},{"type":"null"}],"description":"생략·null·빈 배열은 기존 번역을 유지한다. 보낸 슬롯의 번역 값을 모두 비우면 해당 언어만 삭제한다. 중복 언어는 첫 슬롯을 적용하고 한국어 슬롯과 지원하지 않는 언어는 원문에 영향을 주지 않는다."}},"required":["title","content","pinned"],"additionalProperties":false},
+      "SupportV1FaqItem": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"question":{"type":"string"},"answer":{"type":"string"},"categoryId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},{"type":"null"}]},"categoryName":{"anyOf":[{"type":"string"},{"type":"null"}]},"categoryBadge":{"type":"string"}},"required":["id","question","answer","categoryId","categoryName","categoryBadge"],"additionalProperties":false},
+      "SupportV1FaqFilter": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"name":{"type":"string"}},"required":["id","name"],"additionalProperties":false},
+      "SupportV1FaqBrowse": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/SupportV1FaqItem"}},"categories":{"type":"array","items":{"$ref":"#/components/schemas/SupportV1FaqFilter"}},"selectedCategoryId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},{"type":"null"}]},"hasPublicFaqs":{"type":"boolean"}},"required":["items","categories","selectedCategoryId","hasPublicFaqs"],"additionalProperties":false},
+      "SupportV1AdminFaqItem": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"question":{"type":"string"},"categoryId":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},{"type":"null"}]},"categoryName":{"anyOf":[{"type":"string"},{"type":"null"}]},"orderIndex":{"anyOf":[{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},{"type":"null"}]},"visible":{"type":"boolean"}},"required":["id","question","categoryId","categoryName","orderIndex","visible"],"additionalProperties":false},
+      "SupportV1FaqTranslation": {"type":"object","properties":{"languageCode":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]},"question":{"anyOf":[{"type":"string"},{"type":"null"}]},"answer":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["languageCode"],"additionalProperties":false},
+      "SupportV1FaqTranslationInput": {"type":"object","properties":{"languageCode":{"anyOf":[{"type":"string"},{"type":"null"}]},"question":{"anyOf":[{"type":"string"},{"type":"null"}]},"answer":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":[],"additionalProperties":false},
+      "SupportV1FaqForm": {"type":"object","properties":{"categoryId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"question":{"type":"string"},"answer":{"type":"string"},"orderIndex":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"visible":{"type":"boolean"},"translations":{"type":"array","items":{"$ref":"#/components/schemas/SupportV1FaqTranslation"}}},"required":["categoryId","question","answer","orderIndex","visible","translations"],"additionalProperties":false},
+      "SupportV1FaqInput": {"type":"object","properties":{"categoryId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"question":{"type":"string","description":"공백 제거 후 1~255자"},"answer":{"type":"string"},"orderIndex":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"visible":{"type":"boolean"},"translations":{"anyOf":[{"type":"array","items":{"anyOf":[{"$ref":"#/components/schemas/SupportV1FaqTranslationInput"},{"type":"null"}]}},{"type":"null"}],"description":"생략·null·빈 배열은 기존 번역을 유지한다. 보낸 슬롯의 번역 값을 모두 비우면 해당 언어만 삭제한다. 중복 언어는 첫 슬롯을 적용하고 한국어 슬롯과 지원하지 않는 언어는 원문에 영향을 주지 않는다."}},"required":["categoryId","question","answer","orderIndex","visible"],"additionalProperties":false},
+      "SupportV1CategoryItem": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"categoryName":{"type":"string"},"faqCount":{"type":"integer","minimum":0}},"required":["id","categoryName","faqCount"],"additionalProperties":false},
+      "SupportV1CategoryTranslation": {"type":"object","properties":{"languageCode":{"type":"string","enum":["ko","en","ja","zh-CN","zh-TW"]},"categoryName":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["languageCode"],"additionalProperties":false},
+      "SupportV1CategoryTranslationInput": {"type":"object","properties":{"languageCode":{"anyOf":[{"type":"string"},{"type":"null"}]},"categoryName":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":[],"additionalProperties":false},
+      "SupportV1CategoryForm": {"type":"object","properties":{"categoryName":{"type":"string"},"translations":{"type":"array","items":{"$ref":"#/components/schemas/SupportV1CategoryTranslation"}}},"required":["categoryName","translations"],"additionalProperties":false},
+      "SupportV1CategoryInput": {"type":"object","properties":{"categoryName":{"type":"string","description":"공백 제거 후 1~100자"},"translations":{"anyOf":[{"type":"array","items":{"anyOf":[{"$ref":"#/components/schemas/SupportV1CategoryTranslationInput"},{"type":"null"}]}},{"type":"null"}],"description":"생략·null·빈 배열은 기존 번역을 유지한다. 보낸 슬롯의 번역 값을 모두 비우면 해당 언어만 삭제한다. 중복 언어는 첫 슬롯을 적용하고 한국어 슬롯과 지원하지 않는 언어는 원문에 영향을 주지 않는다."}},"required":["categoryName"],"additionalProperties":false},
+      "SupportV1InquiryForm": {"type":"object","properties":{"inquiryType":{"type":"string","enum":["ACCOUNT","TRAVEL_INFO","COMMUNITY","ERROR","OTHER"]},"subject":{"type":"string","description":"공백 제거 후 1~255자"},"content":{"type":"string","description":"공백 제거 후 1~5000자, 일반 텍스트"}},"required":["inquiryType","subject","content"],"additionalProperties":false},
+      "SupportV1InquiryItem": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"inquiryType":{"type":"string","enum":["ACCOUNT","TRAVEL_INFO","COMMUNITY","ERROR","OTHER"]},"subject":{"type":"string"},"status":{"type":"string","enum":["PENDING","IN_PROGRESS","ANSWERED","CANCELLED"]},"createdAt":{"type":"string","format":"date-time"}},"required":["id","inquiryType","subject","status","createdAt"],"additionalProperties":false},
+      "SupportV1InquiryDetail": {"type":"object","properties":{"id":{"type":"string","pattern":"^[1-9][0-9]{0,18}$","description":"Java long 범위의 양의 정수 문자열"},"inquiryType":{"type":"string","enum":["ACCOUNT","TRAVEL_INFO","COMMUNITY","ERROR","OTHER"]},"subject":{"type":"string"},"content":{"type":"string"},"status":{"type":"string","enum":["PENDING","IN_PROGRESS","ANSWERED","CANCELLED"]},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"answer":{"anyOf":[{"$ref":"#/components/schemas/SupportV1Answer"},{"type":"null"}]}},"required":["id","inquiryType","subject","content","status","createdAt","updatedAt","answer"],"additionalProperties":false},
+      "SupportV1InquiryPage": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/SupportV1InquiryItem"}},"paging":{"$ref":"#/components/schemas/SupportV1Paging"}},"required":["items","paging"],"additionalProperties":false},
+      "SupportV1Answer": {"type":"object","properties":{"content":{"type":"string"},"createdAt":{"type":"string","format":"date-time"},"updatedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}},"required":["content","createdAt","updatedAt"],"additionalProperties":false},
+      "SupportV1AnswerInput": {"type":"object","properties":{"content":{"type":"string","description":"공백 제거 후 1~5000자, 일반 텍스트"}},"required":["content"],"additionalProperties":false},
+      "SupportV1AdminInquiryItem": {"type":"object","properties":{"inquiry":{"$ref":"#/components/schemas/SupportV1InquiryItem"},"userDisplayName":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["inquiry","userDisplayName"],"additionalProperties":false},
+      "SupportV1AdminInquiryDetail": {"type":"object","properties":{"inquiry":{"$ref":"#/components/schemas/SupportV1InquiryDetail"},"userDisplayName":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["inquiry","userDisplayName"],"additionalProperties":false},
+      "SupportV1AdminInquiryPage": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/SupportV1AdminInquiryItem"}},"paging":{"$ref":"#/components/schemas/SupportV1Paging"}},"required":["items","paging"],"additionalProperties":false},
       "AdminMemberV1Problem": {"type":"object","properties":{"type":{"type":"string"},"title":{"type":"string"},"status":{"type":"integer"},"code":{"type":"string"},"violations":{"type":"array","items":{"type":"object","properties":{"field":{"type":"string"},"code":{"type":"string"}},"required":["field","code"],"additionalProperties":false}}},"required":["type","title","status","code"],"additionalProperties":false},
       "AdminMemberV1Paging": {"type":"object","properties":{"page":{"type":"integer","minimum":1},"pageSize":{"type":"integer","const":20},"totalItems":{"type":"integer","minimum":0},"totalPages":{"type":"integer","minimum":0}},"required":["page","pageSize","totalItems","totalPages"],"additionalProperties":false},
       "AdminMemberV1UserPage": {"type":"object","properties":{"items":{"type":"array","items":{"$ref":"#/components/schemas/AdminMemberV1UserItem"}},"paging":{"$ref":"#/components/schemas/AdminMemberV1Paging"}},"required":["items","paging"],"additionalProperties":false},
@@ -10085,6 +10373,7 @@
       }
     },
     "securitySchemes": {
+      "SupportCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"기존 Spring Security 웹 세션의 CSRF 토큰"},
       "AdminMemberCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"기존 Spring Security 관리자 세션에 발급된 CSRF 토큰"},
       "AccountCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"Spring Security가 기존 웹 세션에 발급한 CSRF 토큰"},
       "DiaryCsrf":{"type":"apiKey","in":"header","name":"X-CSRF-TOKEN","description":"기존 세션의 CSRF 토큰"},

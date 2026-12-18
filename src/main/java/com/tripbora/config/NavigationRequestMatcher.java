@@ -3,6 +3,7 @@ package com.tripbora.config;
 import com.tripbora.security.CourseMemberApiSecurity;
 import com.tripbora.security.AdminCourseApiSecurity;
 import com.tripbora.security.AdminMemberApiSecurity;
+import com.tripbora.security.SupportApiSecurity;
 import com.tripbora.security.TravelPlanApiSecurity;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -48,6 +49,7 @@ public class NavigationRequestMatcher implements RequestMatcher {
         String path = pathWithinApplication(request);
         if (EXCLUDED_PATHS.contains(path) || CourseMemberApiSecurity.GET_ROUTES.matches(request)
                 || AdminCourseApiSecurity.ROUTES.matches(request) || AdminMemberApiSecurity.ROUTES.matches(request)
+                || SupportApiSecurity.ROUTES.matches(request)
                 || TravelPlanApiSecurity.ROUTES.matches(request)) {
             return false;
         }

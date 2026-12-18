@@ -78,7 +78,8 @@ public final class CourseMemberApiSecurity {
                 && !CommunityApiSecurity.PROTECTED_ROUTES.matches(request)
                 && !DiaryApiSecurity.ROUTES.matches(request)
                 && !AccountApiSecurity.ROUTES.matches(request)
-                && !AdminMemberApiSecurity.ROUTES.matches(request)) {
+                && !AdminMemberApiSecurity.ROUTES.matches(request)
+                && !SupportApiSecurity.ROUTES.matches(request)) {
             return false;
         }
         respond(response, rejection);

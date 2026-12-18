@@ -51,6 +51,17 @@ public class FaqService {
         return faqMapper.findPublicList();
     }
 
+    /** 존재하지 않거나 표시할 수 없는 카테고리는 전체 FAQ를 선택한다. */
+    public static Long selectPublicCategory(String category, List<FaqCategoryFilterDto> categories) {
+        if (category == null || category.isBlank()) return null;
+        try {
+            Long id = Long.valueOf(category.trim());
+            return categories.stream().anyMatch(filter -> id.equals(filter.id())) ? id : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<FaqCategory> getCategories() {
         return faqMapper.findCategories();

@@ -32,7 +32,7 @@ public class FaqController {
         List<FaqListItemDto> faqs = faqService.getPublicList();
         faqService.localizePublicList(faqs, language);
         List<FaqCategoryFilterDto> categories = faqService.getPublicCategoryFilters(faqs, language);
-        Long selectedCategoryId = selectedCategoryId(category, categories);
+        Long selectedCategoryId = FaqService.selectPublicCategory(category, categories);
 
         model.addAttribute("faqs", selectedCategoryId == null
                 ? faqs
@@ -42,19 +42,6 @@ public class FaqController {
         model.addAttribute("selectedCategoryId", selectedCategoryId);
         model.addAttribute("pageTitle", message("support.faq.pageTitle"));
         return "support/faq";
-    }
-
-    /** 없는 번호나 숫자가 아닌 값은 오류 대신 '전체'로 본다. */
-    private Long selectedCategoryId(String category, List<FaqCategoryFilterDto> categories) {
-        if (category == null || category.isBlank()) {
-            return null;
-        }
-        try {
-            Long id = Long.valueOf(category.trim());
-            return categories.stream().anyMatch(filter -> id.equals(filter.id())) ? id : null;
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 
     /** 화면 문구는 다른 공개 화면과 같은 방식으로 메시지 번들에서 가져온다. */

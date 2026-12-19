@@ -88,6 +88,8 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter-test:3.0.5'
     testImplementation 'org.springframework.security:spring-security-test'
+    // 기존 Mockito와 같은 Byte Buddy로 Phase 06의 컴파일된 타입 참조를 검사한다.
+    testImplementation 'net.bytebuddy:byte-buddy'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     // 페이징

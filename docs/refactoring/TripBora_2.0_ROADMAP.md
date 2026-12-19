@@ -352,10 +352,14 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [ ] 대표 실데이터 CRUD·DB와 파일 롤백·실제 공급자 및 브라우저 통합의 잔여 검증을 수행한다. [완료 조건과 이관](phase05-completion.adoc#phase05-gates)
 
 ### Phase 06 — 모듈러 모놀리스 전환 (API 계약 유지)
+- [x] B0에서 기준 커밋 전체 Java 8,772건과 고정 실패 135건, skip 3건을 대조했다. 같은 Wikimedia 테스트의 Retry-After 간헐 증상은 별도로 기록했다. [B0–B2 검증 결과](phase06-plan.adoc#phase06-b0-b2)
+- [x] B1에서 OpenAPI 233개 연산과 기존 HTTP·STOMP의 매핑 조건을 고정했다. [Phase 06 작업 계획과 결과](phase06-plan.adoc#phase06-b0-b2)
+- [x] B2에서 기존 모듈 경계 위반과 신규 위반을 구분하는 컴파일된 타입 검사를 도입했다. [모듈 경계 예외 목록](../../src/test/resources/phase06/module-boundaries.tsv)
+- [x] B0–B2 전체 회귀 8,777건에서 고정 실패 135건과 skip 3건을 대조했다. 기존 Wikimedia 간헐 실패 1건을 별도로 확인했으며 신규 회귀는 0건이다. [검증 상세](phase06-plan.adoc#phase06-b0-b2)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인
-- [ ] ArchUnit 또는 Spring Modulith 등 적합한 검증 도구로 경계 규칙 자동화
+- [ ] 실제 도메인 이동마다 경계 검사와 예외 목록을 갱신하고 Spring DI·MyBatis XML을 함께 검증
 - [ ] 하나의 애플리케이션으로 운영; MSA로 분리하지 않음
 완료 기준: API 응답·비즈니스 동작 동일, 허용되지 않은 모듈 접근 및 순환 의존성 개선 확인.
 

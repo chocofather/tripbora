@@ -1,0 +1,391 @@
+= Phase 06 모듈러 모놀리스 전환 작업 계획
+
+2026-12-19 · `refactor/tripbora-2.0` · `dd44b7ac` · 제안 단계, 구현 미착수
+
+link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase05-completion.adoc[Phase 05 완료 보고서] · link:phase05-baseline-failures.adoc[기준선 실패 원장]
+
+*첫 승인 후보는 B0–B2와 C1까지다.* 실패 대조와 경계 검사를 먼저 갖추고 공개 코스 목록의 애플리케이션 경계 한 곳을 이동한다. Mapper 이동, 쓰기, 인증 변경은 이 결과를 확인한 뒤 각각 판단한다. 아래 ID는 제안한 검토·커밋 단위이며 Git 반영은 사용자가 수행한다.
+
+== 1. 고정 조건과 작업 방식
+
+* 단일 Spring Boot 3.5.16 앱, Java 17, Gradle, MyBatis XML, MySQL 단일 DB 유지. Gradle 멀티 모듈화·MSA·ORM 전환, 테이블·컬럼·FK·인덱스·migration·SQL 정책 변경, 프론트 전환과 배포는 범위 밖이다.
+* link:phase04-openapi.json[OpenAPI 0.5.10] 233개(115+118)의 경로·메서드·operationId·요청/응답 스키마·enum·null·ID 표현·오류·상태·헤더를 동결한다. 244개 표현별 consumes/produces, JSON·multipart, 정규식·파라미터·잘못된 입력도 비교한다. 기존 MVC·JSON·파일·세션·리다이렉트·STOMP·스케줄도 같은 기준이다.
+* 각 단위는 선행 작업 직후 빌드 가능한 상태에서 시작한다. 먼저 기존 동작을 검사하고 부족하면 특성 테스트만 별도 선행한다. 이후 한 호출 경계, 필요한 모든 호출자·DI·테스트 참조, 해당 예외 목록 축소를 함께 반영한다. 경로 이동과 정책 수정은 분리한다. 표의 ‘각’은 대상별 별개 커밋이다.
+* 위험도는 낮음(테스트·단일 조회), 중간(여러 소비자·바인딩), 높음(로그인·공개 범위·외부 연동·잠금), 최상(삭제·파기·비공개·원자성) 순이다. 선행 ID 외에도 아래 안정화 표에서 해당 경계를 가리는 실패를 먼저 재현·해소하거나 동등한 보호 증거를 확보한다. 필수 검증이 남으면 해당 단위는 미완료다.
+
+== 2. 기준선과 안정화
+
+=== B0에서 고정할 증거
+
+link:phase05-completion.adoc#phase05-baseline[Phase 05 기준 커밋] `431b8636`은 Java 8,762건, 실패 135건, 건너뜀 3건이다. 최종 8,772건 중 통과 8,634, 실패 135, 건너뜀 3, 신규 실패 0이며 Gradle 종료 코드 1이다. 이번에 남아 있는 `build/test-results/test` XML 856개를 읽어 최종 합계와 72개 클래스의 실패 135개 키가 원장과 양방향 일치함을 확인했다. 이 산출물의 생성 커밋은 XML만으로 확정하지 않는다. 현재 분석 환경은 Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Node v24.19.0이다. 새 Gradle·JS·브라우저 실행은 하지 않았다.
+
+B0에서 동일 커밋과 환경으로 전체 회귀를 다시 확보한다. 집중 실행이 XML을 덮기 전에 클래스·메서드(파라미터 포함)·결과·예외 종류·핵심 단언·최초 프로젝트 프레임을 비식별 요약한다. OS/JDK/Node/브라우저·명령·시간대·줄바꿈·링크 생성 가능 여부를 함께 남긴다. 실패가 사라진 수와 새로 생긴 수를 상계하지 않는다. 같은 키의 원인 변경, 누락, 새 skip도 조사한다. 패키지 이동 시 이전·이후 테스트 키를 일대일 대응시키고 승인된 해결 이력만 차감한다.
+
+=== Java 135건의 조사 단위
+
+아래는 원장 기준 상호 배타적인 배정이다. 증상별 교차 집계는 AssertionError 118, AssertionFailedError 5, ArgumentsAreDifferent 1, StringIndexOutOfBoundsException 1, NoSuchFileException 2, FileSystemException 8이다. 예외명만으로 제품 결함 여부를 판정하지 않는다.
+
+[cols="2,4,5",options="header"]
+|===
+| ID 및 건수
+| 범위와 현재 근거
+| 처리 시점·완료 증거
+
+| S1 · 8
+| service.file의 DestinationThumbnailCacheCleanupServiceTest 7(공용 setup 62행), DiaryCoverLibraryPhotoStorageTest 1. Windows 심볼릭 링크 생성 경계
+| 파일·일기 작업 전 링크 생성 가능한 격리 환경에서 임시 원본·캐시와 외부 경로를 사용한다. 외부 읽기·삭제 금지, 원본 보존, 실제 단언 진입 확인. Phase 09에서도 재확인
+
+| S2 · 2
+| service.diary의 DiaryStickerCatalogTest 21·36행. `docs/db/diary_sticker_catalog_migration.sql` 누락
+| 일기 경로 이동 전 출처·버전과 기존 키·이미지·반복 조각 증거를 확인한다. 근거가 없으면 미해결 유지. 임의 SQL 생성·실행 금지
+
+| S3 · 2
+| config의 ErrorPageRenderingTest, StaticResourceDeploymentTest 각 1
+| 공통 web 이동 전 multipart 한계 오류와 해시 경로를 렌더링으로 확인한다. 패키지 이동과 배포 환경 차이 분리
+
+| S4 · 10
+| controller.admin의 여행지 가져오기·번역 4, 스티커 1, KTO 일괄 1, 공지 1, 여행정보 3
+| KTO CSRF를 최우선 확인한다. 나머지는 해당 관리자 폼·번역·구조화 미리보기의 DOM·응답 대조
+
+| S5 · 20
+| controller.diary의 DiaryController 13, CoverDesign 3, CoverLibrary 2, Note/Paper 자산 각 1
+| D1 전 소유권·PIN·응답과 렌더링 단언을 구분한다. 비공개 노출은 즉시 차단 대상
+
+| S6 · 17
+| 나머지 controller의 board 4, destination 2, 헤더·홈 4, notice 1, recommend 2, travelinfo 3, user 1
+| 여행지 필터·마이페이지부터 확인한다. 각 작업 전 입력·서비스 인자·모델을 고정하고 HTML·CSS 차이는 브라우저에서 확인한다.
+
+| S7 · 25
+| repository.TravelPlan*의 채팅·확정·삭제·초대·투표·편집 등
+| T1 전 Mapper 조건, Java 경로·문자열 및 UI 단언을 분류한다. 최종본 삭제 호출자·접근 시점·IME·실시간 순서를 기능 테스트와 대조한다.
+
+| S8 · 18
+| repository에서 클래스명에 Diary가 있는 표지·노트·체험 계약
+| D1 전 스냅샷·Mapper 참조, 저장 복원과 실제 자산을 대조한다. DiaryCoverEditorAssetTest의 인덱스 예외는 탐색 문자열부터 확인한다.
+
+| S9 · 11
+| repository의 AttractionInfoSchema 3, CourseStructureMigration 1, Event/GlobalSearch/InfoCategory/Reference 번역 각 1, TravelInfoMapper 2·번역 1
+| 관련 persistence 이동 전 reference·후속 migration·Mapper 로딩 결과를 대조한다. 불일치만으로 실제 DB 변경 또는 스냅샷 갱신 금지
+
+| S10 · 6
+| repository의 CommentPaging, ContentModerationMapper, CourseCommentImageMapper, PostCommentImageMapper, PostCommentImageUi, PostDetailFooterUi 각 1
+| community 경계 전 페이징·조치·이미지 노출과 자산 단언 분리
+
+| S11 · 10
+| repository의 Admin* 6, DestinationImageAttributionUi 1, SocialSignupStepUi 2, TravelInfoPublicUi 1
+| 관리자 자동입력·출처·가입·공개 UI를 해당 소비자 변경 전에 대조
+
+| S12 · 6
+| service.travelinfo.structured의 StructuredEditorCreditContractTest·StructuredEditorRichTextContractTest 각 3
+| 편집기 변경 전 출처·리치 텍스트·undo와 저장 후 렌더링을 확인한다. 전체 상호작용은 Phase 08
+|===
+
+검산은 config 2 + controller 47 + repository 70 + service 16 = 135다. 별도 skip 3개는 `ApprovedReviewGalleryReadTest.fileCheckDoesNotFollowSymbolicLinks`, `DestinationGalleryFileReadTest.symbolicLinksAreRejected`, `TravelPlanChatImageStorageTest.rejectsSymlinkDirectoriesAndFiles`다. S1과 함께 재실행하고 통과로 간주하지 않는다.
+
+* *보안과 계약을 분리한다.* `AdminKtoTourBulkImportControllerTest:165–168`은 403 단언 다음 빈 본문 단언에서 JSON 응답과 충돌한다. 뒤의 등록 미호출 검증까지 따로 확보한다. `DestinationListCategoryFilterTest`는 선택 인자 불일치와 206행 버튼 수 3/4 차이를 따로 재현한다.
+* *텍스트 단언 실패를 일괄 수정하지 않는다.* `TravelPlanChatMapperContractTest:343`은 메서드 시작 문자열을 찾지 못했고 `TravelPlanFinalMapperContractTest:449–454`는 Java 경로를 직접 읽는다. LF/CRLF·경로·주석 차이인지 실제 조건 변경인지 같은 입력으로 분리한다. 동작 검증을 강화한 뒤 근거 있는 경로 수정만 별도 검토한다.
+
+=== Java 합계 밖의 실패 및 알려진 결함
+
+[cols="2,4,5",options="header"]
+|===
+| ID
+| 근거
+| 독립 안정화 작업과 통과 조건
+
+| J1 · JS 5건
+| link:phase05-ingestion-api.adoc[가져오기 검증] 관련 68건 중 63 통과, 5건 `window.addEventListener is not a function`. `admin-commons-photo-picker.test.cjs:71–84`는 document에 리스너를 제공하고 sandbox를 window로 설정한다. `admin-destination-commons-add.js:156`은 window의 pageshow에 등록한다.
+| I1 전 Node fixture에서 window 이벤트 등록·발생·복귀를 재현한다. 후보·검색·대표 지정·추가 페이지·오제출 방지 5건과 기존 2건 및 관련 68건 재검증. 실제 브라우저 뒤로가기·캐시 복원도 확인한다. 운영 JS 변경은 별도 판단
+
+| W1 · Wikimedia 간헐 1개 메서드
+| link:phase05-course-api.adoc[기준 코드 120회 중 20회] 정리 단언 실패. 최종 전체는 통과했다. `CommonsPhotoImportServiceTest:217–235`의 `rateLimitedDownloadCleansTheOtherFileAndIsReportedAsATemporaryLimit`이 대상이다.
+| I1 전 외부 통신 없이 성공 선행·제한 선행·동시 완료를 제어한다. 실제 성공한 파일만 정확히 한 번 정리하고 Retry-After 20초를 보존한다. 순서별 단언과 같은 조건 120회 반복 무실패를 확인한다. 단순 재시도 성공으로 종결하지 않는다.
+
+| F1 · MVC 정리 확인 한계
+| `AdminDestinationThumbnailCleanupController:46`은 수·총량만, `AdminOperationsController:83`은 계획 fingerprint까지 확인한다. 같은 크기의 다른 경로로 바뀌면 기존 폼이 구별하지 못한다.
+| 파일 작업 전 임시 저장소에서 경로 교체·동시 변경 재현. 실행 폼 변경은 별도 승인된 유지보수로 분리하고 그 전에는 실제 삭제 검증을 보류한다. REST 확인 검사를 낮추지 않는다.
+|===
+
+W1에서 `CommonsPhotoImportService.download:323–355`는 모든 future를 합류한 후 성공 목록을 정리한다. `ExternalApiRateLimiter.call:113–133`이 제한을 먼저 관측해 다른 다운로드를 시작하지 않았는지, 실제 성공 후 정리가 누락됐는지 호출 기록으로 구분한다. 현재 원인은 미확정이다.
+
+신규 회귀·보안·데이터 손실 위험은 발견 즉시 해당 작업을 중단하고 격리 재현·별도 수정·재검증한다. 기존 제품 결함은 재현 테스트와 정책 판단을 먼저 남긴다. 동작 변경 승인을 받은 뒤 별도 반영하고 기준선을 다시 고정한다. 관련 없는 기존 실패는 원장에 남겨 독립 작업과 구분한다. 정리 목적의 중복·미사용 제거는 Phase 07에 배정한다.
+
+== 3. 독립 작업 순서
+
+선행 열은 최소 의존성이다. 표 순서대로 진행하되 같은 선행을 가진 작업은 독립적이다. 모든 행에 §4 공통 검증을 더한다. 위험 작업은 자동 검증과 별도 승인된 격리 DEV 증거를 모두 확보한 뒤 닫는다.
+
+=== 기반과 공개 코스 시범
+
+[cols="1,1,1,4,5",options="header"]
+|===
+| ID
+| 선행
+| 위험
+| 변경·영향 범위
+| 집중 검증과 종료 기준
+
+| B0
+| 없음
+| 낮음
+| 실패·skip 원장과 환경, 변경 전 233개 명세·MVC/STOMP 매핑 기록
+| §2 재현 및 양방향 비교. 기존 실패와 새 실패가 분리돼야 한다.
+
+| B1
+| B0
+| 낮음
+| 기존 OpenApiMappingContractTest를 재사용해 표현·오류·MVC 차이 검사를 보강
+| 동일 경로 JSON/multipart 누락, 권한·리다이렉트·경로 제약 변화가 검출되는지 확인
+
+| B2
+| B0
+| 중간
+| 분석 §2 소유권표를 타입에 매핑하고 기존 교차 참조 예외를 등록한다. 컴파일된 타입 경계 테스트만 추가
+| 신규 역방향·직접 Mapper·순환을 검출하고 기존 예외를 임의로 늘리지 못하도록 검사
+
+| C1
+| B1,B2
+| 중간
+| `CourseCatalogService.browse`와 필요한 내부 조회 타입만 `course.application`에 둔다. MVC·REST import, 상수 소비자를 함께 조정한다. Mapper 경로 유지
+| CourseCatalogServiceTest, PublicCourseCatalogApiTest, CourseCatalogControllerTest, CourseCatalogRenderingTest. 빈 결과·끝 페이지·언어·테마·대체 이미지·변형금지 비교
+
+| C2
+| C1
+| 중간
+| `CourseCatalogMapper` 하나만 `course.persistence`로 이동할 때 scan·namespace·XML 참조를 한 단위로 갱신
+| CourseCatalogMapperContractTest, 교차 include 해석, 빈 1개·중복 statement 0·기존 XML 전체 로딩. C1과 결과 동일
+
+| C3
+| C2
+| 중간
+| 공개 코스 HTTP 진입점의 `course.api`, `course.web` 귀속을 각각 적용한다. package-private 변환기와 보안 경로 상수 소비자 포함
+| /courses와 v1, 상세·방문 집계·기존 링크, 동일 오류와 Content-Type. 차이 없을 때만 다른 기능에 확대
+|===
+
+=== 직접 참조와 공개 조회
+
+[cols="1,1,1,4,5",options="header"]
+|===
+| ID
+| 선행
+| 위험
+| 변경·영향 범위
+| 집중 검증과 종료 기준
+
+| R1
+| C3
+| 중간
+| AdminReviewImageController 비교·매칭을 community 조회로 위임
+| ReviewPhotoAdminServiceTest 및 관리자 MockMvc. 0·경계·다음 페이지, 권한·집계·JSON 보존
+
+| R2
+| C3
+| 중간
+| MyPageModelAttributes의 로컬 비밀번호 여부만 기존 서비스로 연결
+| MyPageAccountServiceTest, MyPageAccountControllerTest와 S6. 소셜 전용·로컬·익명 및 readOnly 개시 영향
+
+| R3
+| R2
+| 높음
+| SocialLinkController의 연결 대상 판정만 identity로 이동
+| SocialLinkControllerTest. 이메일 불일치·제재·만료·중복 연결·세션 정리
+
+| R4
+| R2
+| 최상
+| WithdrawalPendingController의 대기 계정 조회만 이동
+| WithdrawalGraceServiceTest, WithdrawalPendingAccountFilterTest. 기한 경계와 조회 시 파기 미호출
+
+| R5
+| R3,R4
+| 높음
+| 분석 §4의 전역 모델·로그인·OAuth·인증 복원·제한 필터 각 1개씩 계정 조회 경계로 연결
+| 회원 상태별 로그인·복귀·로그아웃, 전역 모델과 필터 실행 순서. 인증 빈 순환·추가 개인정보 노출 0
+
+| R6
+| C3
+| 낮음
+| 지역 읽기 계약을 고정하고 RouletteRegionController만 discovery의 웹 진입점으로 이동
+| `/api/roulette-region` 루트·자식·빈 결과, 국가 seed 빈과 캐시 영향 없음
+
+| R7
+| R6
+| 중간
+| support 공지·FAQ·본인 문의, discovery 검색·추천·홈, 운영 대시보드를 각 조회별로 귀속
+| SupportApiContractTest, DiscoveryApiTest, AdminOperationsContractTest. 타인 문의 차단·언어·정렬·빈 결과·카드·집계 보존
+
+| R8
+| C3
+| 중간
+| 콘텐츠 원문 reader와 연결 backfill을 콘텐츠 종류별로 소유자에 귀속
+| CourseTranslationSourceReaderTest 등 원문별 5개 테스트, registry 누락·중복, 비공개 원문·캐시 키·쿼터·실패 복구. backfill 실행 금지
+
+| R9
+| R1,R6
+| 높음
+| 목록의 북마크·댓글 수 합성과 갤러리 리뷰 조회를 각각 상위 조합으로 분리
+| DestinationCatalogApiTest와 S6. 익명·회원·비공개·커서·페이지 및 배치 호출 수 유지
+
+| R10
+| R5,R1
+| 높음
+| 댓글·리뷰·콘텐츠 조치의 행위자 조회를 호출자별로 identity 계약에 연결한다.
+| ReviewPhotoWorkflowServiceTest와 각 행위자 거부 테스트. ADMIN·ACTIVE 조건의 차이, 오류 코드·변경 미호출 유지
+|===
+
+=== 저장·정책·실시간 경계
+
+[cols="1,1,1,4,5",options="header"]
+|===
+| ID
+| 선행
+| 위험
+| 변경·영향 범위
+| 집중 검증과 종료 기준
+
+| P1
+| R2
+| 높음
+| 동의 증명 Mapper와 계정 이메일 검증을 각각 policy·identity에 귀속
+| PolicyConsentRecorderActionTest, 가입 실패 rollback·동의 보존·메일 재발급. 순환을 숨기는 패키지 예외 금지
+
+| P2
+| P1,R1
+| 높음
+| policy의 사진 접근을 community 조율로 이동한다. 조회와 동의 변경은 각 단위로 분리
+| PolicyConsentServiceTest, GalleryConsentServiceTest. 동의 철회 경합·버전·공개 사진·격리 수준
+
+| P3
+| R9,C3
+| 높음
+| ContentBookmarkService의 post·course·travelinfo 대상 잠금을 각 소유자 호출로 전환한다. 여행지 토글은 별도 귀속
+| ContentBookmarkServiceTest, ContentBookmarkSecurityTest. 삭제와 경합·숨김·미존재·조회수 불변·잠금 순서
+
+| P4
+| R9,R10
+| 높음
+| 댓글의 여행지 존재 확인과 좋아요 카운터 소유권을 각각 정리한다. 카운터 이동 시 두 Mapper·XML과 모든 호출자를 함께 대조한다.
+| 토글 양방향·동시 요청·카운터 갱신 실패 시 좋아요 행 rollback. 공개·숨김 대상과 댓글 응답 비교
+
+| P5
+| P3
+| 높음
+| 여행정보·축제의 북마크 표시 조회와 삭제 조율을 각 유스케이스로 분리한다.
+| TravelInfoApiTest, 목록 배치·상세 본인 표시·삭제 중 실패 시 북마크와 본체 복구. community 역호출 방지
+
+| F2
+| S1,F1 조사,C3
+| 높음
+| 썸네일 판정과 유지보수 계획을 각각 catalog·운영 조합에 귀속한다. 공통 파일 저장기는 그대로 둔다.
+| DestinationThumbnailCacheCleanupConfirmationTest, AdminOperationsContractTest. 원본·라이선스·경로·dry-run·실패 시 잔존 파일 확인
+
+| I1
+| J1,W1,F2
+| 높음
+| 외부 이미지 준비를 공급자별로 ingestion에 귀속하고 catalog 저장을 호출한다. Commons·KTO·Pixabay 각 단위
+| AdminExternalImportContractTest, DestinationImageServiceTest. 제한·출처·대표 이미지·중복·rollback 확인
+
+| I2
+| I1,R6
+| 높음
+| 여행지 단건 등록과 일괄 등록을 각각 전환한다. 준비·저장 순서와 공급자별 예외 유지
+| DestinationSaveOrchestrationServiceTest, DestinationSavePersistenceServiceTest. 중복 ID·파일 정리·부분 실패·재요청
+
+| I3
+| I1,R6
+| 높음
+| 축제의 TourAPI 준비·분류 조회와 저장을 분리한다. 여행정보 상세는 별도 읽기 경계로 고정
+| KtoFestivalBulkPreparationServiceTest, TravelInfoApiTest. 이미지 경고·번역·조회수·정제·구조화 fallback
+
+| I4
+| I2
+| 최상
+| JSON 병합의 저장 경계만 catalog에 둔다. 미리보기·티켓 처리와 명시적 트랜잭션은 유지
+| DestinationImportUpdateServiceTest. 보호 필드·잠금·충돌·실패·커밋 결과 불명 및 중복 반영 차단
+
+| D1
+| P2,S1,S2
+| 최상
+| 일기·표지의 회원 상태 조회를 호출자별로 전환한다. PIN·비공개 사진은 별도 경계 검사
+| DiaryPinAccessTest, DiaryPinGuardTest, DiaryApiContractTest. 소유자·타인·잠김·세션 만료·비공개 스트림·파일 복구
+
+| T1
+| C3,S7 조사
+| 높음
+| 여행계획의 코스 가져오기 읽기만 제한한다. 방 접근·확정은 내부 유지
+| TravelPlanFinalizeServiceTest, TravelPlanChatServiceTest, TravelPlanPollServiceTest. 두 세션의 탈퇴·권한 변경·동시 편집·rollback 후 무발행
+
+| X1
+| P3,P4,F2,R9
+| 최상
+| 삭제 전 사진과 영향 코스 조회, 순번 복구를 각각 소유자 계약으로 제한한다. 기존 외부 트랜잭션 유지
+| DestinationDeletionCourseOrderTest, DestinationServiceDeletionFileLifecycleTest. 순번 복구 실패 시 DB·파일 보존
+
+| X2
+| X1
+| 최상
+| 단건·일괄 삭제 조율을 하나의 상위 트랜잭션 소유자로 옮긴다. 관리자 MVC·REST 모두 전환
+| DestinationServiceBulkDeletionTest 추가 대조. 두 번째 대상 실패 시 전체 복구, 중복·상한·SET NULL과 CASCADE·커밋 후 정리
+
+| X3
+| D1,P3,R5,R8
+| 최상
+| 계정 파기의 흔적·일기/표지·번역 사용량 명령을 각 소유자별로 전환한다. 기존 파기 트랜잭션 유지
+| AccountPurgeTransactionServiceTest, AccountPurgeTaskTransactionServiceTest. 잠금·작업 기록·익명화·재시도·중간 실패 전부 복구
+
+| X4
+| X3
+| 최상
+| 파기 조율자와 스케줄·유예 만료 진입점을 상위 경계에 연결한다. worker 실행 조건 유지
+| AccountPurgeBatchServiceTest, AccountPurgeFileTaskWorkerTest, AccountPurgeSocialUnlinkWorkerTest. 중복 실행·외부 장애·재시도·개인정보 잔존 확인
+
+| Z1
+| 모든 적용 단위
+| 높음
+| 모듈별 예외 원장 재대조와 전체 회귀, Phase 05 잔여 검증 상태 갱신
+| §4 통과 및 미검증 목록·담당 단계·근거 명시. 남은 금지 접근은 완료로 표시하지 않는다.
+|===
+
+=== 교차 Mapper 필드 49개의 작업 배정
+
+B2에서 각 참조에 호출자·대상·소유자·허용 근거·해소 ID를 붙인다. 아래 수치는 필드 기준이다. 같은 필드가 여러 유스케이스에 쓰이면 마지막 사용처까지 추적한다. 각 묶음에 C1–C3 방식을 필요한 만큼만 적용한다.
+
+[cols="2,1,5",options="header"]
+|===
+| 호출 기능 | 필드 수 | 대상과 작업 ID
+
+| bookmark | 3 | ContentBookmarkService의 Post·Course·TravelInfo Mapper → P3
+| comment | 6 | CommentLikeService와 DestinationCommentService의 DestinationMapper 2 → P4, 댓글·리뷰의 UserMapper 4 → R10
+| destination | 3 | DestinationBookmarkService → P3, DestinationGalleryService → R9, DestinationService의 BookmarkMapper → R9·X1·X2
+| destinationimport | 4 | DestinationFieldProtectionService 1, DestinationUpdateStore 3 → I4에서 보호 필드와 저장소를 각각 검증
+| diary | 2 | 표지 심사·등록의 UserMapper → D1
+| email | 1 | EmailVerificationService의 UserMapper → P1
+| kto | 3 | AdminKtoFestivalSearchService 1과 KtoFestivalBulkPreparationService 2 → I3
+| moderation | 1 | ContentModerationService의 UserMapper → R10
+| policy | 4 | 동의 증명 2 → P1, 리뷰 사진 2 → P2
+| translation | 10 | 코스·게시글과 코스/여행지/게시글 댓글의 reader 및 backfill 각 5 → R8
+| travelinfo | 5 | FestivalAdminService·FestivalRegistrationService·TravelInfoService의 InfoCategoryMapper 3 → I3, BookmarkMapper 2 → P5
+| user | 7 | AccountAnonymizationService 4, AccountPurgeTransactionService 3 → X3·X4
+|===
+
+== 4. 경계 자동화·검증·복귀
+
+=== 경계 검사 제안
+
+link:../../build.gradle[build.gradle]에 ArchUnit·Spring Modulith 의존은 없다. 최초에는 기존 JUnit과 Spring 매핑·MyBatis XML 테스트를 재사용한다. B2에서 컴파일된 클래스의 생성자·필드·메서드·상속·annotation 참조와 순환을 검사할 테스트 전용 ArchUnit을 우선 검토한다. 새 의존 도입은 별도 diff에서 평가한다. 현재 계층별 최상위 패키지를 그대로 모듈로 해석하는 방식은 소유권표와 맞지 않는다. Spring Modulith 도입은 업무 패키지 정착 후 별도 이점이 있을 때 재검토한다.
+
+* 내부 Mapper·구현·다른 모듈 web/api DTO의 신규 직접 사용과 업무→상위 조율자 의존을 차단한다. 공개 메서드의 인자·반환 타입에 내부 모델이 새어 나오는지도 본다. 기존 DTO의 JSON 표현은 보존한다.
+* 예외 키는 호출 타입·대상 타입·참조 종류로 관리한다. 기존 순환 묶음 안의 신규 간선도 차단하고, 제거한 예외가 다시 생기면 실패시킨다. 이전 패키지명을 새 이름에 대응시켜 단순 이동을 개선으로 세지 않는다. 시범 모듈은 금지 접근 0, 최종은 허용되지 않은 직접 참조·순환 0을 목표로 한다.
+* link:../../src/main/java/com/tripbora/config/MyBatisConfig.java[MyBatisConfig] 14행의 `com.tripbora.repository` scan과 수동 SqlSessionFactory, `application.yml` 149행의 `com.tripbora.model` alias·`classpath:mapper/*.xml`을 함께 확인한다. C2는 이동한 persistence 패키지만 scan에 추가한다. XML namespace·include·resultMap·typeHandler·FQCN·enum·camelCase·테스트 경로를 동시 대조한다. XML 파일 위치는 유지한다.
+* Spring 빈·한정자·주입 목록·AOP proxy·자가 호출·전파·격리·rollback·이벤트 시점을 확인한다. 예컨대 `CourseThemeService.replaceThemes`는 MANDATORY다. ControllerAdvice의 assignableTypes, Security matcher 상수, 테스트의 `Path.of`, 별도 backfill 설정도 추적한다. 빈/Mapper 검증은 DB 연결과 seed·Flyway·스케줄 실행이 없는 기존 테스트 구성에서 수행한다.
+
+=== 단위마다 남길 증거
+
+. 변경 전후 가장 작은 관련 테스트부터 실행한다. Windows 예시는 `.\gradlew.bat --offline test --tests "*CourseCatalogServiceTest"`다. 이후 `.\gradlew.bat --offline compileJava`, `.\gradlew.bat --offline test --tests "*OpenApiMappingContractTest" --tests "*CourseCatalog*"`와 해당 행의 서비스·MockMvc·Mapper·경계 테스트를 실행한다. 주요 도메인 완료와 Z1에서 `.\gradlew.bat --offline test` 전체를 비교한다. Gradle offline은 의존성 해석 옵션이다. 실제 DB나 외부 서비스를 쓰는 실행 구성은 제외하고 미검증으로 기록한다.
+. JS 영향 시 `node --test src/test/js/admin-commons-photo-picker.test.cjs` 등 관련 파일부터 실행한다. 전체 단위는 PowerShell에서 `Get-ChildItem src/test/js -File`로 `*.test.cjs`, `*.test.js`를 열거해 Node에 전달한다. `*.browser.cjs`는 지정 MVC fixture로 따로 실행한다.
+. 영향받은 MVC의 URL·상태·Location·flash·폼 오류·fragment·세션·언어 쿠키·다국어 본문·canonical·OG·robots·sitemap·JSON-LD를 비교한다. `GlobalModelAttributes`, `GlobalRequestControllerAdvice`, 로그인·로그아웃 핸들러를 함께 확인한다. CSS·JS·템플릿은 유지한다. 공통/모바일 영향 시 360·390 또는 393·430·768·1440px에서 전후 화면·터치·해시 자산·HTTP/Content-Type·Console/Network 및 `document.documentElement.scrollWidth <= document.documentElement.clientWidth`를 확인한다.
+. 상태 변경은 익명·본인·타인·관리자·제재·만료·CSRF 누락/오류를 구분하고 거절 시 DB·파일·메시지 부작용 0을 확인한다. 대표 CRUD·동시성은 별도 승인된 동일 격리 DEV 빌드로 묶는다. 사용자 주도로 복제본·임시 저장소, 영향 데이터·정리·복구 범위를 먼저 정하고 앱 경로로 확인한다. 운영 DB·실파일·실계정 파기를 사용하지 않는다.
+. `git diff --check`, `git status --short`와 범위별 diff, 계약 차이·경계 위반 전후·통과/실패/skip·미검증을 기록한다. 신규 회귀, DI/Mapper 누락, 응답·보안·파일 차이가 있으면 다음 의존 작업을 중지한다. 해당 단위의 호출자·설정·XML·테스트를 함께 수정하거나 사용자가 직전 검증본으로 복귀한다. 데이터 변경이 발생한 격리 검증은 복제본과 임시 파일을 한 쌍으로 복원한다.
+
+=== 후속 단계
+
+Phase 06에서 변경한 경계의 필수 증거는 해당 작업에 남긴다. Phase 05의 8181 공개 코스 표본은 과거 증거다. 남은 실제 OAuth·이메일·공급자 장애·파일/DB rollback은 별도 승인 전 미검증이다. Phase 07은 긴 메서드·중복·미사용 후보, 08은 전체 브라우저·모바일·다국어·SEO·STOMP·편집기/PDF 연동, 09는 실데이터 성능·종합 보안·링크와 저장소 동시성, 10은 전체 사용자 흐름·복구·운영 배포 및 롤백 리허설을 담당한다. 이번 계획은 어떤 단계의 완료 또는 운영 변경도 의미하지 않는다.

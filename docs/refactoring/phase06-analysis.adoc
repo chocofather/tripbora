@@ -1,0 +1,194 @@
+= Phase 06 착수 전 백엔드 구조 분석
+
+2026-12-19 · `refactor/tripbora-2.0` · `dd44b7ac` · 분석 시 작업 트리 깨끗함
+
+*권고* — 공개 코스 목록 한 곳에서 패키지 경계와 검증 방법을 입증한다. 다음은 관리자 리뷰 조회처럼 소유자가 분명한 직접 Mapper 호출이다. 여행지 삭제와 계정 파기는 여러 업무를 같은 트랜잭션에서 조율하므로 마지막에 다룬다. link:phase06-plan.adoc[세부 작업 순서와 안정화 계획]
+
+link:TripBora_2.0_ROADMAP.md[ROADMAP Phase 06]과 link:phase04-architecture.adoc[Phase 04 §2·ADR-04-01], link:phase05-completion.adoc#phase05-gates[Phase 05 완료 판정]을 기준으로 삼았다. Phase 05 REST 구현과 자동 회귀는 종료됐고 실데이터 CRUD·복구·외부 연동 증거는 일부 남았다. 아래는 제안이며 로드맵의 완료 표시, 구현 및 배포 승인을 변경하지 않는다.
+
+== 1. 측정 범위와 보존할 계약
+
+* link:phase04-openapi.json[OpenAPI 0.5.10]의 HTTP 연산을 다시 세면 일반 115개와 관리자 118개로 총 233개다. 완료 보고서의 Spring 기준은 Controller 144개 중 v1 사용 35개, v1 매핑 244개(표현 중복 포함), 전체 HTTP 핸들러·패턴 735개, 별도 STOMP 9개다. 109개 비-v1 Controller도 보존 대상이다. 이번에는 Spring 매핑을 재실행하지 않았다.
+* link:../../src/test/java/com/tripbora/controller/OpenApiMappingContractTest.java[OpenApiMappingContractTest]는 스캔한 경로·메서드 집합, operationId 고유성, 로컬 참조를 확인한다. 경로 변수 정규식과 복수 표현을 합치고 문서·코드 동시 변경도 통과할 수 있다. 이전 명세 자체와 HTTP 응답을 함께 비교해야 한다.
+* link:../../src/main/java/com/tripbora/[Java 루트] 아래 1,287개 Java 파일을 집계했다. `controller` 192, `service` 489, `repository` 83, `dto` 245, `model` 195, `config` 35, `security` 33, `seo` 9, `web` 4, `api` 1, 기동 클래스 1이다. 파일 수에는 조립기·예외·값 타입도 포함한다. 별도 `com.tripborabackfill`은 수치에서 제외하되 이동 영향은 검사한다.
+* link:../../src/main/resources/mapper/[Mapper XML] 82개의 namespace가 서로 다르고 각각 Java 경로에 대응한다. 나머지 repository 파일은 `TravelPlanItemDetailsTypeHandler`다. 이는 정적 경로 확인이며 빈 등록·statement 해석·DB 동작은 별도 검증한다.
+* 이하 파일명과 줄은 이 커밋 기준이다. link:../db/tripbora_schema_reference.md[스키마 스냅샷]과 관련 migration은 정적 근거다. 실제 DB 적용 상태는 판단하지 않았다.
+
+== 2. 현재 구성과 목표 소유권
+
+현재는 `controller/<기능>`, `service/<기능>`, `repository/<기능>`을 따로 탐색해야 한다. `controller/admin` 66개 파일은 여러 업무를 수용하고 `controller/support/api`는 세 업무를 이미 묶는다. 반대로 `service/recommend/RouletteRegionController`는 HTTP 진입점이다. 패키지명과 모듈은 일대일로 대응하지 않는다.
+
+[cols="2,4,5",options="header"]
+|===
+| 목표 소유자
+| 현행 위치와 분리할 책임
+| 다른 업무에서 사용할 계약 및 허용 의존 방향
+
+| reference
+| category·amenity의 국가·지역·분류·표시명, 기동 시 CountryCategoryLoader와 CountryCategorySeedTransactionService
+| 루트·하위 지역·번역 조회를 공개한다. 다른 업무 의존 없음. 누락 채우기와 캐시 시점 보존
+
+| policy
+| policy와 repository/user의 UserPolicyConsentMapper에 흩어진 버전·동의 증명
+| 사용자 ID와 버전으로 평가·기록한다. 사진 변경은 community가 맡고 policy는 독립
+
+| identity
+| user·email·security의 계정 상태, 가입, 소셜 연결, 제재, 이의제기와 탈퇴
+| 행위자·상태·표시 정보만 필요별 제공 → policy. 인증 필터·메일 전송·파기 조율을 구분
+
+| catalog
+| destination·info의 여행지, 시설, 번역, 이미지와 라이선스
+| 공개 조회·관리 명령 → reference, 관리 행위자 확인은 identity. 외부 공급자 선택·댓글 합성 분리
+
+| course
+| course의 목록·일정·테마·표지·관리, 댓글은 community 소유
+| 목록·대상 잠금·순번 복구 → catalog, reference, identity
+
+| travelinfo
+| travelinfo·event·structured의 여행정보, 축제, 행사, 기간·표시
+| 공개 읽기·관리 저장 → reference, catalog 공개 조회, identity. 공급자 준비 분리
+
+| community
+| board·post·comment·bookmark·moderation 및 course 댓글·destination 북마크
+| 댓글·동의 반영·심사·북마크 → identity, policy, 대상 확인용 catalog·course·travelinfo
+
+| diary
+| diary·표지·체험·PIN·비공개 사진
+| 내 일기·표지 접근과 파기용 명령 → identity, policy. 경로·저장 구현 비공개
+
+| travelplan
+| travelplan의 방·초대·멤버·일정·채팅·투표·확정
+| 방 접근·변경 → identity, catalog, 가져오기용 course. STOMP는 같은 권한을 쓰는 진입점
+
+| support
+| notice·faq·inquiry와 support/api
+| 공개 공지·FAQ, 본인 문의, 관리자 답변 → identity, reference. `InquiryService:62–65`의 id와 userId 동시 조건 유지
+
+| discovery
+| search·recommend·discovery, 홈 조합
+| 검색·추천·홈 → catalog, course, travelinfo, community, reference의 읽기. `GlobalSearchServiceImpl`의 count·정렬과 `HomeDiscoveryService`의 카드 조합 구분
+
+| ingestion
+| kto·wikidata·pixabay·destinationimport와 destination 내 공급자 조율
+| 미리보기·일괄 등록·병합 → catalog, travelinfo, reference, identity. 외부 모델·재시도는 내부에 둔다
+
+| 웹·운영 조합
+| admin·config·seo·web, `AdminDashboardService:14–16`의 회원·이의제기·사진 집계
+| 공개 업무 계약을 조합한다. 업무에서 대시보드나 웹으로 역호출하지 않는다. 공용 저장·전송·번역 엔진에는 노출 정책을 두지 않는다
+|===
+
+화살표는 호출자에서 공급자로 향하는 *허용 상한*이다. 기존 SQL 읽기 모델의 JOIN은 그대로 유지한다. 여러 업무의 동기 변경은 상위 조율 코드가 각 소유자의 명령을 호출한다. 공용 패키지로 업무를 옮겨 순환을 숨기지 않는다.
+
+== 3. 의존성과 순환의 실제 범위
+
+재현 방법은 `service/X` 아래 소스의 접근 제한자가 있는 단순 인스턴스 필드(선행 annotation·final·완전 수식명 포함)를 Java 파일의 고유 단순명과 연결하고 `service/Y` 또는 `repository/Y` 중 X와 Y가 다른 항목만 세는 것이다. 중첩 디렉터리는 첫 기능명으로 묶고 방향 수는 X→Y를 중복 제거했다. 필드 204개(서비스 쪽 155개, Mapper 49개), 방향 84개다. Phase 03의 188개·78방향은 당시 조사 범위와 추출 조건이 달라 증감으로 판정하지 않는다.
+
+* 서비스 필드만으로 서로 도달 가능한 최대 묶음은 `destination, file, translation, user, post, category, wikidata, kto, amenity, comment, course, travelinfo` 12개다. Mapper를 같은 기능 소속으로 합치면 `bookmark, policy, diary, email`까지 16개다. 예를 들어 destination→course와 course→destination은 서로 다른 클래스·업무에 걸친다.
+* 같은 필드를 클래스 단위로 추적하고 단순 implements 연결을 더한 범위에서는 순환을 찾지 못했다. *패키지 순환만으로 Spring 빈 순환을 단정할 수 없다.* 생성자 인자만 있는 의존, 제네릭 컬렉션(예: `TranslationSourceRegistry:11–13`), 메서드·정적 참조, 이벤트·XML·리플렉션은 빠질 수 있다. 컴파일된 타입 분석과 DI 검증을 병행한다.
+* 49개를 호출자별로 나누면 bookmark 3, comment 6, destination 3, destinationimport 4, diary 2, email 1, kto 3, moderation 1, policy 4, translation 10, travelinfo 5, user 7이다. `PolicyConsentRecorder → UserPolicyConsentMapper`처럼 재귀속으로 해결할 항목도 있다. 위반 건수는 소유권 분류 후 확정한다.
+
+[cols="2,5",options="header"]
+|===
+| 관찰한 양방향 또는 우회 경로
+| 실제 위험과 해소 단위
+
+| destination→course 1 / course→destination 3
+| `DestinationService.deleteById`가 CourseService를 호출하고 `CourseCatalogService`와 `CourseServiceImpl`이 이미지·지역화 서비스를 사용한다. 조회 방향을 유지하고 삭제 조율만 위로 이동한다.
+
+| destination↔kto 각 5, destination↔wikidata 각 3, travelinfo↔kto 각 4
+| `DestinationSaveOrchestrationService`가 외부 준비를 호출하고 `KtoTourBulkImportService`, `WikidataBulkRegistrationService`가 여행지 등록으로 돌아온다. `FestivalRegistrationService`와 `KtoFestivalBulkPreparationService`도 맞물린다. 공급자 준비와 트랜잭션 저장을 나눈다.
+
+| destination↔comment 각 2, destination→bookmark 2
+| `DestinationService:646–650`이 북마크·댓글 수를 합성하고 `DestinationCommentService:72`가 여행지를 조회한다. 공개 목록의 배치 합성과 삭제 전 수집을 구분한다. `DestinationGalleryService:85–91`의 사진 출처별 커서·정렬 보존
+
+| bookmark→course·travelinfo·post 각 1
+| `ContentBookmarkService:26–78`의 세 대상은 잠금 조건이 다르다. `CourseMapper.xml:126–132`, `TravelInfoMapper.xml:536–542`의 FOR UPDATE를 같은 트랜잭션에서 호출할 소유자 메서드가 필요하다. 일반 상세 조회로 대체하면 조회수와 잠금이 달라진다.
+
+| comment→policy 3 / policy→comment 2, user→policy 4 / policy→user 2
+| `GalleryConsentService`와 `PolicyConsentService`가 사진 Mapper에 접근한다. 정책 평가와 증명은 policy, 사진 공개 결정·변경은 community에서 조율한다. `READ_COMMITTED`, 버전 및 철회 시점을 고정한다.
+
+| destination↔file 각 2, translation→course·post·comment
+| `DestinationImageService`는 저장을 호출하고 `DestinationCardThumbnailService`·`DestinationThumbnailCacheCleanupService`는 이미지 판정을 호출한다. 썸네일 정책은 catalog에 귀속한다. 번역 원문 reader·backfill은 콘텐츠별로 묶고 공통 캐시·쿼터는 유지한다.
+
+| user→diary 2 / diary→user 2, user→email 6 / email→user 1
+| 계정 파기와 표지 심사·등록을 분리한다. `EmailVerificationService → UserMapper`는 계정 검증 책임으로 분류하고 전송기와 구분한다.
+|===
+
+== 4. 호출 경계와 설계 판단
+
+=== 읽기부터 시작할 이유
+
+link:../../src/main/java/com/tripbora/controller/course/CourseCatalogController.java[CourseCatalogController] 26행과 link:../../src/main/java/com/tripbora/controller/course/api/PublicCourseCatalogController.java[PublicCourseCatalogController] 55행은 link:../../src/main/java/com/tripbora/service/course/CourseCatalogService.java[CourseCatalogService.browse]로 모인다. `readOnly` 안에서 필터 정규화, count·페이지, 국가·지역·테마 일괄 조회와 이미지 변형금지 표시를 처리한다. link:../../src/main/resources/mapper/CourseCatalogMapper.xml[CourseCatalogMapper.xml] 26–56행의 공통 필터·작성자 JOIN과 `CourseMapper.CourseRepresentativeImage` 외부 include를 유지한다. MVC의 선택 항목·라벨과 REST의 공개 이미지·페이지 DTO는 각 어댑터가 소유한다. 이 경로는 기존 메서드만으로 경계를 시험할 수 있다.
+
+=== HTTP에서 직접 영속성에 접근하는 곳
+
+[cols="2,5",options="header"]
+|===
+| 실제 호출
+| 이동할 책임과 보존 조건
+
+| `AdminReviewImageController:24,92–93,173` → ReviewPhotoAnalysisMapper.xml 225·234·292행
+| 기존 `ReviewPhotoAdminService`에 비교·매칭 조회를 둘 수 있는지 먼저 검토한다. 100+1과 20+1 조회, 음수 페이지 보정, 집계와 응답 조립을 각각 검증한다.
+
+| `SocialLinkController:130–137` → UserMapper.findById
+| 연결 대상의 ID·역할·ACTIVE/RESTRICTED·이메일 일치를 계정 소유자가 판정한다. pending 세션·만료·실패 리다이렉트는 웹에 유지한다.
+
+| `WithdrawalPendingController:86` → UserMapper.findWithdrawalPendingById
+| 대기 상태 조회만 옮긴다. `WithdrawalGraceService.resolveAccess`는 만료 시 파기까지 연결되므로 조회 대체재로 쓰지 않는다.
+
+| `MyPageModelAttributes:25` → UserMapper.hasLocalPasswordById
+| ControllerAdvice다. `MyPageAccountService.hasLocalPassword:62–63`가 같은 Mapper를 사용한다. 적용 Controller 두 개와 모델 속성을 고정한다.
+|===
+
+직접 참조는 Controller 3개와 위 Advice 1개로 구분했다. 별도로 `GlobalModelAttributes`, `CustomLoginSuccessHandler`, `SocialOAuth2LoginSuccessHandler`, `TripBoraAuthenticationRestorer`, `RestrictedAccountFilter`도 UserMapper를 사용한다. 전역 필터에 광범위한 UserService를 주입하면 로그인 경로 및 DI가 달라질 수 있다. 각 조회의 필드·호출 횟수·계정 상태를 확인한 뒤 한 호출자씩 처리한다. `SitemapService → SitemapMapper`는 SEO 전용 읽기 모델로 유지한다.
+
+두 종류의 직접 접근은 구분해서 처리한다.
+
+* `CommentLikeService:16–26`은 좋아요 행을 추가·삭제한 뒤 `DestinationMapper.xml:780–791`에서 `destination_comments.likes`를 증감한다. 여행지 자체를 수정하는 동작이 아니다. 두 statement를 댓글 소유 경계로 귀속할 때 전체 호출자와 매핑을 함께 확인하고 토글과 카운터의 원자성을 유지한다.
+* `ReviewGalleryPriorityService:36–37`, `ReviewPhotoWorkflowService:200–201`, `ReviewImageService:207–208`은 계정을 다시 읽어 ADMIN과 ACTIVE를 확인한다. `ContentModerationService:139–140`의 해당 검사는 ADMIN을 확인한다. 조회는 공유할 수 있지만 활성 상태 조건·거부 방식까지 일괄 통합하면 동작이 바뀔 수 있다. 필터와 메서드 권한을 포함한 실제 차이를 확인한다.
+
+=== 큰 클래스·중복·SOLID
+
+물리 줄 수는 주석·공백 포함, 끝 공백 제외다. 분할 여부는 함께 바뀌는 이유와 부작용으로 판단한다.
+
+[cols="2,5",options="header"]
+|===
+| 근거
+| 판단 및 처리 단계
+
+| `FileUploadService` 1,754줄, 154·404·463·507·605·686행
+| 일반 업로드, 일기 가져오기 검증, 여행지·댓글 파일, 여행정보·구조화 이미지가 공존한다. 단일 책임과 인터페이스 분리 관점에서 공개 범위가 넓다. 06에서는 사용하는 동작만 노출하고 저장 경로·검증 구현 분리는 07에 검토한다.
+
+| `DiaryController` 1,243줄, 13개 협력 필드, 821–956·1127–1235행
+| 요소 JSON, 폼 이동과 파일 정리가 한 곳이다. 기존 DiaryWriteService·비공개 저장소와 정리 시점을 먼저 고정한다. HTTP 표현 분리는 07 후보다.
+
+| `TravelInfoService` 1,074줄, 82·153·276·316·437·557행
+| 관리·공개·현지화·북마크·저장 혼재. `getPublicDetail`은 조회수 증가와 HTML 정제·구조화 fallback을 수행한다. 이름만 보고 읽기 전용으로 바꾸면 안 된다.
+
+| `TravelPlanService` 998줄, 106–108·255–283행
+| 읽기와 쓰기 접근, 일자 소속·격리 수준이 다르다. 기존 RoomAccess·Finalize·Poll·Chat의 구분을 우선하며 권한 검사를 공통 boolean으로 축소하지 않는다.
+
+| `DestinationService` 975줄, `registerDestination` 87–210·`updateDestination` 733–875행
+| 시설별 서비스 5개와 저장·조합·삭제 결합. 06에서는 삭제와 목록 조합 경계만 우선한다. 시설별 변경 이력이 확인될 때 07에서 분기 정리를 검토한다.
+
+| `DestinationController` 753줄, 목록 66–225·상세 231–390·fragment 517–634 및 638–734행
+| 91·540·660행의 국내 루트 `7L` 및 지역 선택 반복. `CountryCategoryService.getDomesticRootIds`는 복수 루트를 반환한다. 단일·복수 루트, 기존 다중 파라미터와 페이징을 검증한 뒤 별도 결함/07 작업으로 다룬다.
+
+| `ContentTranslationService.translate` 42–192행
+| 원문 공개 확인·캐시·사용량 예약·전송·확정이 연결된다. 06에서는 원문 공급 의존 방향만 정리하고 경쟁 상태·보상 로직은 보존한다.
+
+| `DestinationCommentService.mergeParentAndReplies:103`
+| `src`에서 이름 검색 시 private 선언만 발견했다. 미사용 후보로 기록한다. 07에서 동적 참조·리플렉션·XML·템플릿·JS와 부모/답글 정렬 회귀 확인 후 판단한다.
+|===
+
+직접 Mapper 의존은 의존성 역전 검토 대상이나 소유 모듈 안의 Service→Mapper는 자연스럽다. `CourseService`에서 삭제 조율자가 쓰는 두 동작만 공개하면 충분한지 확인한다. 구현체 수를 늘리거나 모든 서비스에 새 인터페이스를 만들 근거는 없다. 반복되는 CSRF 응답·엄격한 JSON 변환도 오류 형식과 enum 처리 차이를 먼저 확인한다. 현재 조사로 리스코프 치환 위반을 입증하지 못했다.
+
+== 5. 이동 전에 고정할 고위험 경계
+
+. *여행지 단건·일괄 삭제.* `AdminDestinationController:554,579`와 `AdminDestinationCatalogController:134,139` → link:../../src/main/java/com/tripbora/service/destination/DestinationService.java[DestinationService:511–582]. 일괄은 중복 제거·상한·전체 존재 확인 후 외부 트랜잭션에서 `this::deleteById`를 호출한다. 사진 URL·영향 코스 선조회 → 북마크·연관 행·본체 삭제 → `CourseServiceImpl.resequenceStops` → 커밋 후 파일 삭제 순이다. 스냅샷 510행과 `CourseMapper.xml:479–506`의 `course_destinations.visit_order`는 CASCADE 후 복구한다. link:../../src/main/resources/db/migration/V20261015_001__add_course_structure.sql[코스 구조 migration] 54행의 `course_items.destination_id`는 SET NULL이다. 두 관계를 혼동하면 일정 기록이 손상된다.
+. *등록·병합.* `DestinationSaveOrchestrationService`가 외부 준비를, `DestinationSavePersistenceService:49–188`이 트랜잭션을 맡는다. `DestinationService.registerDestination` 자체에는 해당 annotation이 없다. `DestinationImageService:561,680`의 커밋 후 삭제와 완료 시 보상, `DestinationImportUpdateService:464–475`의 TransactionTemplate 및 결과 불명 처리, `DestinationUpdateStore:86–90`의 잠금 조회를 보존한다. 외부 통신을 잠금 안으로 옮기지 않는다.
+. *계정 파기.* `AccountPurgeTransactionService:65–112,157–220`과 `UserMapper.xml:169`에서 대상 잠금·작업 기록·개인 흔적 및 일기/표지 등 삭제·익명화 순서를 고정한다. `AccountAnonymizationService:27–32`의 좋아요·북마크 삭제, 파일 삭제·소셜 해제 작업 기록과 후속 worker의 실행·재시도를 분리해 검증한다. 부분 커밋 금지.
+. *인증 및 인가.* `SecurityConfig:109–148,282–303`의 공개 읽기·세션·denyAll 순서, 관리자 API 전용 검사와 `/admin/*` ADMIN, `/mypage/*` authenticated 및 사용자별 검사를 유지한다. `CourseMemberApiSecurity:52–69`는 다른 API도 쓰는 CustomUserDetails·ID 검사다. 패키지 이동 시 코스 내부로 가두지 않는다. `WebSecurityIgnoreConfig`의 `/error` 등 체인 제외와 permitAll을 구분한다. `CustomUserDetailsService`의 DB 상태, 로그인 복귀, 로그아웃 내부 URL, OAuth, CSRF와 메서드 권한을 함께 검사한다.
+. *비공개·실시간.* `DiaryPinGuard:35–51`은 소유권 확인 뒤 웹 요청 세션을 검사하며 웹 요청이 없으면 반환한다. 비동기로 이동하면 잠금 확인이 누락될 수 있다. `DiaryPrivatePhotoController`의 원본·표지·요소별 접근을 따로 확인한다. `TravelPlanFinalizeService:57–65,155`의 방 접근·확정 처리 및 Schedule/Chat/Membership 변경 listener의 `AFTER_COMMIT` 전송을 유지한다. rollback 시 메시지가 나가면 중단한다.
+
+다음 문서의 link:phase06-plan.adoc[작업표]에서 이 경계들을 독립 검증과 중단 조건에 연결했다.

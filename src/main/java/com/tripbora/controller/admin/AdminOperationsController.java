@@ -3,7 +3,7 @@ package com.tripbora.controller.admin;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.tripbora.service.admin.AdminDashboardService;
+import com.tripbora.operations.application.AdminDashboardService;
 import com.tripbora.service.file.DestinationThumbnailCacheCleanupService;
 import com.tripbora.service.file.DestinationThumbnailCacheCleanupService.CleanupPlan;
 import com.tripbora.service.file.DestinationThumbnailCacheCleanupService.CleanupResult;

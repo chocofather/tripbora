@@ -1,8 +1,8 @@
 package com.tripborabackfill;
 
 import com.tripbora.config.MyBatisConfig;
-import com.tripbora.service.translation.DestinationCommentTranslationSourceReader;
-import com.tripbora.service.translation.PostCommentTranslationSourceReader;
+import com.tripbora.service.comment.DestinationCommentTranslationSourceReader;
+import com.tripbora.service.post.PostCommentTranslationSourceReader;
 import com.tripbora.service.translation.SharedTranslationCacheBackfillResult;
 import com.tripbora.service.translation.SharedTranslationCacheBackfillService;
 import com.tripbora.service.translation.TranslationProviderMetadata;

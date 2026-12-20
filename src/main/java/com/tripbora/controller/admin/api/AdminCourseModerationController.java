@@ -3,13 +3,13 @@ package com.tripbora.controller.admin.api;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.tripbora.controller.course.api.CourseCatalogQuery;
 import com.tripbora.controller.course.api.CourseWriteInput;
 import com.tripbora.dto.ContentModerationForm;
 import com.tripbora.dto.ModeratedContentDto;
 import com.tripbora.model.ModerationTargetType;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.moderation.ContentModerationService;
+import com.tripbora.web.ApiRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -61,12 +61,12 @@ public class AdminCourseModerationController {
     public ResponseEntity<Void> hide(@PathVariable String targetType, @PathVariable String targetId,
                     @RequestBody String body, HttpServletRequest request, @AuthenticationPrincipal CustomUserDetails admin) {
         AdminListQuery.rejectWriteQuery(request);
-        CourseWriteInput.requireType(request.getContentType(), MediaType.APPLICATION_JSON);
+        ApiRequest.requireType(request.getContentType(), MediaType.APPLICATION_JSON);
         var command = read(body, Hide.class);
         var form = new ContentModerationForm();
         form.setReason(command.reason());
         form.setAdminNote(command.adminNote());
-        moderation.hide(targetType(targetType), CourseCatalogQuery.requiredPublicId(targetId, "targetId"), form, admin.getId());
+        moderation.hide(targetType(targetType), ApiRequest.requiredPublicId(targetId, "targetId"), form, admin.getId());
         return ResponseEntity.noContent().cacheControl(CACHE_CONTROL).build();
     }
 
@@ -74,10 +74,10 @@ public class AdminCourseModerationController {
     public ResponseEntity<Void> restore(@PathVariable String targetType, @PathVariable String targetId,
                     @RequestBody String body, HttpServletRequest request, @AuthenticationPrincipal CustomUserDetails admin) {
         AdminListQuery.rejectWriteQuery(request);
-        CourseWriteInput.requireType(request.getContentType(), MediaType.APPLICATION_JSON);
+        ApiRequest.requireType(request.getContentType(), MediaType.APPLICATION_JSON);
         var form = new ContentModerationForm();
         form.setReason(read(body, Restore.class).reason());
-        moderation.restore(targetType(targetType), CourseCatalogQuery.requiredPublicId(targetId, "targetId"), form, admin.getId());
+        moderation.restore(targetType(targetType), ApiRequest.requiredPublicId(targetId, "targetId"), form, admin.getId());
         return ResponseEntity.noContent().cacheControl(CACHE_CONTROL).build();
     }
 

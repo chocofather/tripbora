@@ -1,9 +1,12 @@
-package com.tripbora.service.translation;
+package com.tripbora.service.course;
 
 import com.tripbora.config.i18n.SupportedLanguage;
-import com.tripbora.model.translation.UserPostTranslationSource;
-import com.tripbora.repository.post.PostMapper;
+import com.tripbora.model.translation.CourseTranslationSource;
+import com.tripbora.repository.course.CourseMapper;
 import com.tripbora.service.post.PostContentSanitizer;
+import com.tripbora.service.translation.TranslatableContentType;
+import com.tripbora.service.translation.TranslationSourceReader;
+import com.tripbora.service.translation.TranslationSourceSnapshot;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -11,16 +14,16 @@ import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
-public class UserPostTranslationSourceReader implements TranslationSourceReader {
+public class CourseTranslationSourceReader implements TranslationSourceReader {
     private static final String TITLE = "title";
     private static final String CONTENT = "content";
 
-    private final PostMapper mapper;
+    private final CourseMapper mapper;
     private final PostContentSanitizer contentSanitizer;
 
     @Override
     public TranslatableContentType contentType() {
-        return TranslatableContentType.USER_POST;
+        return TranslatableContentType.COURSE;
     }
 
     @Override
@@ -58,7 +61,7 @@ public class UserPostTranslationSourceReader implements TranslationSourceReader 
     }
 
     private Optional<TranslationSourceSnapshot> toSnapshot(
-            UserPostTranslationSource source, String sourceField) {
+            CourseTranslationSource source, String sourceField) {
         if (source == null) return Optional.empty();
         if (TITLE.equals(sourceField)) {
             return snapshot(source, TITLE, source.getTitle(),
@@ -72,7 +75,7 @@ public class UserPostTranslationSourceReader implements TranslationSourceReader 
     }
 
     private Optional<TranslationSourceSnapshot> snapshot(
-            UserPostTranslationSource source,
+            CourseTranslationSource source,
             String sourceField,
             String text,
             String sourceLanguage,

@@ -1,8 +1,8 @@
 package com.tripbora.controller.travelplan.api;
 
-import com.tripbora.controller.course.api.CourseApiProblem;
 import com.tripbora.service.travelplan.TravelPlanConflictException;
 import com.tripbora.service.travelplan.TravelPlanValidationException;
+import com.tripbora.web.ApiProblem;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,27 +24,27 @@ import static com.tripbora.security.CourseMemberApiSecurity.CACHE_CONTROL;
 @Slf4j
 public class TravelPlanApiErrors {
     @ExceptionHandler(TravelPlanValidationException.class)
-    ResponseEntity<CourseApiProblem> invalid(TravelPlanValidationException error) {
+    ResponseEntity<ApiProblem> invalid(TravelPlanValidationException error) {
         return invalidField(error.getField());
     }
 
     @ExceptionHandler(TravelPlanConflictException.class)
-    ResponseEntity<CourseApiProblem> conflict() {
+    ResponseEntity<ApiProblem> conflict() {
         return problem(HttpStatus.CONFLICT, "VERSION_CONFLICT");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<CourseApiProblem> unreadable() {
+    ResponseEntity<ApiProblem> unreadable() {
         return invalidField("body");
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    ResponseEntity<CourseApiProblem> argument(MethodArgumentTypeMismatchException error) {
+    ResponseEntity<ApiProblem> argument(MethodArgumentTypeMismatchException error) {
         return invalidField(error.getName());
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    ResponseEntity<CourseApiProblem> status(ResponseStatusException error) {
+    ResponseEntity<ApiProblem> status(ResponseStatusException error) {
         HttpStatus status = HttpStatus.valueOf(error.getStatusCode().value());
         return problem(status, switch (status) {
             case BAD_REQUEST -> "INVALID_INPUT";
@@ -58,7 +58,7 @@ public class TravelPlanApiErrors {
     }
 
     @ExceptionHandler(RuntimeException.class)
-    ResponseEntity<CourseApiProblem> failed(RuntimeException error) {
+    ResponseEntity<ApiProblem> failed(RuntimeException error) {
         if (error instanceof AuthenticationException || error instanceof AccessDeniedException) {
             throw error;
         }
@@ -66,13 +66,13 @@ public class TravelPlanApiErrors {
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR");
     }
 
-    private ResponseEntity<CourseApiProblem> invalidField(String field) {
-        var errors = field == null ? List.<CourseApiProblem.Violation>of()
-                : List.of(new CourseApiProblem.Violation(field, "INVALID_INPUT"));
-        return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, "Bad Request", "INVALID_INPUT", errors);
+    private ResponseEntity<ApiProblem> invalidField(String field) {
+        var errors = field == null ? List.<ApiProblem.Violation>of()
+                : List.of(new ApiProblem.Violation(field, "INVALID_INPUT"));
+        return ApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, "Bad Request", "INVALID_INPUT", errors);
     }
 
-    private ResponseEntity<CourseApiProblem> problem(HttpStatus status, String code) {
-        return CourseApiProblem.response(CACHE_CONTROL, status, status.getReasonPhrase(), code, List.of());
+    private ResponseEntity<ApiProblem> problem(HttpStatus status, String code) {
+        return ApiProblem.response(CACHE_CONTROL, status, status.getReasonPhrase(), code, List.of());
     }
 }

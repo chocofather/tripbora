@@ -1,12 +1,21 @@
 package com.tripbora;
 
 import com.tripbora.service.category.CountryCategorySeedTransactionService;
+import com.tripbora.service.comment.DestinationCommentTranslationSourceReader;
+import com.tripbora.service.course.CourseCommentTranslationSourceReader;
+import com.tripbora.service.course.CourseTranslationSourceReader;
 import com.tripbora.service.email.EmailService;
+import com.tripbora.service.post.PostCommentTranslationSourceReader;
+import com.tripbora.service.post.UserPostTranslationSourceReader;
+import com.tripbora.service.translation.TranslatableContentType;
+import com.tripbora.service.translation.TranslationSourceRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = {
         // Flyway 는 기동 중에 DB 에 바로 붙는다. 이 테스트는 실제 DB 없이 컨텍스트만 본다.
@@ -23,6 +32,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 class TripBoraApplicationTests {
 
     @Autowired private EmailService emailService;
+    @Autowired private TranslationSourceRegistry sources;
     @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
     /*
       기준 데이터 적재는 실제 DB 를 요구한다. 이 테스트가 보는 것은 "메일 자격증명 없이도
@@ -34,7 +44,19 @@ class TripBoraApplicationTests {
 
     @Test
     void contextLoadsWithoutMailCredentials() {
-        org.assertj.core.api.Assertions.assertThat(emailService).isNotNull();
+        assertThat(emailService).isNotNull();
+    }
+
+    @Test
+    void registersEachContentOwnersTranslationReader() {
+        assertThat(sources.get(TranslatableContentType.COURSE)).isInstanceOf(CourseTranslationSourceReader.class);
+        assertThat(sources.get(TranslatableContentType.COURSE_COMMENT))
+                .isInstanceOf(CourseCommentTranslationSourceReader.class);
+        assertThat(sources.get(TranslatableContentType.DESTINATION_COMMENT))
+                .isInstanceOf(DestinationCommentTranslationSourceReader.class);
+        assertThat(sources.get(TranslatableContentType.POST_COMMENT))
+                .isInstanceOf(PostCommentTranslationSourceReader.class);
+        assertThat(sources.get(TranslatableContentType.USER_POST)).isInstanceOf(UserPostTranslationSourceReader.class);
     }
 
 }

@@ -1,7 +1,6 @@
 package com.tripbora.controller.travelinfo;
 
 import com.tripbora.config.WebConfig;
-import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.TravelInfoDetailDto;
 import com.tripbora.dto.TravelInfoListItemDto;
 import com.tripbora.dto.TravelInfoPeriodDto;
@@ -9,33 +8,17 @@ import com.tripbora.model.TravelInfoContentFormat;
 import com.tripbora.model.TravelInfoContentType;
 import com.tripbora.model.TravelInfoScope;
 import com.tripbora.service.travelinfo.structured.StructuredContent;
+import com.tripbora.web.PublicContentResponse;
 import org.jsoup.Jsoup;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseEntity;
 
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Locale;
 
 /** 저장 모델의 작성자와 원본 JSON을 제외한 공개 표시 계약. */
 public final class TravelInfoApiView {
     private TravelInfoApiView() {}
-
-    public static SupportedLanguage language(Locale locale) {
-        return SupportedLanguage.fromLocale(locale).orElse(SupportedLanguage.KOREAN);
-    }
-
-    public static <T> ResponseEntity<T> ok(T body, SupportedLanguage language) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate())
-                .header(HttpHeaders.CONTENT_LANGUAGE, language.getLanguageTag()).body(body);
-    }
-
-    public static String id(Long value) {
-        return value == null ? null : value.toString();
-    }
 
     public static String image(String value) {
         if (value == null || value.isBlank()) return null;
@@ -77,8 +60,8 @@ public final class TravelInfoApiView {
                 String categoryId, String categoryName, String thumbnailUrl, int views, Instant createdAt,
                 LocalDate startDate, LocalDate endDate, String eventStatus, boolean bookmarked, String url) {
         static Card from(TravelInfoListItemDto dto) {
-            return new Card(TravelInfoApiView.id(dto.getId()), dto.getTitle(), dto.getScope(), dto.getContentType(),
-                    TravelInfoApiView.id(dto.getCategoryId()), dto.getCategoryName(), image(dto.getThumbnailUrl()),
+            return new Card(PublicContentResponse.id(dto.getId()), dto.getTitle(), dto.getScope(), dto.getContentType(),
+                    PublicContentResponse.id(dto.getCategoryId()), dto.getCategoryName(), image(dto.getThumbnailUrl()),
                     dto.getViews(), dto.getCreatedAt() == null ? null : dto.getCreatedAt().toInstant(),
                     dto.getStartDate(), dto.getEndDate(), dto.getEventStatus(), dto.isBookmarked(),
                     TravelInfoApiView.url(dto.getContentType(), dto.getId()));
@@ -90,8 +73,8 @@ public final class TravelInfoApiView {
                   StructuredContent structuredContent, Integer views, Instant createdAt, Instant updatedAt,
                   String thumbnailUrl, List<TravelInfoPeriodDto> periods, boolean bookmarked, String url) {
         static Detail from(TravelInfoDetailDto dto, String thumbnail) {
-            return new Detail(TravelInfoApiView.id(dto.getId()), dto.getTitle(), dto.getScope(), dto.getContentType(),
-                    TravelInfoApiView.id(dto.getCategoryId()), dto.getCategoryName(),
+            return new Detail(PublicContentResponse.id(dto.getId()), dto.getTitle(), dto.getScope(), dto.getContentType(),
+                    PublicContentResponse.id(dto.getCategoryId()), dto.getCategoryName(),
                     dto.getContentFormat() == null ? TravelInfoContentFormat.QUILL : dto.getContentFormat(),
                     TravelInfoApiView.html(dto.getContent()), dto.getStructuredContent(), dto.getViews(),
                     dto.getCreatedAt() == null ? null : dto.getCreatedAt().toInstant(),

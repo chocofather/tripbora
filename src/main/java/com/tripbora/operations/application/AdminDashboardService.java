@@ -1,4 +1,4 @@
-package com.tripbora.service.admin;
+package com.tripbora.operations.application;
 
 import com.tripbora.model.UserStatus;
 import com.tripbora.service.comment.ReviewPhotoAdminService;

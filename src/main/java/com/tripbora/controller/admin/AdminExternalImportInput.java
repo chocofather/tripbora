@@ -3,10 +3,10 @@ package com.tripbora.controller.admin;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.tripbora.controller.course.api.CourseCatalogQuery;
 import com.tripbora.dto.DestinationForm;
 import com.tripbora.dto.kto.KtoSelectedPhotoRequest;
 import com.tripbora.service.kto.KtoSelectedPhotoRequestParser;
+import com.tripbora.web.ApiRequest;
 import com.tripbora.web.StrictApiJson;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Component;
@@ -107,7 +107,7 @@ class AdminExternalImportInput {
         if (!values.isArray() || values.size() != 5) throw invalid();
         List<Long> result = new ArrayList<>(values.size());
         for (var value : values) {
-            result.add(value.isNull() ? null : CourseCatalogQuery.requiredPublicId(text(value), "wikipediaRevisionIds"));
+            result.add(value.isNull() ? null : ApiRequest.requiredPublicId(text(value), "wikipediaRevisionIds"));
         }
         return result;
     }

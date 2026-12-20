@@ -1,8 +1,9 @@
-package com.tripbora.service.translation;
+package com.tripbora.service.course;
 
-import com.tripbora.model.translation.UserPostLanguageBackfillRow;
-import com.tripbora.repository.post.PostMapper;
+import com.tripbora.model.translation.CourseLanguageBackfillRow;
+import com.tripbora.repository.course.CourseMapper;
 import com.tripbora.service.post.PostContentSanitizer;
+import com.tripbora.service.translation.LocalContentLanguageDetector;
 import org.jsoup.Jsoup;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -10,26 +11,26 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 @Service
-public class UserPostLanguageBackfillService {
+public class CourseLanguageBackfillService {
     private static final int MAX_BATCH_SIZE = 2_000;
 
-    private final PostMapper mapper;
+    private final CourseMapper mapper;
     private final LocalContentLanguageDetector languageDetector;
     private final PostContentSanitizer contentSanitizer;
     private final int batchSize;
 
-    public UserPostLanguageBackfillService(
-            PostMapper mapper,
+    public CourseLanguageBackfillService(
+            CourseMapper mapper,
             LocalContentLanguageDetector languageDetector,
             PostContentSanitizer contentSanitizer,
-            @Value("${translation.backfill.user-posts.batch-size:500}") int batchSize) {
+            @Value("${translation.backfill.courses.batch-size:500}") int batchSize) {
         this.mapper = mapper;
         this.languageDetector = languageDetector;
         this.contentSanitizer = contentSanitizer;
         this.batchSize = Math.max(1, Math.min(batchSize, MAX_BATCH_SIZE));
     }
 
-    public UserPostLanguageBackfillResult run() {
+    public CourseLanguageBackfillResult run() {
         long cursor = 0L;
         long scanned = 0L;
         long titleUpdated = 0L;
@@ -37,11 +38,11 @@ public class UserPostLanguageBackfillService {
         long undeterminedFields = 0L;
 
         while (true) {
-            List<UserPostLanguageBackfillRow> rows =
-                    mapper.findUndeterminedPostLanguagesAfter(cursor, batchSize);
+            List<CourseLanguageBackfillRow> rows =
+                    mapper.findUndeterminedCourseLanguagesAfter(cursor, batchSize);
             if (rows == null || rows.isEmpty()) break;
 
-            for (UserPostLanguageBackfillRow row : rows) {
+            for (CourseLanguageBackfillRow row : rows) {
                 cursor = Math.max(cursor, row.getId());
                 scanned++;
                 if ("und".equals(normalizeLanguage(row.getTitleSourceLanguage()))) {
@@ -49,7 +50,7 @@ public class UserPostLanguageBackfillService {
                     if ("und".equals(detected)) {
                         undeterminedFields++;
                     } else {
-                        titleUpdated += mapper.updateTitleLanguageIfUndetermined(
+                        titleUpdated += mapper.updateCourseTitleLanguageIfUndetermined(
                                 row.getId(), detected, row.getTitle(), row.getUpdatedAt());
                     }
                 }
@@ -60,13 +61,13 @@ public class UserPostLanguageBackfillService {
                     if ("und".equals(detected)) {
                         undeterminedFields++;
                     } else {
-                        contentUpdated += mapper.updateContentLanguageIfUndetermined(
+                        contentUpdated += mapper.updateCourseContentLanguageIfUndetermined(
                                 row.getId(), detected, row.getContent(), row.getUpdatedAt());
                     }
                 }
             }
         }
-        return new UserPostLanguageBackfillResult(
+        return new CourseLanguageBackfillResult(
                 scanned, titleUpdated, contentUpdated, undeterminedFields);
     }
 

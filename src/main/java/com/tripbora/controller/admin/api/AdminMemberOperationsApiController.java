@@ -2,8 +2,6 @@ package com.tripbora.controller.admin.api;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.tripbora.controller.course.api.CourseCatalogQuery;
-import com.tripbora.controller.course.api.CourseWriteInput;
 import com.tripbora.dto.SanctionReleaseForm;
 import com.tripbora.dto.UserSanctionForm;
 import com.tripbora.model.AppealStatus;
@@ -13,6 +11,7 @@ import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.user.AdminAppealService;
 import com.tripbora.service.user.AdminUserService;
 import com.tripbora.service.user.UserSanctionService;
+import com.tripbora.web.ApiRequest;
 import com.tripbora.web.StrictApiJson;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -72,7 +71,7 @@ public class AdminMemberOperationsApiController {
 
     @GetMapping(path = USERS + "/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<UserDetail> user(@PathVariable String userId) {
-        long id = CourseCatalogQuery.requiredPublicId(userId, "userId");
+        long id = ApiRequest.requiredPublicId(userId, "userId");
         var user = users.getUser(id);
         var active = sanctions.getActiveSanction(id);
         var history = sanctions.getSanctionHistory(id).stream().map(Sanction::from).toList();
@@ -88,7 +87,7 @@ public class AdminMemberOperationsApiController {
         form.setReason(input.reason());
         form.setAdminNote(input.adminNote());
         form.setExpiresAt(localDateTime(input.expiresAt()));
-        sanctions.restrict(CourseCatalogQuery.requiredPublicId(userId, "userId"), form, admin.getId());
+        sanctions.restrict(ApiRequest.requiredPublicId(userId, "userId"), form, admin.getId());
         return noContent();
     }
 
@@ -97,7 +96,7 @@ public class AdminMemberOperationsApiController {
                                        HttpServletRequest request, @AuthenticationPrincipal CustomUserDetails admin) {
         var form = new SanctionReleaseForm();
         form.setReleaseReason(command(request, body, Release.class).releaseReason());
-        sanctions.release(CourseCatalogQuery.requiredPublicId(userId, "userId"), form, admin.getId());
+        sanctions.release(ApiRequest.requiredPublicId(userId, "userId"), form, admin.getId());
         return noContent();
     }
 
@@ -116,14 +115,14 @@ public class AdminMemberOperationsApiController {
 
     @GetMapping(path = APPEALS + "/{appealId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AppealDetail> appeal(@PathVariable String appealId) {
-        return readResponse(AppealDetail.from(appeals.getAppeal(CourseCatalogQuery.requiredPublicId(appealId, "appealId"))));
+        return readResponse(AppealDetail.from(appeals.getAppeal(ApiRequest.requiredPublicId(appealId, "appealId"))));
     }
 
     @PostMapping(APPEALS + "/{appealId}/approve")
     public ResponseEntity<Void> approve(@PathVariable String appealId, @RequestBody byte[] body,
                                        HttpServletRequest request, @AuthenticationPrincipal CustomUserDetails admin) {
         var input = command(request, body, AppealReply.class);
-        appeals.approve(CourseCatalogQuery.requiredPublicId(appealId, "appealId"), input.adminReply(), admin.getId());
+        appeals.approve(ApiRequest.requiredPublicId(appealId, "appealId"), input.adminReply(), admin.getId());
         return noContent();
     }
 
@@ -131,13 +130,13 @@ public class AdminMemberOperationsApiController {
     public ResponseEntity<Void> reject(@PathVariable String appealId, @RequestBody byte[] body,
                                       HttpServletRequest request, @AuthenticationPrincipal CustomUserDetails admin) {
         var input = command(request, body, AppealReply.class);
-        appeals.reject(CourseCatalogQuery.requiredPublicId(appealId, "appealId"), input.adminReply(), admin.getId());
+        appeals.reject(ApiRequest.requiredPublicId(appealId, "appealId"), input.adminReply(), admin.getId());
         return noContent();
     }
 
     private <T> T command(HttpServletRequest request, byte[] body, Class<T> type) {
         AdminListQuery.rejectWriteQuery(request);
-        CourseWriteInput.requireType(request.getContentType(), MediaType.APPLICATION_JSON);
+        ApiRequest.requireType(request.getContentType(), MediaType.APPLICATION_JSON);
         try {
             T value = json.readValue(body, type);
             if (value != null) return value;

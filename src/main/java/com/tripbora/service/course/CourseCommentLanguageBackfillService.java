@@ -1,7 +1,9 @@
-package com.tripbora.service.translation;
+package com.tripbora.service.course;
 
 import com.tripbora.model.translation.CourseCommentLanguageBackfillRow;
 import com.tripbora.repository.course.CourseCommentMapper;
+import com.tripbora.service.translation.DetectedLanguage;
+import com.tripbora.service.translation.LocalContentLanguageDetector;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 

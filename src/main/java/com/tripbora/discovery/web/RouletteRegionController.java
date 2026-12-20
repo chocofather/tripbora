@@ -1,4 +1,4 @@
-package com.tripbora.service.recommend;
+package com.tripbora.discovery.web;
 
 import com.tripbora.model.CountryCategory;
 import com.tripbora.service.category.CountryCategoryService;

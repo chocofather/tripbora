@@ -1,9 +1,9 @@
 package com.tripbora.controller.discovery;
 
-import com.tripbora.controller.course.api.CourseCatalogQuery;
-import com.tripbora.controller.travelinfo.TravelInfoApiView;
 import com.tripbora.service.discovery.HomeDiscoveryService;
 import com.tripbora.service.search.GlobalSearchService;
+import com.tripbora.web.ApiRequest;
+import com.tripbora.web.PublicContentResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -31,9 +31,9 @@ public class DiscoveryApiController {
 
     @GetMapping(path = HOME, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<DiscoveryApiView.Home> home(@RequestParam MultiValueMap<String, String> query, Locale locale) {
-        CourseCatalogQuery.rejectQueryParameters(query);
-        var language = TravelInfoApiView.language(locale);
-        return TravelInfoApiView.ok(DiscoveryApiView.Home.from(home.load(language)), language);
+        ApiRequest.rejectQueryParameters(query);
+        var language = PublicContentResponse.language(locale);
+        return PublicContentResponse.ok(DiscoveryApiView.Home.from(home.load(language)), language);
     }
 
     @GetMapping(path = SEARCH, produces = MediaType.APPLICATION_JSON_VALUE)
@@ -44,9 +44,9 @@ public class DiscoveryApiController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원하지 않거나 중복된 검색 조건입니다.");
             }
         });
-        var language = TravelInfoApiView.language(locale);
+        var language = PublicContentResponse.language(locale);
         var page = search.search(query.getFirst("q"), query.getFirst("type"),
                 GlobalSearchService.parsePage(query.getFirst("page")), language);
-        return TravelInfoApiView.ok(DiscoveryApiView.SearchPage.from(page), language);
+        return PublicContentResponse.ok(DiscoveryApiView.SearchPage.from(page), language);
     }
 }

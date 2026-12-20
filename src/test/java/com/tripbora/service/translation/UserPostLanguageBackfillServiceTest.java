@@ -3,6 +3,8 @@ package com.tripbora.service.translation;
 import com.tripbora.model.translation.UserPostLanguageBackfillRow;
 import com.tripbora.repository.post.PostMapper;
 import com.tripbora.service.post.PostContentSanitizer;
+import com.tripbora.service.post.UserPostLanguageBackfillResult;
+import com.tripbora.service.post.UserPostLanguageBackfillService;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Timestamp;

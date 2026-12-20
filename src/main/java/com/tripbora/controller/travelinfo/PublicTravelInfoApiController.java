@@ -8,6 +8,7 @@ import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.travelinfo.FestivalDetailService;
 import com.tripbora.service.travelinfo.TravelInfoService;
+import com.tripbora.web.PublicContentResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,9 @@ import java.util.List;
 import java.util.Locale;
 
 import static com.tripbora.controller.travelinfo.TravelInfoApiView.*;
+import static com.tripbora.web.PublicContentResponse.id;
+import static com.tripbora.web.PublicContentResponse.language;
+import static com.tripbora.web.PublicContentResponse.ok;
 
 /** 공개 분류·언어 정책을 여행정보와 축제 v1 조회에 연결한다. */
 @RestController
@@ -122,7 +126,7 @@ public class PublicTravelInfoApiController {
                 page, size, language, userId(user));
         return ok(new Page(rows.travelInfoList().stream().map(Card::from).toList(), rows.safePage(), rows.safeSize(),
                 rows.totalCount(), rows.totalPages(), rows.safeKeyword(), rows.safeScope(), rows.safeContentType(),
-                rows.safeCategoryIds().stream().map(TravelInfoApiView::id).toList(), rows.safeEventStatus(),
+                rows.safeCategoryIds().stream().map(PublicContentResponse::id).toList(), rows.safeEventStatus(),
                 rows.safeSort(), categoryOptions(rows.safeContentType(), language)), language);
     }
 

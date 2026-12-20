@@ -12,6 +12,7 @@ import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.travelinfo.FestivalAdminService;
 import com.tripbora.service.travelinfo.FestivalRegistrationService;
 import com.tripbora.service.travelinfo.TravelInfoService;
+import com.tripbora.web.PublicContentResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -27,7 +28,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-import static com.tripbora.controller.travelinfo.TravelInfoApiView.id;
+import static com.tripbora.web.PublicContentResponse.id;
 import static com.tripbora.security.TravelInfoApiSecurity.*;
 
 /** 여행정보·축제·카테고리 관리를 기존 검증과 저장 트랜잭션에 연결한다. */
@@ -46,8 +47,8 @@ public class AdminTravelInfoApiController {
                String categoryName, Integer views, Boolean homeFeatured, Integer homeFeaturedOrder,
                Instant createdAt, LocalDate startDate, LocalDate endDate) {
         static Row from(AdminTravelInfoListItemDto row) {
-            return new Row(TravelInfoApiView.id(row.getId()), row.getTitle(), row.getScope(), row.getContentType(),
-                    TravelInfoApiView.id(row.getCategoryId()), row.getCategoryName(), row.getViews(), row.getHomeFeatured(),
+            return new Row(PublicContentResponse.id(row.getId()), row.getTitle(), row.getScope(), row.getContentType(),
+                    PublicContentResponse.id(row.getCategoryId()), row.getCategoryName(), row.getViews(), row.getHomeFeatured(),
                     row.getHomeFeaturedOrder(), row.getCreatedAt() == null ? null : row.getCreatedAt().toInstant(),
                     row.getStartDate(), row.getEndDate());
         }
@@ -68,7 +69,7 @@ public class AdminTravelInfoApiController {
     record FestivalImage(String id, String url, String sourceType, String sourceName, String sourceTitle,
                          String licenseType, Instant licenseCheckedAt, boolean main, boolean thumbnail, Integer orderIndex) {
         static FestivalImage from(InfoImage image) {
-            return new FestivalImage(TravelInfoApiView.id(image.getId()), TravelInfoApiView.image(image.getImageUrl()),
+            return new FestivalImage(PublicContentResponse.id(image.getId()), TravelInfoApiView.image(image.getImageUrl()),
                     image.getSourceType(), image.getSourceName(), image.getSourceTitle(), image.getLicenseType(),
                     image.getLicenseCheckedAt() == null ? null : image.getLicenseCheckedAt().toInstant(),
                     Boolean.TRUE.equals(image.getIsMain()), Boolean.TRUE.equals(image.getIsThumbnail()), image.getOrderIndex());

@@ -1,12 +1,12 @@
 package com.tripbora.controller.support.api;
 
-import com.tripbora.controller.course.api.CourseApiProblem;
-import com.tripbora.controller.course.api.CourseCatalogQuery;
 import com.tripbora.service.faq.FaqCategoryInUseException;
 import com.tripbora.service.faq.FaqValidationException;
 import com.tripbora.service.inquiry.InquiryEditConflictException;
 import com.tripbora.service.inquiry.InquiryValidationException;
 import com.tripbora.service.notice.NoticeValidationException;
+import com.tripbora.web.ApiProblem;
+import com.tripbora.web.ApiRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
@@ -32,28 +32,28 @@ import static com.tripbora.security.CourseMemberApiSecurity.CACHE_CONTROL;
 class SupportApiErrors {
     private final MessageSource messages;
 
-    @ExceptionHandler(CourseCatalogQuery.InvalidParameter.class)
-    ResponseEntity<CourseApiProblem> parameter(CourseCatalogQuery.InvalidParameter error) {
+    @ExceptionHandler(ApiRequest.InvalidParameter.class)
+    ResponseEntity<ApiProblem> parameter(ApiRequest.InvalidParameter error) {
         return validation(error.field(), "요청 값을 확인해 주세요.", error.code());
     }
 
     @ExceptionHandler(NoticeValidationException.class)
-    ResponseEntity<CourseApiProblem> notice(NoticeValidationException error) {
+    ResponseEntity<ApiProblem> notice(NoticeValidationException error) {
         return validation(error.getField(), error.getMessage(), "INVALID_VALUE");
     }
 
     @ExceptionHandler(FaqValidationException.class)
-    ResponseEntity<CourseApiProblem> faq(FaqValidationException error) {
+    ResponseEntity<ApiProblem> faq(FaqValidationException error) {
         return validation(error.getField(), error.getMessage(), "INVALID_VALUE");
     }
 
     @ExceptionHandler(FaqCategoryInUseException.class)
-    ResponseEntity<CourseApiProblem> categoryInUse() {
+    ResponseEntity<ApiProblem> categoryInUse() {
         return problem(HttpStatus.CONFLICT, "사용 중인 FAQ 카테고리입니다.", "FAQ_CATEGORY_IN_USE");
     }
 
     @ExceptionHandler(InquiryValidationException.class)
-    ResponseEntity<CourseApiProblem> inquiry(InquiryValidationException error) {
+    ResponseEntity<ApiProblem> inquiry(InquiryValidationException error) {
         var title = message(error.getMessageCode(), error.getMessageArgs(), error.getMessage());
         if (error.getField() == null && error.getMessageCode() == null) {
             return problem(HttpStatus.CONFLICT, title, "INQUIRY_STATE_CONFLICT");
@@ -62,18 +62,18 @@ class SupportApiErrors {
     }
 
     @ExceptionHandler(InquiryEditConflictException.class)
-    ResponseEntity<CourseApiProblem> inquiryEdit(InquiryEditConflictException error) {
+    ResponseEntity<ApiProblem> inquiryEdit(InquiryEditConflictException error) {
         return problem(HttpStatus.CONFLICT, message(error.getMessageCode(), null, error.getMessage()),
                 "INQUIRY_STATE_CONFLICT");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<CourseApiProblem> body() {
+    ResponseEntity<ApiProblem> body() {
         return problem(HttpStatus.BAD_REQUEST, "JSON 요청 본문을 확인해 주세요.", "INVALID_INPUT");
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    ResponseEntity<CourseApiProblem> status(ResponseStatusException error) {
+    ResponseEntity<ApiProblem> status(ResponseStatusException error) {
         return switch (error.getStatusCode().value()) {
             case 400 -> problem(HttpStatus.BAD_REQUEST, error.getReason(), "INVALID_INPUT");
             case 404 -> problem(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다.", "NOT_FOUND");
@@ -84,7 +84,7 @@ class SupportApiErrors {
     }
 
     @ExceptionHandler(RuntimeException.class)
-    ResponseEntity<CourseApiProblem> failure(RuntimeException error) {
+    ResponseEntity<ApiProblem> failure(RuntimeException error) {
         if (error instanceof AuthenticationException || error instanceof AccessDeniedException) throw error;
         log.error("고객지원 API 실패 ({}).", error.getClass().getSimpleName());
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류", "INTERNAL_ERROR");
@@ -94,12 +94,12 @@ class SupportApiErrors {
         return code == null ? fallback : messages.getMessage(code, arguments, fallback, LocaleContextHolder.getLocale());
     }
 
-    private static ResponseEntity<CourseApiProblem> validation(String field, String title, String code) {
-        var violations = field == null ? null : List.of(new CourseApiProblem.Violation(field, code));
-        return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, title, "INVALID_INPUT", violations);
+    private static ResponseEntity<ApiProblem> validation(String field, String title, String code) {
+        var violations = field == null ? null : List.of(new ApiProblem.Violation(field, code));
+        return ApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, title, "INVALID_INPUT", violations);
     }
 
-    private static ResponseEntity<CourseApiProblem> problem(HttpStatus status, String title, String code) {
-        return CourseApiProblem.response(CACHE_CONTROL, status, title, code, null);
+    private static ResponseEntity<ApiProblem> problem(HttpStatus status, String title, String code) {
+        return ApiProblem.response(CACHE_CONTROL, status, title, code, null);
     }
 }

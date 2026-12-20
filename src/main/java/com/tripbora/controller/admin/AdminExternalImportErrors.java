@@ -1,7 +1,6 @@
 package com.tripbora.controller.admin;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.tripbora.controller.course.api.CourseCatalogQuery;
 import com.tripbora.service.destination.DestinationNotFoundException;
 import com.tripbora.service.destination.DuplicateDestinationException;
 import com.tripbora.service.destination.DuplicateTourApiDestinationException;
@@ -22,6 +21,7 @@ import com.tripbora.service.wikidata.CommonsPhotoDownloadException;
 import com.tripbora.service.wikidata.ExternalApiRateLimiter;
 import com.tripbora.service.wikidata.WikidataApiException;
 import com.tripbora.service.wikidata.WikipediaApiException;
+import com.tripbora.web.ApiRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpHeaders;
@@ -134,7 +134,7 @@ class AdminExternalImportErrors {
         return respond(HttpStatus.NOT_FOUND, "NOT_FOUND", "가져오기 대상을 찾을 수 없습니다.");
     }
 
-    @ExceptionHandler({IllegalArgumentException.class, CourseCatalogQuery.InvalidParameter.class, InvalidKtoSelectedPhotosException.class,
+    @ExceptionHandler({IllegalArgumentException.class, ApiRequest.InvalidParameter.class, InvalidKtoSelectedPhotosException.class,
             UnsupportedImageFormatException.class, PixabayPhotoException.class, HttpMessageNotReadableException.class})
     ResponseEntity<Problem> invalid() {
         return respond(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "가져오기 입력 또는 사진 선택을 확인해 주세요.");

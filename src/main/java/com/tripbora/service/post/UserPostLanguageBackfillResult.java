@@ -1,4 +1,4 @@
-package com.tripbora.service.translation;
+package com.tripbora.service.post;
 
 public record UserPostLanguageBackfillResult(
         long scanned,

@@ -3,7 +3,6 @@ package com.tripbora.controller.admin.api;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tripbora.config.i18n.SupportedLanguage;
-import com.tripbora.controller.course.api.CourseCatalogQuery;
 import com.tripbora.controller.course.api.CourseCatalogResponse.ThemeSummary;
 import com.tripbora.controller.course.api.CourseDetailResponse;
 import com.tripbora.controller.course.api.CoursePublicMedia;
@@ -15,6 +14,7 @@ import com.tripbora.dto.CourseThemeDto;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.course.CourseService;
 import com.tripbora.service.course.OfficialCourseAdminService;
+import com.tripbora.web.ApiRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -68,7 +68,7 @@ public class AdminOfficialCourseController {
 
     @GetMapping("/options")
     public ResponseEntity<CourseOptions> options(@RequestParam MultiValueMap<String, String> parameters) {
-        CourseCatalogQuery.rejectQueryParameters(parameters);
+        ApiRequest.rejectQueryParameters(parameters);
         return ok(new CourseOptions(courses.getCourseCountries(SupportedLanguage.KOREAN).stream().map(Country::from).toList(),
                 themes(courses.getCourseThemes())));
     }
@@ -76,7 +76,7 @@ public class AdminOfficialCourseController {
     @GetMapping("/{courseId}")
     public ResponseEntity<CourseEdit> detail(@PathVariable String courseId,
                                               @RequestParam MultiValueMap<String, String> parameters) {
-        CourseCatalogQuery.rejectQueryParameters(parameters);
+        ApiRequest.rejectQueryParameters(parameters);
         var course = officialCourses.getForEdit(courseId(courseId));
         var days = course.getDays().stream().map(day -> Day.from(day, media)).toList();
         return ok(new CourseEdit(course.getId().toString(), course.getTitle(), course.getSummary(), course.getStatus(),
@@ -87,7 +87,7 @@ public class AdminOfficialCourseController {
     @GetMapping("/{courseId}/preview")
     public ResponseEntity<CourseDetailResponse> preview(@PathVariable String courseId,
                     @RequestParam MultiValueMap<String, String> parameters, @AuthenticationPrincipal CustomUserDetails admin) {
-        CourseCatalogQuery.rejectQueryParameters(parameters);
+        ApiRequest.rejectQueryParameters(parameters);
         var course = officialCourses.preview(courseId(courseId), admin.getId());
         return ResponseEntity.ok().cacheControl(CACHE_CONTROL).header(HttpHeaders.CONTENT_LANGUAGE, "ko")
                 .header("X-Robots-Tag", "noindex, nofollow").body(CourseDetailResponse.from(course, "TripBora", media));
@@ -123,7 +123,7 @@ public class AdminOfficialCourseController {
 
     private String cover(String url) { return media.isPublicImage(url) ? url : null; }
 
-    private static long courseId(String id) { return CourseCatalogQuery.requiredPublicId(id, "courseId"); }
+    private static long courseId(String id) { return ApiRequest.requiredPublicId(id, "courseId"); }
 
     private static <T> ResponseEntity<T> ok(T body) {
         return ResponseEntity.ok().cacheControl(CACHE_CONTROL).header(HttpHeaders.CONTENT_LANGUAGE, "ko").body(body);

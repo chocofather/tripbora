@@ -1,7 +1,6 @@
 package com.tripbora.course.api;
 
 import com.tripbora.config.i18n.SupportedLanguage;
-import com.tripbora.controller.course.api.CourseApiProblem;
 import com.tripbora.controller.course.api.CourseCatalogQuery;
 import com.tripbora.controller.course.api.CourseCatalogResponse;
 import com.tripbora.controller.course.api.CourseDetailResponse;
@@ -10,6 +9,8 @@ import com.tripbora.course.application.CourseCatalogService;
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseThemeDto;
 import com.tripbora.service.course.CourseService;
+import com.tripbora.web.ApiProblem;
+import com.tripbora.web.ApiRequest;
 import com.tripbora.web.CourseUrls;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -70,8 +71,8 @@ public class PublicCourseCatalogController {
     @GetMapping(path = DETAIL_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> getPublicCourseDetail(@PathVariable String courseId,
             @RequestParam MultiValueMap<String, String> parameters, Locale locale) {
-        CourseCatalogQuery.rejectQueryParameters(parameters);
-        long id = CourseCatalogQuery.requiredPublicId(courseId, "courseId");
+        ApiRequest.rejectQueryParameters(parameters);
+        long id = ApiRequest.requiredPublicId(courseId, "courseId");
         var language = language(locale);
         var detail = courses.findPublicCourseDetail(id, language);
         if (detail.isEmpty()) {
@@ -85,7 +86,7 @@ public class PublicCourseCatalogController {
     @GetMapping(path = FILTERS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<CourseFilterOptionsResponse> listPublicCourseFilterOptions(
             @RequestParam MultiValueMap<String, String> parameters, Locale locale) {
-        CourseCatalogQuery.rejectQueryParameters(parameters);
+        ApiRequest.rejectQueryParameters(parameters);
         var language = language(locale);
         var countries = courses.getCourseCountries(language).stream()
                 .map(country -> new CourseFilterOptionsResponse.Country(publicId(country.getId()), country.getRegionName()))
@@ -129,14 +130,14 @@ public class PublicCourseCatalogController {
         return id == null ? null : id.toString();
     }
 
-    @ExceptionHandler(CourseCatalogQuery.InvalidParameter.class)
-    public ResponseEntity<CourseApiProblem> invalidParameter(CourseCatalogQuery.InvalidParameter error) {
+    @ExceptionHandler(ApiRequest.InvalidParameter.class)
+    public ResponseEntity<ApiProblem> invalidParameter(ApiRequest.InvalidParameter error) {
         return problem(HttpStatus.BAD_REQUEST, "잘못된 요청", "INVALID_INPUT",
-                List.of(new CourseApiProblem.Violation(error.field(), error.code())));
+                List.of(new ApiProblem.Violation(error.field(), error.code())));
     }
 
     @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<CourseApiProblem> internalError(RuntimeException error) {
+    public ResponseEntity<ApiProblem> internalError(RuntimeException error) {
         if (error instanceof AuthenticationException || error instanceof AccessDeniedException) {
             throw error;
         }
@@ -144,8 +145,8 @@ public class PublicCourseCatalogController {
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류", "INTERNAL_ERROR", null);
     }
 
-    private static ResponseEntity<CourseApiProblem> problem(HttpStatus status, String title, String code,
-                                                            List<CourseApiProblem.Violation> violations) {
-        return CourseApiProblem.response(CacheControl.noStore(), status, title, code, violations);
+    private static ResponseEntity<ApiProblem> problem(HttpStatus status, String title, String code,
+                                                            List<ApiProblem.Violation> violations) {
+        return ApiProblem.response(CacheControl.noStore(), status, title, code, violations);
     }
 }

@@ -1,7 +1,7 @@
 package com.tripbora.controller.discovery;
 
-import com.tripbora.controller.course.api.CourseApiProblem;
-import com.tripbora.controller.course.api.CourseCatalogQuery;
+import com.tripbora.web.ApiProblem;
+import com.tripbora.web.ApiRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,20 +17,20 @@ import static com.tripbora.security.CourseMemberApiSecurity.CACHE_CONTROL;
 @Slf4j
 @RestControllerAdvice(assignableTypes = DiscoveryApiController.class)
 class DiscoveryApiErrors {
-    @ExceptionHandler({CourseCatalogQuery.InvalidParameter.class, ResponseStatusException.class})
-    ResponseEntity<CourseApiProblem> invalidRequest(RuntimeException error) {
+    @ExceptionHandler({ApiRequest.InvalidParameter.class, ResponseStatusException.class})
+    ResponseEntity<ApiProblem> invalidRequest(RuntimeException error) {
         if (error instanceof ResponseStatusException status && status.getStatusCode().value() != 400) {
             return failed(error);
         }
-        return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST,
+        return ApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST,
                 "지원하지 않거나 중복된 검색 조건입니다.", "INVALID_INPUT", null);
     }
 
     @ExceptionHandler(RuntimeException.class)
-    ResponseEntity<CourseApiProblem> failed(RuntimeException error) {
+    ResponseEntity<ApiProblem> failed(RuntimeException error) {
         if (error instanceof AuthenticationException || error instanceof AccessDeniedException) throw error;
         log.error("공개 탐색 API 실패 ({}).", error.getClass().getSimpleName());
-        return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.INTERNAL_SERVER_ERROR,
+        return ApiProblem.response(CACHE_CONTROL, HttpStatus.INTERNAL_SERVER_ERROR,
                 "서버 오류", "INTERNAL_ERROR", null);
     }
 }

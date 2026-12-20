@@ -1,4 +1,4 @@
-package com.tripbora.service.translation;
+package com.tripbora.service.course;
 
 public record CourseCommentLanguageBackfillResult(
         long scanned,

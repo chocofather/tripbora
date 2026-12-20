@@ -10,7 +10,7 @@ import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.ReviewPhotoAnalysisMapper;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
-import com.tripbora.service.admin.AdminDashboardService;
+import com.tripbora.operations.application.AdminDashboardService;
 import com.tripbora.service.comment.ReviewImageService;
 import com.tripbora.service.comment.ReviewPhotoAdminService;
 import com.tripbora.service.file.DestinationThumbnailCacheCleanupService;

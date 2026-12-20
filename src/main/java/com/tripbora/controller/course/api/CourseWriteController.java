@@ -3,6 +3,8 @@ package com.tripbora.controller.course.api;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.course.CourseService;
+import com.tripbora.web.ApiProblem;
+import com.tripbora.web.ApiRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -59,7 +61,7 @@ public class CourseWriteController {
     @PutMapping(COURSE_RESOURCE)
     ResponseEntity<Void> replace(@PathVariable String courseId, HttpServletRequest request,
                                  @AuthenticationPrincipal CustomUserDetails member) {
-        long id = CourseCatalogQuery.requiredPublicId(courseId, "courseId");
+        long id = ApiRequest.requiredPublicId(courseId, "courseId");
         UUID key = key(request);
         var payload = input.read(request, false);
         var form = payload.update();
@@ -74,7 +76,7 @@ public class CourseWriteController {
     @DeleteMapping(COURSE_RESOURCE)
     ResponseEntity<Void> delete(@PathVariable String courseId, HttpServletRequest request,
                                 @AuthenticationPrincipal CustomUserDetails member) {
-        long id = CourseCatalogQuery.requiredPublicId(courseId, "courseId");
+        long id = ApiRequest.requiredPublicId(courseId, "courseId");
         UUID key = key(request);
         requireEmptyBody(request);
         var signature = new CourseWriteReplay.Signature(request.getMethod(), id, null);
@@ -102,14 +104,14 @@ public class CourseWriteController {
         return CourseWriteReplay.requireKey(Collections.list(request.getHeaders(CourseWriteReplay.KEY_HEADER)));
     }
 
-    @ExceptionHandler(CourseCatalogQuery.InvalidParameter.class)
-    ResponseEntity<CourseApiProblem> invalidId(CourseCatalogQuery.InvalidParameter error) {
-        return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, "잘못된 요청", "INVALID_INPUT",
-                List.of(new CourseApiProblem.Violation(error.field, error.code)));
+    @ExceptionHandler(ApiRequest.InvalidParameter.class)
+    ResponseEntity<ApiProblem> invalidId(ApiRequest.InvalidParameter error) {
+        return ApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, "잘못된 요청", "INVALID_INPUT",
+                List.of(new ApiProblem.Violation(error.field(), error.code())));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    ResponseEntity<CourseApiProblem> rejected(ResponseStatusException error) {
+    ResponseEntity<ApiProblem> rejected(ResponseStatusException error) {
         return switch (error.getStatusCode().value()) {
             case 400 -> problem(HttpStatus.BAD_REQUEST,
                     error.getReason() == null ? "잘못된 요청" : error.getReason(), "INVALID_INPUT");
@@ -123,19 +125,19 @@ public class CourseWriteController {
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    ResponseEntity<CourseApiProblem> uploadLimit() {
+    ResponseEntity<ApiProblem> uploadLimit() {
         return problem(HttpStatus.PAYLOAD_TOO_LARGE, "업로드 용량을 초과했습니다.", "PAYLOAD_TOO_LARGE");
     }
 
     @ExceptionHandler(RuntimeException.class)
-    ResponseEntity<CourseApiProblem> failed(RuntimeException error) {
+    ResponseEntity<ApiProblem> failed(RuntimeException error) {
         if (error instanceof AuthenticationException || error instanceof AccessDeniedException) throw error;
         log.error("코스 쓰기 실패 ({}).", error.getClass().getSimpleName());
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류", "INTERNAL_ERROR");
     }
 
-    private static ResponseEntity<CourseApiProblem> problem(HttpStatus status, String title, String code) {
-        return CourseApiProblem.response(CACHE_CONTROL, status, title, code, null);
+    private static ResponseEntity<ApiProblem> problem(HttpStatus status, String title, String code) {
+        return ApiProblem.response(CACHE_CONTROL, status, title, code, null);
     }
 
     record Created(String id) {}

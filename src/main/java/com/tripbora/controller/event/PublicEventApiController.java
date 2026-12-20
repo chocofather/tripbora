@@ -6,6 +6,7 @@ import com.tripbora.model.EventType;
 import com.tripbora.service.event.EventLocalizationService;
 import com.tripbora.service.event.EventService;
 import com.tripbora.service.post.PostContentSanitizer;
+import com.tripbora.web.PublicContentResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -42,9 +43,9 @@ public class PublicEventApiController {
     public ResponseEntity<Page> list(@RequestParam(required = false) String status,
                                      @RequestParam(defaultValue = "1") int page,
                                      @RequestParam(defaultValue = "9") int size, Locale locale) {
-        var language = TravelInfoApiView.language(locale);
+        var language = PublicContentResponse.language(locale);
         var result = EventBrowse.read(events, translations, status, page, size, language);
-        return TravelInfoApiView.ok(new Page(result.events().stream().map(Card::from).toList(),
+        return PublicContentResponse.ok(new Page(result.events().stream().map(Card::from).toList(),
                 result.selectedStatus(), result.safePage(), result.safeSize(), result.totalCount(), result.totalPages()),
                 language);
     }
@@ -53,9 +54,9 @@ public class PublicEventApiController {
     public ResponseEntity<Detail> detail(@PathVariable Long id, Locale locale) {
         Event original = id > 0 ? events.getEventDetail(id) : null;
         if (original == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        var language = TravelInfoApiView.language(locale);
+        var language = PublicContentResponse.language(locale);
         Event display = translations.localize(original, language);
-        return TravelInfoApiView.ok(new Detail(Card.from(display),
+        return PublicContentResponse.ok(new Detail(Card.from(display),
                 TravelInfoApiView.html(sanitizer.sanitize(display.getDescription())),
                 TravelInfoApiView.image(display.getPosterImg())), language);
     }

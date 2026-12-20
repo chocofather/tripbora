@@ -3,8 +3,7 @@ package com.tripbora.controller.support.api;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tripbora.config.i18n.SupportedLanguage;
-import com.tripbora.controller.course.api.CourseCatalogQuery;
-import com.tripbora.controller.course.api.CourseWriteInput;
+import com.tripbora.web.ApiRequest;
 import com.tripbora.web.StrictApiJson;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -34,7 +33,7 @@ class SupportApiRequest {
 
     <T> T read(HttpServletRequest request, byte[] body, Class<T> type) {
         rejectWriteQuery(request);
-        CourseWriteInput.requireType(request.getContentType(), MediaType.APPLICATION_JSON);
+        ApiRequest.requireType(request.getContentType(), MediaType.APPLICATION_JSON);
         try {
             T value = json.readValue(body, type);
             if (value != null) return value;
@@ -51,7 +50,7 @@ class SupportApiRequest {
     }
 
     static long id(String value, String field) {
-        return CourseCatalogQuery.requiredPublicId(value, field);
+        return ApiRequest.requiredPublicId(value, field);
     }
 
     static void validateQuery(MultiValueMap<String, String> query, Set<String> allowed) {

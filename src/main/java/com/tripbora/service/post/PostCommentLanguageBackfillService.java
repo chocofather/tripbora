@@ -1,7 +1,9 @@
-package com.tripbora.service.translation;
+package com.tripbora.service.post;
 
 import com.tripbora.model.translation.PostCommentLanguageBackfillRow;
 import com.tripbora.repository.post.PostCommentMapper;
+import com.tripbora.service.translation.DetectedLanguage;
+import com.tripbora.service.translation.LocalContentLanguageDetector;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 

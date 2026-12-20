@@ -1,9 +1,9 @@
 package com.tripbora.controller.admin.api;
 
-import com.tripbora.controller.course.api.CourseApiProblem;
-import com.tripbora.controller.course.api.CourseCatalogQuery;
 import com.tripbora.service.user.AppealValidationException;
 import com.tripbora.service.user.SanctionValidationException;
+import com.tripbora.web.ApiProblem;
+import com.tripbora.web.ApiRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,27 +23,27 @@ import static com.tripbora.security.CourseMemberApiSecurity.CACHE_CONTROL;
 @RestControllerAdvice(assignableTypes = AdminMemberOperationsApiController.class)
 class AdminMemberApiErrors {
     @ExceptionHandler(SanctionValidationException.class)
-    ResponseEntity<CourseApiProblem> sanction(SanctionValidationException error) {
+    ResponseEntity<ApiProblem> sanction(SanctionValidationException error) {
         return validation(error.getField(), error.getMessage(), "SANCTION_STATE_CONFLICT");
     }
 
     @ExceptionHandler(AppealValidationException.class)
-    ResponseEntity<CourseApiProblem> appeal(AppealValidationException error) {
+    ResponseEntity<ApiProblem> appeal(AppealValidationException error) {
         return validation(error.getField(), error.getMessage(), "APPEAL_STATE_CONFLICT");
     }
 
-    @ExceptionHandler(CourseCatalogQuery.InvalidParameter.class)
-    ResponseEntity<CourseApiProblem> parameter(CourseCatalogQuery.InvalidParameter error) {
+    @ExceptionHandler(ApiRequest.InvalidParameter.class)
+    ResponseEntity<ApiProblem> parameter(ApiRequest.InvalidParameter error) {
         return validation(error.field(), "식별자를 확인해 주세요.", "INVALID_INPUT");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<CourseApiProblem> body() {
+    ResponseEntity<ApiProblem> body() {
         return problem(HttpStatus.BAD_REQUEST, "JSON 요청 본문을 확인해 주세요.", "INVALID_INPUT");
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    ResponseEntity<CourseApiProblem> status(ResponseStatusException error) {
+    ResponseEntity<ApiProblem> status(ResponseStatusException error) {
         return switch (error.getStatusCode().value()) {
             case 400 -> problem(HttpStatus.BAD_REQUEST, error.getReason(), "INVALID_INPUT");
             case 404 -> problem(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다.", "NOT_FOUND");
@@ -54,19 +54,19 @@ class AdminMemberApiErrors {
     }
 
     @ExceptionHandler(RuntimeException.class)
-    ResponseEntity<CourseApiProblem> failure(RuntimeException error) {
+    ResponseEntity<ApiProblem> failure(RuntimeException error) {
         if (error instanceof AuthenticationException || error instanceof AccessDeniedException) throw error;
         log.error("관리자 회원 운영 API 실패 ({}).", error.getClass().getSimpleName());
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류", "INTERNAL_ERROR");
     }
 
-    private static ResponseEntity<CourseApiProblem> validation(String field, String title, String conflictCode) {
+    private static ResponseEntity<ApiProblem> validation(String field, String title, String conflictCode) {
         if (field == null) return problem(HttpStatus.CONFLICT, title, conflictCode);
-        return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, title, "INVALID_INPUT",
-                List.of(new CourseApiProblem.Violation(field, "INVALID_VALUE")));
+        return ApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, title, "INVALID_INPUT",
+                List.of(new ApiProblem.Violation(field, "INVALID_VALUE")));
     }
 
-    private static ResponseEntity<CourseApiProblem> problem(HttpStatus status, String title, String code) {
-        return CourseApiProblem.response(CACHE_CONTROL, status, title, code, null);
+    private static ResponseEntity<ApiProblem> problem(HttpStatus status, String title, String code) {
+        return ApiProblem.response(CACHE_CONTROL, status, title, code, null);
     }
 }

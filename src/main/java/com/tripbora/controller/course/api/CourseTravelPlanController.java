@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.ObjectReader;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.travelplan.TravelPlanService;
 import com.tripbora.service.travelplan.TravelPlanValidationException;
+import com.tripbora.web.ApiProblem;
+import com.tripbora.web.ApiRequest;
 import com.tripbora.web.CoursePlanSubmission;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -47,12 +49,12 @@ public class CourseTravelPlanController {
     @PostMapping(COURSE_TRAVEL_PLANS)
     ResponseEntity<?> create(@PathVariable String courseId, HttpServletRequest request,
                              @AuthenticationPrincipal CustomUserDetails member) {
-        long sourceId = CourseCatalogQuery.requiredPublicId(courseId, "courseId");
+        long sourceId = ApiRequest.requiredPublicId(courseId, "courseId");
         if (request.getQueryString() != null && !request.getQueryString().isEmpty()) {
             return invalid("query", "UNKNOWN_PARAMETER", "쿼리 매개변수를 사용할 수 없습니다.");
         }
         if (!isJson(request.getContentType())) {
-            return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+            return ApiProblem.response(CACHE_CONTROL, HttpStatus.UNSUPPORTED_MEDIA_TYPE,
                     "JSON 요청이 필요합니다.", "UNSUPPORTED_MEDIA_TYPE", null);
         }
 
@@ -116,28 +118,28 @@ public class CourseTravelPlanController {
         throw new TravelPlanValidationException(field, "날짜를 YYYY-MM-DD 형식으로 입력해 주세요.");
     }
 
-    @ExceptionHandler(CourseCatalogQuery.InvalidParameter.class)
-    ResponseEntity<CourseApiProblem> invalidId(CourseCatalogQuery.InvalidParameter error) {
-        return invalid(error.field, error.code, "잘못된 요청입니다.");
+    @ExceptionHandler(ApiRequest.InvalidParameter.class)
+    ResponseEntity<ApiProblem> invalidId(ApiRequest.InvalidParameter error) {
+        return invalid(error.field(), error.code(), "잘못된 요청입니다.");
     }
 
     @ExceptionHandler(TravelPlanValidationException.class)
-    ResponseEntity<CourseApiProblem> validation(TravelPlanValidationException error) {
+    ResponseEntity<ApiProblem> validation(TravelPlanValidationException error) {
         return invalid(error.getField(), "INVALID_VALUE", error.getMessage());
     }
 
     @ExceptionHandler(RuntimeException.class)
-    ResponseEntity<CourseApiProblem> failed(RuntimeException error) {
+    ResponseEntity<ApiProblem> failed(RuntimeException error) {
         if (error instanceof AuthenticationException || error instanceof AccessDeniedException) {
             throw error;
         }
         log.error("코스에서 여행계획 생성 실패 ({}).", error.getClass().getSimpleName());
-        return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류", "INTERNAL_ERROR", null);
+        return ApiProblem.response(CACHE_CONTROL, HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류", "INTERNAL_ERROR", null);
     }
 
-    private static ResponseEntity<CourseApiProblem> invalid(String field, String code, String title) {
-        return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, title, "INVALID_INPUT",
-                List.of(new CourseApiProblem.Violation(field, code)));
+    private static ResponseEntity<ApiProblem> invalid(String field, String code, String title) {
+        return ApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, title, "INVALID_INPUT",
+                List.of(new ApiProblem.Violation(field, code)));
     }
 
     private record Created(String id) {}

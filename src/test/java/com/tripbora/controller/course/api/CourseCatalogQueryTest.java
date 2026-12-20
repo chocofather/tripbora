@@ -1,5 +1,6 @@
 package com.tripbora.controller.course.api;
 
+import com.tripbora.web.ApiRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.util.LinkedMultiValueMap;
 
@@ -30,9 +31,9 @@ class CourseCatalogQueryTest {
         parameters.add("sort", "views");
 
         assertThatThrownBy(() -> CourseCatalogQuery.parse(parameters))
-                .isInstanceOfSatisfying(CourseCatalogQuery.InvalidParameter.class, error -> {
-                    assertThat(error.field).isEqualTo("sort");
-                    assertThat(error.code).isEqualTo("DUPLICATE_PARAMETER");
+                .isInstanceOfSatisfying(ApiRequest.InvalidParameter.class, error -> {
+                    assertThat(error.field()).isEqualTo("sort");
+                    assertThat(error.code()).isEqualTo("DUPLICATE_PARAMETER");
                 });
     }
 
@@ -42,9 +43,9 @@ class CourseCatalogQueryTest {
         parameters.add("untrusted-name", "value");
 
         assertThatThrownBy(() -> CourseCatalogQuery.parse(parameters))
-                .isInstanceOfSatisfying(CourseCatalogQuery.InvalidParameter.class, error -> {
-                    assertThat(error.field).isEqualTo("query");
-                    assertThat(error.code).isEqualTo("UNKNOWN_PARAMETER");
+                .isInstanceOfSatisfying(ApiRequest.InvalidParameter.class, error -> {
+                    assertThat(error.field()).isEqualTo("query");
+                    assertThat(error.code()).isEqualTo("UNKNOWN_PARAMETER");
                 });
     }
 }

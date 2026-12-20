@@ -1,7 +1,7 @@
 package com.tripbora.controller;
 
 import com.tripbora.controller.recommend.RandomRecommendController;
-import com.tripbora.service.recommend.RouletteRegionController;
+import com.tripbora.discovery.web.RouletteRegionController;
 import org.jsoup.Jsoup;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.bind.annotation.RequestMapping;

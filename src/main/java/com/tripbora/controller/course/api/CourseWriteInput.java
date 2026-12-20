@@ -6,12 +6,12 @@ import com.tripbora.dto.CourseDayForm;
 import com.tripbora.dto.CourseItemForm;
 import com.tripbora.dto.CourseUpdateRequest;
 import com.tripbora.dto.OfficialCourseForm;
+import com.tripbora.web.ApiRequest;
 import com.tripbora.web.StrictApiJson;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.Part;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
@@ -65,11 +65,11 @@ public final class CourseWriteInput {
     }
 
     private <T> Multipart<T> multipart(HttpServletRequest request, boolean creating, Class<T> type) {
-        requireType(request.getContentType(), MediaType.MULTIPART_FORM_DATA);
+        ApiRequest.requireType(request.getContentType(), MediaType.MULTIPART_FORM_DATA);
         Map<String, Part> parts = parts(request);
         Part coursePart = parts.get(COURSE_PART);
         if (coursePart == null) throw invalid("course JSON 파트가 필요합니다.");
-        requireType(coursePart.getContentType(), MediaType.APPLICATION_JSON);
+        ApiRequest.requireType(coursePart.getContentType(), MediaType.APPLICATION_JSON);
         T data;
         try (var stream = coursePart.getInputStream()) {
             var tree = json.readTree(stream);
@@ -109,15 +109,6 @@ public final class CourseWriteInput {
         MultipartFile file = multipart == null ? null : multipart.getFile(COVER_PART);
         if (file == null) throw invalid("coverImage는 파일로 보내 주세요.");
         return file.isEmpty() ? null : file;
-    }
-
-    public static void requireType(String contentType, MediaType expected) {
-        try {
-            if (contentType != null && expected.includes(MediaType.parseMediaType(contentType))) return;
-        } catch (InvalidMediaTypeException ignored) {
-            // 잘못된 헤더와 지원하지 않는 형식은 같은 응답으로 처리한다.
-        }
-        throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 요청 형식입니다.");
     }
 
     private String fingerprint(Data data, MultipartFile file) {
@@ -169,7 +160,7 @@ public final class CourseWriteInput {
     private static List<Long> themes(List<String> themeIds) {
         return themeIds == null ? List.of() : themeIds.stream().map(value -> {
             if (value == null) throw invalid("테마 ID를 확인해 주세요.");
-            return CourseCatalogQuery.requiredPublicId(value, "themeIds");
+            return ApiRequest.requiredPublicId(value, "themeIds");
         }).toList();
     }
 
@@ -208,7 +199,7 @@ public final class CourseWriteInput {
     }
 
     private static Long optionalId(String value, String field) {
-        return value == null ? null : CourseCatalogQuery.requiredPublicId(value, field);
+        return value == null ? null : ApiRequest.requiredPublicId(value, field);
     }
 
     private static ResponseStatusException invalid(String reason) {

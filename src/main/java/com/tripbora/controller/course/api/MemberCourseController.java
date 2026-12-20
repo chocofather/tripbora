@@ -10,6 +10,8 @@ import com.tripbora.service.board.BoardService;
 import com.tripbora.service.bookmark.MyPageBookmarkService;
 import com.tripbora.service.comment.MyPageCommentService;
 import com.tripbora.service.course.CourseService;
+import com.tripbora.web.ApiProblem;
+import com.tripbora.web.ApiRequest;
 import com.tripbora.web.CourseUrls;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -154,8 +156,8 @@ public class MemberCourseController {
     }
 
     private static long courseId(String value, MultiValueMap<String, String> parameters) {
-        CourseCatalogQuery.rejectQueryParameters(parameters);
-        return CourseCatalogQuery.requiredPublicId(value, "courseId");
+        ApiRequest.rejectQueryParameters(parameters);
+        return ApiRequest.requiredPublicId(value, "courseId");
     }
 
     private static String id(Long value) {
@@ -177,34 +179,34 @@ public class MemberCourseController {
                 .header(HttpHeaders.CONTENT_LANGUAGE, language.getLanguageTag()).body(body);
     }
 
-    @ExceptionHandler(CourseCatalogQuery.InvalidParameter.class)
-    ResponseEntity<CourseApiProblem> invalidParameter(CourseCatalogQuery.InvalidParameter exception) {
-        return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, "잘못된 요청", "INVALID_INPUT",
-                List.of(new CourseApiProblem.Violation(exception.field, exception.code)));
+    @ExceptionHandler(ApiRequest.InvalidParameter.class)
+    ResponseEntity<ApiProblem> invalidParameter(ApiRequest.InvalidParameter exception) {
+        return ApiProblem.response(CACHE_CONTROL, HttpStatus.BAD_REQUEST, "잘못된 요청", "INVALID_INPUT",
+                List.of(new ApiProblem.Violation(exception.field(), exception.code())));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    ResponseEntity<CourseApiProblem> courseAccess(ResponseStatusException exception) {
+    ResponseEntity<ApiProblem> courseAccess(ResponseStatusException exception) {
         if (exception.getStatusCode().equals(HttpStatus.NOT_FOUND)) {
             return missingCourse();
         }
         if (exception.getStatusCode().equals(HttpStatus.FORBIDDEN)) {
-            return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.FORBIDDEN, "접근 권한이 없습니다.", "FORBIDDEN", null);
+            return ApiProblem.response(CACHE_CONTROL, HttpStatus.FORBIDDEN, "접근 권한이 없습니다.", "FORBIDDEN", null);
         }
         return internalError(exception);
     }
 
     @ExceptionHandler(RuntimeException.class)
-    ResponseEntity<CourseApiProblem> internalError(RuntimeException exception) {
+    ResponseEntity<ApiProblem> internalError(RuntimeException exception) {
         if (exception instanceof AuthenticationException || exception instanceof AccessDeniedException) {
             throw exception;
         }
         log.error("회원 코스 조회 실패 ({}).", exception.getClass().getSimpleName());
-        return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류", "INTERNAL_ERROR", null);
+        return ApiProblem.response(CACHE_CONTROL, HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류", "INTERNAL_ERROR", null);
     }
 
-    private static ResponseEntity<CourseApiProblem> missingCourse() {
-        return CourseApiProblem.response(CACHE_CONTROL, HttpStatus.NOT_FOUND, "여행 코스를 찾을 수 없습니다.", "NOT_FOUND", null);
+    private static ResponseEntity<ApiProblem> missingCourse() {
+        return ApiProblem.response(CACHE_CONTROL, HttpStatus.NOT_FOUND, "여행 코스를 찾을 수 없습니다.", "NOT_FOUND", null);
     }
 
     private record ViewerResponse(boolean bookmarked, boolean owned) {}

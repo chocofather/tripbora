@@ -2,8 +2,8 @@ package com.tripborabackfill;
 
 import com.tripbora.config.MyBatisConfig;
 import com.tripbora.service.translation.LocalContentLanguageDetector;
-import com.tripbora.service.translation.PostCommentLanguageBackfillResult;
-import com.tripbora.service.translation.PostCommentLanguageBackfillService;
+import com.tripbora.service.post.PostCommentLanguageBackfillResult;
+import com.tripbora.service.post.PostCommentLanguageBackfillService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;

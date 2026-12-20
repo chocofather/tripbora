@@ -1,8 +1,8 @@
 package com.tripborabackfill;
 
 import com.tripbora.config.MyBatisConfig;
-import com.tripbora.service.translation.CourseCommentLanguageBackfillResult;
-import com.tripbora.service.translation.CourseCommentLanguageBackfillService;
+import com.tripbora.service.course.CourseCommentLanguageBackfillResult;
+import com.tripbora.service.course.CourseCommentLanguageBackfillService;
 import com.tripbora.service.translation.LocalContentLanguageDetector;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

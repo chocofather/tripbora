@@ -1,8 +1,11 @@
-package com.tripbora.service.translation;
+package com.tripbora.service.course;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.model.translation.CourseCommentTranslationSource;
 import com.tripbora.repository.course.CourseCommentMapper;
+import com.tripbora.service.translation.TranslatableContentType;
+import com.tripbora.service.translation.TranslationSourceReader;
+import com.tripbora.service.translation.TranslationSourceSnapshot;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

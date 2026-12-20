@@ -5,7 +5,7 @@ import com.tripbora.config.CustomLogoutSuccessHandler;
 import com.tripbora.config.SecurityConfig;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.admin.AdminDashboardService;
+import com.tripbora.operations.application.AdminDashboardService;
 import com.tripbora.service.comment.ReviewImageService;
 import com.tripbora.service.comment.ReviewPhotoAdminService;
 import com.tripbora.service.user.AdminAppealService;

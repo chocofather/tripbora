@@ -2,6 +2,7 @@ package com.tripbora.service.translation;
 
 import com.tripbora.model.translation.DestinationCommentTranslationSource;
 import com.tripbora.repository.comment.DestinationCommentMapper;
+import com.tripbora.service.comment.DestinationCommentTranslationSourceReader;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Timestamp;

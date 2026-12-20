@@ -1,6 +1,6 @@
 package com.tripbora.controller.admin;
 
-import com.tripbora.service.admin.AdminDashboardService;
+import com.tripbora.operations.application.AdminDashboardService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;

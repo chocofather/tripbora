@@ -1,7 +1,6 @@
 package com.tripbora.controller.admin;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.tripbora.controller.course.api.CourseCatalogQuery;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.security.DestinationCatalogApiSecurity;
 import com.tripbora.security.TravelInfoApiSecurity;
@@ -13,6 +12,7 @@ import com.tripbora.service.destination.DestinationPixabayImageManagementService
 import com.tripbora.service.destination.DestinationSaveOrchestrationService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.travelinfo.FestivalRegistrationService;
+import com.tripbora.web.ApiRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -114,7 +114,7 @@ public class AdminExternalImportController {
     }
 
     private long existingDestination(String destinationId) {
-        long id = CourseCatalogQuery.requiredPublicId(destinationId, "destinationId");
+        long id = ApiRequest.requiredPublicId(destinationId, "destinationId");
         if (destinations.findById(id) == null) throw new DestinationNotFoundException();
         return id;
     }

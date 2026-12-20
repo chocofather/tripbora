@@ -7,6 +7,7 @@ import com.tripbora.model.EventType;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.event.EventService;
 import com.tripbora.service.post.PostContentSanitizer;
+import com.tripbora.web.PublicContentResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -42,7 +43,7 @@ public class AdminEventApiController {
     record Row(String id, String title, EventType eventType, boolean slide,
                LocalDate startDate, LocalDate endDate, String imageUrl, String posterUrl) {
         static Row from(Event row) {
-            return new Row(TravelInfoApiView.id(row.getId()), row.getTitle(), row.getEventType(),
+            return new Row(PublicContentResponse.id(row.getId()), row.getTitle(), row.getEventType(),
                     Boolean.TRUE.equals(row.getSlide()), row.getStartDate(), row.getEndDate(),
                     TravelInfoApiView.image(row.getEventImg()), TravelInfoApiView.image(row.getPosterImg()));
         }
@@ -113,6 +114,6 @@ public class AdminEventApiController {
     }
 
     private static ResponseEntity<Created> created(Long id) {
-        return ResponseEntity.created(URI.create(EVENTS + "/" + id)).body(new Created(TravelInfoApiView.id(id)));
+        return ResponseEntity.created(URI.create(EVENTS + "/" + id)).body(new Created(PublicContentResponse.id(id)));
     }
 }

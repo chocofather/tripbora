@@ -2,6 +2,8 @@ package com.tripbora.service.translation;
 
 import com.tripbora.model.translation.CourseCommentLanguageBackfillRow;
 import com.tripbora.repository.course.CourseCommentMapper;
+import com.tripbora.service.course.CourseCommentLanguageBackfillResult;
+import com.tripbora.service.course.CourseCommentLanguageBackfillService;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Timestamp;

@@ -13,8 +13,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-import static com.tripbora.controller.travelinfo.TravelInfoApiView.id;
 import static com.tripbora.controller.travelinfo.TravelInfoApiView.image;
+import static com.tripbora.web.PublicContentResponse.id;
 
 /** 홈과 검색에서 표시하는 공개 필드만 고르고 회원·저장 모델은 반환하지 않는다. */
 final class DiscoveryApiView {

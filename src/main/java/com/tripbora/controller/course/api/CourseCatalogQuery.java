@@ -1,10 +1,13 @@
 package com.tripbora.controller.course.api;
 
+import com.tripbora.web.ApiRequest.InvalidParameter;
 import org.springframework.util.MultiValueMap;
 
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
+
+import static com.tripbora.web.ApiRequest.positiveDecimal;
+import static com.tripbora.web.ApiRequest.requiredPublicId;
 
 /** v1 조회의 입력 형식을 검증하고 기존 목록 서비스가 받는 값으로 변환한다. */
 public record CourseCatalogQuery(String kind, Long countryId, Long themeId, String sort, int page) {
@@ -14,7 +17,6 @@ public record CourseCatalogQuery(String kind, Long countryId, Long themeId, Stri
     private static final String SORT = "sort";
     private static final String PAGE = "page";
     private static final Set<String> PARAMETERS = Set.of(KIND, COUNTRY_ID, THEME_ID, SORT, PAGE);
-    private static final Pattern DECIMAL = Pattern.compile("[0-9]+");
 
     /** 공개 코스 목록 요청의 필터와 페이지를 파싱한다. */
     public static CourseCatalogQuery parse(MultiValueMap<String, String> parameters) {
@@ -50,48 +52,7 @@ public record CourseCatalogQuery(String kind, Long countryId, Long themeId, Stri
         return (int) positiveDecimal(parameters.getOrDefault(PAGE, List.of("1")).get(0), Integer.MAX_VALUE, PAGE);
     }
 
-    public static void rejectQueryParameters(MultiValueMap<String, String> parameters) {
-        if (!parameters.isEmpty()) {
-            throw new InvalidParameter("query", "UNKNOWN_PARAMETER");
-        }
-    }
-
     private static Long optionalPublicId(String value, String field) {
         return value == null ? null : requiredPublicId(value, field);
-    }
-
-    public static long requiredPublicId(String value, String field) {
-        if (value.startsWith("0")) {
-            throw new InvalidParameter(field, "INVALID_VALUE");
-        }
-        return positiveDecimal(value, Long.MAX_VALUE, field);
-    }
-
-    private static long positiveDecimal(String value, long maximum, String field) {
-        if (DECIMAL.matcher(value).matches()) {
-            try {
-                long number = Long.parseLong(value);
-                if (number > 0 && number <= maximum) {
-                    return number;
-                }
-            } catch (NumberFormatException ignored) {
-                // Long 범위를 넘는 값도 다른 입력 오류와 같은 형식으로 응답한다.
-            }
-        }
-        throw new InvalidParameter(field, "INVALID_VALUE");
-    }
-
-    public static final class InvalidParameter extends RuntimeException {
-        final String field;
-        final String code;
-
-        private InvalidParameter(String field, String code) {
-            this.field = field;
-            this.code = code;
-        }
-
-        public String field() { return field; }
-
-        public String code() { return code; }
     }
 }

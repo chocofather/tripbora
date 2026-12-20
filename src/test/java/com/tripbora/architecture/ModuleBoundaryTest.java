@@ -59,7 +59,8 @@ class ModuleBoundaryTest {
     private static final Set<String> SHARED = Set.of("files", "calendar", "translation", "shared");
     private static final Set<String> SHARED_TYPES = Set.of(
             "config.i18n.SupportedLanguage", "security.CustomUserDetails", "security.ClientIpResolver",
-            "security.CourseMemberApiSecurity", "web.StrictApiJson",
+            "security.CourseMemberApiSecurity", "web.ApiProblem", "web.ApiRequest",
+            "web.PublicContentResponse", "web.StrictApiJson",
             "seo.SeoModel", "seo.SeoStructuredData", "seo.SeoTextUtils", "service.post.PostContentSanitizer");
     private static final Set<String> ENTRY_POINTS = Set.of("web", "operations", "backfill");
 
@@ -217,13 +218,12 @@ class ModuleBoundaryTest {
                 || topLevel.startsWith("service.course.CourseComment")
                 || topLevel.startsWith("repository.course.CourseComment")
                 || topLevel.startsWith("controller.course.CourseComment")) return "community";
-        if (topLevel.equals("service.recommend.RouletteRegionController")) return "discovery";
         var parts = type.split("\\.", 3);
         return switch (parts[0]) {
             case "controller" -> parts.length == 3 ? featureOwner(parts[1]) : "web";
             case "service", "repository" -> parts.length == 3 ? featureOwner(parts[1]) : null;
             case "api", "config", "security", "seo", "web" -> "web";
-            case "backfill" -> "backfill";
+            case "operations", "backfill" -> parts[0];
             case "dto" -> parts.length == 3 ? LEGACY_FEATURES.get(parts[1]) : null;
             default -> DOMAIN_DEPENDENCIES.containsKey(parts[0]) ? parts[0] : null;
         };
@@ -244,8 +244,7 @@ class ModuleBoundaryTest {
     }
 
     private static boolean isWebAdapter(String type) {
-        return type.startsWith("controller.") || type.equals("service.recommend.RouletteRegionController")
-                || type.matches("[^.]+\\.(api|web)\\..+");
+        return type.startsWith("controller.") || type.matches("[^.]+\\.(api|web)\\..+");
     }
 
     record Edge(String source, String target) {

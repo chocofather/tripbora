@@ -1,8 +1,11 @@
-package com.tripbora.service.translation;
+package com.tripbora.service.post;
 
 import com.tripbora.config.i18n.SupportedLanguage;
-import com.tripbora.model.translation.DestinationCommentTranslationSource;
-import com.tripbora.repository.comment.DestinationCommentMapper;
+import com.tripbora.model.translation.PostCommentTranslationSource;
+import com.tripbora.repository.post.PostCommentMapper;
+import com.tripbora.service.translation.TranslatableContentType;
+import com.tripbora.service.translation.TranslationSourceReader;
+import com.tripbora.service.translation.TranslationSourceSnapshot;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -10,12 +13,12 @@ import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
-public class DestinationCommentTranslationSourceReader implements TranslationSourceReader {
-    private final DestinationCommentMapper mapper;
+public class PostCommentTranslationSourceReader implements TranslationSourceReader {
+    private final PostCommentMapper mapper;
 
     @Override
     public TranslatableContentType contentType() {
-        return TranslatableContentType.DESTINATION_COMMENT;
+        return TranslatableContentType.POST_COMMENT;
     }
 
     @Override
@@ -28,19 +31,19 @@ public class DestinationCommentTranslationSourceReader implements TranslationSou
         return toSnapshot(mapper.findVisibleTranslationSourceForUpdate(contentId));
     }
 
-    private Optional<TranslationSourceSnapshot> toSnapshot(DestinationCommentTranslationSource source) {
+    @Override
+    public void correctSourceLanguage(TranslationSourceSnapshot snapshot, String detectedLanguage) {
+        if (!"und".equals(snapshot.sourceLanguage())) return;
+        if (SupportedLanguage.fromLanguageTag(detectedLanguage).isEmpty()) return;
+        mapper.correctSourceLanguage(snapshot.contentId(), detectedLanguage, snapshot.updatedAt());
+    }
+
+    private Optional<TranslationSourceSnapshot> toSnapshot(PostCommentTranslationSource source) {
         if (source == null) return Optional.empty();
         String language = source.getSourceLanguage();
         if (language == null || language.isBlank()) language = "und";
         return Optional.of(new TranslationSourceSnapshot(
                 contentType(), source.getContentId(), "content", source.getSourceText(),
                 language, source.getUpdatedAt()));
-    }
-
-    @Override
-    public void correctSourceLanguage(TranslationSourceSnapshot snapshot, String detectedLanguage) {
-        if (!"und".equals(snapshot.sourceLanguage())) return;
-        if (SupportedLanguage.fromLanguageTag(detectedLanguage).isEmpty()) return;
-        mapper.correctSourceLanguage(snapshot.contentId(), detectedLanguage, snapshot.updatedAt());
     }
 }

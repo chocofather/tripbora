@@ -1,7 +1,7 @@
 package com.tripbora.controller.course;
 
 import com.tripbora.config.i18n.SupportedLanguage;
-import com.tripbora.service.course.CourseCatalogService;
+import com.tripbora.course.application.CourseCatalogService;
 import com.tripbora.service.course.CourseService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.i18n.LocaleContextHolder;

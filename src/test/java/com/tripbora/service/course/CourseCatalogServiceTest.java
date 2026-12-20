@@ -1,5 +1,6 @@
 package com.tripbora.service.course;
 
+import com.tripbora.course.application.CourseCatalogService;
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseCatalogCountryDto;
 import com.tripbora.dto.CourseCatalogRegionDto;

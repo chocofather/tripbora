@@ -3,7 +3,6 @@ package com.tripbora.controller.course.api;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.tripbora.dto.CourseDetailDto;
 import com.tripbora.dto.CourseStopDto;
-import com.tripbora.service.course.CourseCatalogService;
 import com.tripbora.web.CourseUrls;
 
 import java.time.Instant;
@@ -25,7 +24,7 @@ public record CourseDetailResponse(String id, String title, String kind, String 
         return new CourseDetailResponse(course.getId() == null ? null : course.getId().toString(),
                 course.getTitle(), course.getCourseKind(), author,
                 official ? course.getSummary() : null, official ? null : media.filterContent(course.getContent(), detailUrl),
-                media.isPublicImage(image) && !CourseCatalogService.FALLBACK_IMAGE_URL.equals(image) ? image : null,
+                media.isPublicImage(image) && !CoursePublicMedia.FALLBACK_IMAGE_URL.equals(image) ? image : null,
                 course.getCountryNames(), course.getRegionSummary(), course.getThemes().stream()
                         .map(CourseCatalogResponse.ThemeSummary::from).toList(),
                 course.getDayCount(), course.getDurationLabel(), course.getViews(),
@@ -38,7 +37,7 @@ public record CourseDetailResponse(String id, String title, String kind, String 
         String destinationId = stop.getDestinationId() == null ? null : stop.getDestinationId().toString();
         boolean publicImage = destinationId != null && media.isPublicImage(stop.getImageUrl());
         String image = publicImage ? stop.getImageUrl()
-                : destinationId == null ? null : CourseCatalogService.FALLBACK_IMAGE_URL;
+                : destinationId == null ? null : CoursePublicMedia.FALLBACK_IMAGE_URL;
         return new Stop(destinationId, destinationId == null ? null : "/destinations/" + destinationId,
                 stop.getItemType(), stop.getVisitOrder(), stop.getName(), stop.getStartTime(),
                 stop.getMemo(), stop.getShortDescription(), stop.getLocationLabel(), image,

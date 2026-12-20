@@ -1,9 +1,11 @@
-package com.tripbora.service.course;
+package com.tripbora.course.application;
 
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseCatalogPage;
 import com.tripbora.dto.CourseCatalogRegionDto;
 import com.tripbora.repository.course.CourseCatalogMapper;
+import com.tripbora.service.course.CourseCardDisplayLabels;
+import com.tripbora.service.course.CourseThemeService;
 import com.tripbora.service.destination.DestinationImageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.MessageSource;
@@ -17,12 +19,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+/** 공개 코스 목록의 필터·페이지 조회와 카드 메타데이터 조합을 담당한다. */
 @Service
 @RequiredArgsConstructor
 public class CourseCatalogService {
-    /** HTML 목록과 공개 API가 공유하는 코스 페이지 크기와 기본 이미지다. */
+    /** HTML 목록과 공개 API가 공유하는 코스 페이지 크기다. */
     public static final int PAGE_SIZE = 12;
-    public static final String FALLBACK_IMAGE_URL = "/images/default.png";
+    private static final String FALLBACK_IMAGE_URL = "/images/default.png";
     private final CourseCatalogMapper mapper;
     private final CourseThemeService themes;
     private final DestinationImageService images;

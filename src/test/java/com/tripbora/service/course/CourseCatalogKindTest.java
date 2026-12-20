@@ -1,5 +1,6 @@
 package com.tripbora.service.course;
 
+import com.tripbora.course.application.CourseCatalogService;
 import com.tripbora.repository.course.CourseCatalogMapper;
 import com.tripbora.service.destination.DestinationImageService;
 import org.junit.jupiter.params.ParameterizedTest;

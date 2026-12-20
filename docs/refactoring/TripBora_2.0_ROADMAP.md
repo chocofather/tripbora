@@ -356,6 +356,7 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] B1에서 OpenAPI 233개 연산과 기존 HTTP·STOMP의 매핑 조건을 고정했다. [Phase 06 작업 계획과 결과](phase06-plan.adoc#phase06-b0-b2)
 - [x] B2에서 기존 모듈 경계 위반과 신규 위반을 구분하는 컴파일된 타입 검사를 도입했다. [모듈 경계 예외 목록](../../src/test/resources/phase06/module-boundaries.tsv)
 - [x] B0–B2 전체 회귀 8,777건에서 고정 실패 135건과 skip 3건을 대조했다. 기존 Wikimedia 간헐 실패 1건을 별도로 확인했으며 신규 회귀는 0건이다. [검증 상세](phase06-plan.adoc#phase06-b0-b2)
+- [x] C1에서 공개 코스 목록의 MVC·REST 공용 조회를 `course.application`으로 이동했다. 집중 111건과 전체 8,777건에서 REST 233개 연산과 기존 MVC·STOMP 계약을 확인했다. 신규 모듈 경계 위반과 신규 회귀는 각각 0건이다. [변경 전후 의존성과 검증 결과](phase06-plan.adoc#phase06-c1)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인

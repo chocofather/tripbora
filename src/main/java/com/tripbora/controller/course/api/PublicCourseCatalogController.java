@@ -1,9 +1,9 @@
 package com.tripbora.controller.course.api;
 
 import com.tripbora.config.i18n.SupportedLanguage;
+import com.tripbora.course.application.CourseCatalogService;
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseThemeDto;
-import com.tripbora.service.course.CourseCatalogService;
 import com.tripbora.service.course.CourseService;
 import com.tripbora.web.CourseUrls;
 import lombok.extern.slf4j.Slf4j;
@@ -91,7 +91,7 @@ public class PublicCourseCatalogController {
     private CourseCatalogResponse.CourseSummary summary(CourseCardDto card, Locale locale) {
         String storedImage = card.getRepresentativeImageUrl();
         boolean publicImage = media.isPublicImage(storedImage);
-        String image = publicImage ? storedImage : CourseCatalogService.FALLBACK_IMAGE_URL;
+        String image = publicImage ? storedImage : CoursePublicMedia.FALLBACK_IMAGE_URL;
         return new CourseCatalogResponse.CourseSummary(card.getId().toString(), card.getTitle(), card.getCourseKind(),
                 publicAuthorName(card.getCourseKind(), card.getNickname(), card.isWriterWithdrawn(), locale),
                 image, publicImage && card.isImageNoDerivatives(),

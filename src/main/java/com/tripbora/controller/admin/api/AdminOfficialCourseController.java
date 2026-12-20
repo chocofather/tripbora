@@ -13,7 +13,6 @@ import com.tripbora.controller.course.api.MemberCourseEditResponse.Day;
 import com.tripbora.dto.OfficialCourseListDto;
 import com.tripbora.dto.CourseThemeDto;
 import com.tripbora.security.CustomUserDetails;
-import com.tripbora.service.course.CourseCatalogService;
 import com.tripbora.service.course.CourseService;
 import com.tripbora.service.course.OfficialCourseAdminService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -113,7 +112,7 @@ public class AdminOfficialCourseController {
     private CourseListItem listItem(OfficialCourseListDto row) {
         String image = row.getRepresentativeImageUrl();
         return new CourseListItem(row.getId().toString(), row.getTitle(), row.getStatus(), cover(row.getCoverImageUrl()),
-                media.isPublicImage(image) ? image : CourseCatalogService.FALLBACK_IMAGE_URL,
+                media.isPublicImage(image) ? image : CoursePublicMedia.FALLBACK_IMAGE_URL,
                 row.getCountryNames(), row.getCountryLabel(), themes(row.getThemes()), row.getDayCount(),
                 row.getCreatedAt() == null ? null : row.getCreatedAt().toInstant());
     }

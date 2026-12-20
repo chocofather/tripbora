@@ -1,11 +1,11 @@
 package com.tripbora.controller.course;
 
 import com.tripbora.config.i18n.SupportedLanguage;
+import com.tripbora.course.application.CourseCatalogService;
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseCatalogPage;
 import com.tripbora.dto.CourseThemeDto;
 import com.tripbora.model.CountryCategory;
-import com.tripbora.service.course.CourseCatalogService;
 import com.tripbora.service.course.CourseService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.i18n.LocaleContextHolder;

@@ -9,11 +9,11 @@ import com.tripbora.config.i18n.I18nConfig;
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.config.i18n.TripBoraLocaleResolver;
 import com.tripbora.controller.recommend.RandomRecommendController;
+import com.tripbora.course.application.CourseCatalogService;
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseCatalogPage;
 import com.tripbora.dto.CourseThemeDto;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.course.CourseCatalogService;
 import com.tripbora.service.course.CourseService;
 import com.tripbora.service.recommend.RandomRecommendService;
 import jakarta.servlet.http.Cookie;
@@ -95,7 +95,7 @@ class PublicCourseCatalogApiTest {
                 .andExpect(jsonPath("$.items[1].authorDisplayName").value("공개 별명"))
                 .andExpect(jsonPath("$.items[1].representativeImageUrl").value(traveler.getRepresentativeImageUrl()))
                 .andExpect(jsonPath("$.items[2].authorDisplayName").value("탈퇴한 회원"))
-                .andExpect(jsonPath("$.items[2].representativeImageUrl").value(CourseCatalogService.FALLBACK_IMAGE_URL))
+                .andExpect(jsonPath("$.items[2].representativeImageUrl").value("/images/default.png"))
                 .andExpect(jsonPath("$.items[2].imageNoDerivatives").value(false))
                 .andReturn();
 

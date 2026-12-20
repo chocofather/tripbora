@@ -1,10 +1,10 @@
 = Phase 06 모듈러 모놀리스 전환 작업 계획
 
-2026-12-19 · `refactor/tripbora-2.0` · `dd44b7ac` · 제안 단계, 구현 미착수
+2026-12-19 · `refactor/tripbora-2.0` · 최초 계획 `dd44b7ac`, C1 기준 `217b901d`
 
 link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase05-completion.adoc[Phase 05 완료 보고서] · link:phase05-baseline-failures.adoc[기준선 실패 원장]
 
-사용자가 승인한 첫 구현 범위는 B0–B2다. 공개 코스 목록 이동은 C1에서 시작한다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
+사용자가 승인한 구현 범위는 B0–B2와 공개 코스 목록의 C1이다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
 
 [[phase06-b0-b2]]
 == B0–B2 실행 기록
@@ -17,6 +17,18 @@ link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_
 * *남은 검증.* 이번 범위는 선언 매핑과 정적 타입, 기존 자동 회귀를 다룬다. 실제 세션·브라우저·외부 공급자, DB 잠금과 파일 동시성, 동적 참조와 XML 의존은 도메인 이동 단계의 검증 항목이다. S1–S12·J1·W1과 기존 유지보수 결함은 아래 안정화 계획에 남긴다.
 
 검증에 사용한 Gradle 배포판은 로컬 캐시의 8.13이다. 변경 전후 XML을 별도로 보관하기 위해 검증용 초기화 스크립트로 출력 디렉터리만 나눴다. 로컬 증거는 `build/phase06-verification/test-results/test`, `build/phase06-evidence/focused`, `build/phase06-verification-after/test-results/test`에 있다. 매핑 파일의 후행 공백 정리 후 계약·모듈 관련 6건을 한 번 더 확인했다.
+
+[[phase06-c1]]
+== C1 공개 코스 목록 실행 기록
+
+* *이동 전.* MVC `CourseCatalogController`와 REST `PublicCourseCatalogController`가 `service.course.CourseCatalogService.browse`를 호출했다. 공개 상세 응답과 관리자 공식 코스 목록도 기본 이미지 상수를 이 서비스에서 참조했다.
+* *이동 후.* 두 목록 어댑터가 link:../../src/main/java/com/tripbora/course/application/CourseCatalogService.java[`course.application.CourseCatalogService.browse`]를 공유한다. Spring 서비스 이름과 `@Transactional(readOnly = true)`를 유지하고, 서비스는 기존 `CourseCatalogMapper`, `CourseThemeService`, `CourseCardDisplayLabels`, `DestinationImageService`를 재사용한다. MVC는 선택 항목과 모델을, REST는 페이지 응답과 공개 이미지 판정을 담당한다. 웹 응답의 대체 경로는 기존 `CoursePublicMedia`가 소유하고, 조회 결과의 누락 이미지 보정은 목록 서비스 내부에 둔다. 두 경로 모두 `/images/default.png`를 사용한다.
+* *의존성 차이.* 목록 서비스를 직접 참조하는 운영 소스는 4개에서 두 목록 어댑터로 줄었다. 공개 상세 응답과 관리자 공식 코스 목록은 이미 사용하던 `CoursePublicMedia`에서 이미지 상수를 가져온다. 두 목록 어댑터의 내부 서비스 접근은 B2에서 같은 `course` 모듈로 판정한다. Mapper 패키지·scan·XML namespace와 두 `CourseMapper` include는 기존 위치를 유지한다.
+* *검증 환경.* Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Gradle 8.13에서 §2의 DB 연결 불가 설정과 Flyway·스케줄 비활성화를 적용했다. `--offline --no-daemon compileJava test`에 집중 대상 필터를 적용했고, 전체 회귀는 `--offline --no-daemon test`로 실행했다. 중단된 변경 후 실행은 테스트 완료 XML이 없어 다시 실행했다. 변경 전 집중 XML은 `build/phase06-c1-before/test-results/test`, 변경 후 집중·전체 XML은 각각 `build/phase06-c1-after/focused`, `build/phase06-c1-after/test-results/test`에 있다.
+* *집중 검증.* 변경 전후 `compileJava`와 같은 16개 클래스 111건이 모두 통과했다. `OpenApiMappingContractTest`에서 OpenAPI 233개 연산과 Spring HTTP 매핑 표현 735개(MVC 등 기존 491개 포함), STOMP 매핑 9개를 대조했다. 프록시 리다이렉트와 STOMP 인증 주체 테스트도 통과했다. `ModuleBoundaryTest`는 신규 위반 0건과 기존 예외의 일치를 확인했다. 예외 내역은 방향 153행, 영속성 56행, 웹 어댑터 21행, 순환 방향 93행이다.
+* *조회 동등성.* 트랜잭션 선언과 조회 메서드 본문을 기준 커밋과 대조했다. Spring 전체 컨텍스트 테스트에서 서비스 주입과 기존 Mapper XML 로딩을 확인했다. Mapper 계약과 서비스·MVC 렌더링·REST 테스트에서 공개 범위 필터, 정렬·페이지 보정, 빈 결과, 다국어·테마·지역 표시, 대체 이미지와 변형금지 플래그를 확인했다. 공개 상세·관리자 API의 응답과 권한 검증도 통과했다.
+* *전체 회귀.* 8,777건 중 8,639건 통과, 고정 실패 135건, 건너뜀 3건이다. 기존 Wikimedia 간헐 실패는 이번 실행에서 관측되지 않았다. Gradle 종료 코드 1은 고정 실패에 해당하며, 기존 `compare-phase06-tests.ps1`은 고정 실패·건너뜀의 원장 대조를 통과했다. 신규 회귀는 0건이다. B2 XML과 전체 테스트 식별자를 추가 대조했다. 실행마다 달라지는 `SocialSignupServiceTest`의 파라미터 표시명 16개는 `createdAt`과 `expiresAt` 시각만 정규화해 같은 케이스로 확인했다. 전체 8,777건의 식별자가 일치했고 결과 상태가 달라진 케이스는 기존 Wikimedia 간헐 실패 1건의 통과였다.
+* *미검증.* 실제 DB의 조회 결과는 승인된 격리 DEV에서 `/courses`와 `/api/v1/courses`의 대표 필터·정렬·페이지를 대조한다. 실제 브라우저의 화면·세션·STOMP 연결은 Phase 08의 연동 검증에 포함한다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -167,7 +179,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | 분석 §2 소유권표를 타입에 매핑하고 기존 교차 참조 예외를 등록한다. 컴파일된 타입 경계 테스트만 추가
 | 신규 역방향·직접 Mapper·순환을 검출하고 기존 예외를 임의로 늘리지 못하도록 검사
 
-| C1
+| link:#phase06-c1[C1]
 | B1,B2
 | 중간
 | `CourseCatalogService.browse`와 필요한 내부 조회 타입만 `course.application`에 둔다. MVC·REST import, 상수 소비자를 함께 조정한다. Mapper 경로 유지
@@ -415,4 +427,4 @@ B2는 기존 Mockito가 사용하는 Byte Buddy의 ASM과 JUnit을 재사용한�
 
 === 후속 단계
 
-Phase 06에서 변경한 경계의 필수 증거는 해당 작업에 남긴다. Phase 05의 8181 공개 코스 표본은 과거 증거다. 남은 실제 OAuth·이메일·공급자 장애·파일/DB rollback은 별도 승인 전 미검증이다. Phase 07은 긴 메서드·중복·미사용 후보, 08은 전체 브라우저·모바일·다국어·SEO·STOMP·편집기/PDF 연동, 09는 실데이터 성능·종합 보안·링크와 저장소 동시성, 10은 전체 사용자 흐름·복구·운영 배포 및 롤백 리허설을 담당한다. 이번 계획은 어떤 단계의 완료 또는 운영 변경도 의미하지 않는다.
+Phase 06에서 변경한 경계의 필수 증거와 완료 범위는 해당 작업에 남긴다. Phase 05의 8181 공개 코스 표본은 과거 증거다. 남은 실제 OAuth·이메일·공급자 장애·파일/DB rollback은 별도 승인 전 미검증이다. Phase 07은 긴 메서드·중복·미사용 후보, 08은 전체 브라우저·모바일·다국어·SEO·STOMP·편집기/PDF 연동, 09는 실데이터 성능·종합 보안·링크와 저장소 동시성, 10은 전체 사용자 흐름·복구·운영 배포 및 롤백 리허설을 담당한다.

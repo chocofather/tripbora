@@ -8,6 +8,8 @@ import java.util.regex.Pattern;
 
 /** 코스 v1 응답에 정적 공개 경로와 공개 호스트의 이미지 주소만 내보낸다. */
 public final class CoursePublicMedia {
+    /** v1 응답에 표시할 공개 코스 이미지가 없을 때 사용하는 경로다. */
+    public static final String FALLBACK_IMAGE_URL = "/images/default.png";
     private static final Pattern PRIVATE_DIARY_RESOURCE = Pattern.compile(
             "^/diaries/(?:[0-9]+(?:/.*)?|cover-designs/[0-9]+(?:/.*)?)$");
     private final URI publicSite;

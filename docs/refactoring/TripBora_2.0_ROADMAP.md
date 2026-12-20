@@ -361,6 +361,8 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] C3에서 공개 코스 MVC 목록과 v1 진입점을 각각 `course.web`과 `course.api`로 이동했다. 집중 197건이 통과했고 REST 233개 연산, HTTP 매핑 735개, STOMP 매핑 9개를 대조했다. 신규 모듈 경계 위반은 0건이다. [C3 구조와 검증 결과](phase06-plan.adoc#phase06-c3)
 - [x] C1–C3 전체 Java 회귀 8,778건을 한 번 실행했다. 고정 실패 135건과 건너뜀 3건이 원장과 일치했고, 기존 Wikimedia 간헐 실패 1건을 포함해 신규 회귀는 0건이다. [종합 검증 결과](phase06-plan.adoc#phase06-c3)
 - [x] R1에서 관리자 리뷰 사진 비교·매칭을 기존 community 서비스에 위임하고 운영 웹의 직접 Mapper 참조 1개를 제거했다. 집중 테스트 80건과 REST·HTTP·STOMP 계약 검증을 통과했으며 신규 모듈 경계 위반은 0건이다. [R1 의존성 및 검증 결과](phase06-plan.adoc#phase06-r1)
+- [x] R2에서 마이페이지의 로컬 비밀번호 표시 조회를 기존 계정 서비스에 위임해 직접 Mapper 참조 1개를 제거했다. 집중 136건에서 고정 실패 1건이 기준과 일치했고 신규 실패와 신규 모듈 경계 위반은 각각 0건이다. [R2 의존성 및 검증 결과](phase06-plan.adoc#phase06-r2)
+- [ ] R3 OAuth 연결 대상 판정은 계정 상태와 세션을 다루는 고위험 작업으로 보류했다. [R2–R3 범위 판단](phase06-plan.adoc#phase06-r2)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인

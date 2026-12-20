@@ -13,6 +13,7 @@ import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.board.BoardService;
 import com.tripbora.service.bookmark.MyPageBookmarkService;
 import com.tripbora.service.comment.MyPageCommentService;
+import com.tripbora.service.user.MyPageAccountService;
 import com.tripbora.service.user.MyPageService;
 import jakarta.servlet.http.Cookie;
 import org.jsoup.Jsoup;
@@ -53,11 +54,13 @@ class MyPageLocaleRenderingTest {
     private CustomLogoutSuccessHandler customLogoutSuccessHandler;
     @MockitoBean
     private UserMapper userMapper;
+    @MockitoBean
+    private MyPageAccountService accountService;
 
     @Test
     void englishRequestGetsEnglishNavigationWhileRoutesAndUserDataStayPut() throws Exception {
         when(myPageService.getProfile(7L)).thenReturn(profile("여행자", "member@example.com"));
-        when(userMapper.hasLocalPasswordById(7L)).thenReturn(true);
+        when(accountService.hasLocalPassword(7L)).thenReturn(true);
 
         mockMvc.perform(get("/mypage").with(user(principal(7L)))
                         .cookie(new Cookie(TripBoraLocaleResolver.COOKIE_NAME, "en")))
@@ -83,7 +86,7 @@ class MyPageLocaleRenderingTest {
     @Test
     void japaneseProfileFormLocalizesLabelsAndTheClientSideNicknameMessages() throws Exception {
         when(myPageService.getProfile(7L)).thenReturn(profile("여행자", "member@example.com"));
-        when(userMapper.hasLocalPasswordById(7L)).thenReturn(true);
+        when(accountService.hasLocalPassword(7L)).thenReturn(true);
 
         mockMvc.perform(get("/mypage/profile").with(user(principal(7L)))
                         .cookie(new Cookie(TripBoraLocaleResolver.COOKIE_NAME, "ja")))

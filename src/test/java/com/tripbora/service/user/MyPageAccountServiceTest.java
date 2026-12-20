@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.AnnotationTransactionAttribute
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
 import org.springframework.transaction.support.DefaultTransactionStatus;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 
@@ -87,6 +88,22 @@ class MyPageAccountServiceTest {
 
         verify(userMapper).hasLocalPasswordById(7L);
         verify(userMapper, never()).findActiveAccountSecurityById(7L);
+    }
+
+    @Test
+    void localPasswordCapabilityRunsInsideTheExistingReadOnlyTransaction() {
+        var transactionManager = new RecordingTransactionManager();
+        when(userMapper.hasLocalPasswordById(7L)).thenAnswer(invocation -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isTrue();
+            return false;
+        });
+
+        assertThat(transactionalProxy(transactionManager).hasLocalPassword(7L)).isFalse();
+
+        assertThat(transactionManager.committed).isTrue();
+        assertThat(transactionManager.rolledBack).isFalse();
+        verify(userMapper).hasLocalPasswordById(7L);
     }
 
     @Test

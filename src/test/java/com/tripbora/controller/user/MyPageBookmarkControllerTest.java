@@ -14,6 +14,7 @@ import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.board.BoardService;
 import com.tripbora.service.bookmark.MyPageBookmarkService;
 import com.tripbora.service.comment.MyPageCommentService;
+import com.tripbora.service.user.MyPageAccountService;
 import com.tripbora.service.user.MyPageService;
 import org.jsoup.Jsoup;
 import org.junit.jupiter.api.Test;
@@ -57,6 +58,8 @@ class MyPageBookmarkControllerTest {
     private CustomLogoutSuccessHandler customLogoutSuccessHandler;
     @MockitoBean
     private UserMapper userMapper;
+    @MockitoBean
+    private MyPageAccountService accountService;
 
     @Test
     void guestIsRedirectedAndUserAdminUseOnlyTheirPrincipalIds() throws Exception {

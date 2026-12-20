@@ -64,7 +64,6 @@ class MyPageAccountLocaleRenderingTest {
     @BeforeEach
     void localPasswordIsAvailableByDefault() {
         lenient().when(accountService.hasLocalPassword(anyLong())).thenReturn(true);
-        lenient().when(userMapper.hasLocalPasswordById(anyLong())).thenReturn(true);
     }
 
     @Test

@@ -71,8 +71,6 @@ class MyPageAccountControllerTest {
     void localPasswordIsAvailableByDefault() {
         lenient().when(accountService.hasLocalPassword(org.mockito.ArgumentMatchers.anyLong()))
                 .thenReturn(true);
-        lenient().when(userMapper.hasLocalPasswordById(org.mockito.ArgumentMatchers.anyLong()))
-                .thenReturn(true);
     }
 
     @Test
@@ -299,7 +297,6 @@ class MyPageAccountControllerTest {
     void socialOnlyMemberOpensReadOnlyAccountManagementForEveryConnectedProvider()
             throws Exception {
         when(accountService.hasLocalPassword(77L)).thenReturn(false);
-        when(userMapper.hasLocalPasswordById(77L)).thenReturn(false);
         List<SocialAccount> accounts = List.of(
                 socialAccount(77L, SocialProvider.GOOGLE, "google-sub", "google@example.com"),
                 socialAccount(77L, SocialProvider.KAKAO, "kakao-sub", null),
@@ -313,6 +310,7 @@ class MyPageAccountControllerTest {
                 .andExpect(view().name("mypage/account"))
                 .andExpect(model().attribute("socialAccounts", accounts))
                 .andExpect(model().attribute("localPasswordAccount", false))
+                .andExpect(model().attribute("hasLocalPassword", false))
                 // 비밀번호가 없는 소셜 회원에게는 비밀번호 변경 메뉴를 보이지 않는다.
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("href=\"/mypage/account/edit\""))))
@@ -354,7 +352,6 @@ class MyPageAccountControllerTest {
     @Test
     void accountPageShowsConnectActionsOnlyForUnlinkedProviders() throws Exception {
         when(accountService.hasLocalPassword(77L)).thenReturn(false);
-        when(userMapper.hasLocalPasswordById(77L)).thenReturn(false);
         when(socialAccountService.findAllByUserId(77L)).thenReturn(List.of(
                 socialAccount(77L, SocialProvider.GOOGLE, "google-sub", null)));
 
@@ -372,7 +369,6 @@ class MyPageAccountControllerTest {
     @Test
     void connectionNoticeIsShownOnceAndRemovedFromSession() throws Exception {
         when(accountService.hasLocalPassword(77L)).thenReturn(false);
-        when(userMapper.hasLocalPasswordById(77L)).thenReturn(false);
         when(socialAccountService.findAllByUserId(77L)).thenReturn(List.of(
                 socialAccount(77L, SocialProvider.GOOGLE, "google-sub", null)));
         MockHttpSession session = new MockHttpSession();
@@ -393,7 +389,6 @@ class MyPageAccountControllerTest {
     @Test
     void connectedProviderShowsStatusDisconnectActionAndConfirmation() throws Exception {
         when(accountService.hasLocalPassword(77L)).thenReturn(false);
-        when(userMapper.hasLocalPasswordById(77L)).thenReturn(false);
         when(socialAccountService.findAllByUserId(77L)).thenReturn(List.of(
                 socialAccount(77L, SocialProvider.GOOGLE, "hidden-subject", null)));
 
@@ -435,7 +430,6 @@ class MyPageAccountControllerTest {
     @Test
     void lastLoginMethodRefusalIsShownWithoutDeletingAccountData() throws Exception {
         when(accountService.hasLocalPassword(77L)).thenReturn(false);
-        when(userMapper.hasLocalPasswordById(77L)).thenReturn(false);
         when(socialAccountService.disconnectFromUser(77L, SocialProvider.NAVER))
                 .thenReturn(SocialDisconnectionResult.LAST_LOGIN_METHOD);
         when(socialAccountService.findAllByUserId(77L)).thenReturn(List.of(
@@ -504,7 +498,6 @@ class MyPageAccountControllerTest {
     void socialOnlyAccountPageShowsASeparateNonImmediateWithdrawalAction()
             throws Exception {
         when(accountService.hasLocalPassword(77L)).thenReturn(false);
-        when(userMapper.hasLocalPasswordById(77L)).thenReturn(false);
         when(socialAccountService.findAllByUserId(77L)).thenReturn(List.of(
                 socialAccount(77L, SocialProvider.NAVER, "hidden-id", null)));
 

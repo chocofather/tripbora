@@ -4,7 +4,7 @@
 
 link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase05-completion.adoc[Phase 05 완료 보고서] · link:phase05-baseline-failures.adoc[기준선 실패 원장]
 
-사용자가 승인한 구현 범위는 B0–B2, 공개 코스의 C1–C3, 관리자 리뷰 사진 비교·매칭의 R1이다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
+사용자가 승인한 구현 범위는 B0–B2, 공개 코스의 C1–C3, 관리자 리뷰 사진의 R1, 마이페이지 표시 조회의 R2다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
 
 [[phase06-b0-b2]]
 == B0–B2 실행 기록
@@ -61,6 +61,16 @@ link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_
 * *집중 검증.* `--offline --no-daemon compileJava test`에 10개 클래스 필터를 적용했다. C3에서 통과한 동일 대상 72건과 R1 추가 8건을 합쳐 80건이 모두 통과했다. 빈 결과·페이지 크기 경계·다음 페이지·음수 페이지·long 오프셋·비교 종류 거절·전체 집계를 서비스와 Mapper 계약에서 확인했다. 관리자 MockMvc에서 USER 접근 거절, ADMIN 응답의 JSON·Content-Type·집계·잘못된 비교 종류의 400을 검증했다. 실행 XML은 `build/phase06-r1-after/test-results/test`에 있다.
 * *계약과 경계.* REST 233개 연산, HTTP 매핑 표현 735개, STOMP 매핑 9개가 B0–B2 기준과 일치했다. `ModuleBoundaryTest`에서 신규 위반 0건과 기존 영속성 접근 예외 56행 → 55행을 확인했다. `git diff --check`를 통과했다.
 * *미검증.* 실제 DB의 사진 비교·매칭 및 집계 결과, 실제 관리자 브라우저의 비교 패널 상호작용은 승인된 격리 DEV에서 확인할 항목이다.
+
+[[phase06-r2]]
+== R2 마이페이지 로컬 비밀번호 표시 조회
+
+* *범위와 선행.* C3 완료 후 기준 커밋 `ad1c2d31`에서 R2를 적용했다. R2는 마이페이지 모델의 읽기 경계를 바꾸는 중간 위험 작업이다. R3는 R2에 의존하며 OAuth 연결 대상 계정의 이메일·상태 재확인과 세션 정리를 검증해야 하는 고위험 작업으로 남겨 둔다.
+* *의존성 차이.* `MyPageModelAttributes` → `UserMapper` 직접 참조를 `MyPageModelAttributes` → 기존 `MyPageAccountService.hasLocalPassword` → 같은 Mapper 조회로 바꿨다. 웹에서 영속성에 직접 접근하던 예외 1행을 제거했다. link:../../src/main/java/com/tripbora/controller/user/MyPageModelAttributes.java[마이페이지 모델 Advice]
+* *보존 범위.* Advice 적용 대상인 `MyPageController`와 `MyPageAccountController`, 인증된 `CustomUserDetails`의 ID 사용과 `hasLocalPassword` 속성을 유지했다. Advice의 계정 서비스 주입을 지연시켜 다른 웹 슬라이스가 서비스 빈 없이 기동할 수 있다. 적용 대상의 표시 조회는 이제 기존 서비스의 읽기 전용 트랜잭션 안에서 같은 존재 여부 SQL을 실행한다.
+* *검증 범위.* Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Gradle 8.13에서 §2의 DB 연결 불가 설정과 Flyway·스케줄 비활성화를 적용했다. 표시용 조회 위임을 검증하는 집중 테스트를 실행 범위로 삼았다. 실제 DB 드라이버에서의 읽기 전용 트랜잭션과 실제 브라우저에서의 표시 확인은 미검증 항목이다.
+* *집중 검증.* `--offline --no-daemon compileJava test`에 14개 클래스 필터를 적용했다. 컴파일이 통과했고, 136건 중 135건이 통과했다. 나머지 1건은 S6에 기록된 `MyPageControllerTest.profileFormShowsCurrentValuesAndIncludesCsrf()`이며 테스트 이름, 예외 유형, 첫 프로젝트 프레임이 원장과 일치했다. C3 동일 대상 135건의 상태가 유지됐고 추가한 읽기 전용 트랜잭션 테스트 1건이 통과했다. 로컬·소셜 전용 계정의 모델과 화면, 익명의 계정 서비스 미호출, 별도 관리자 웹 슬라이스와 Spring 전체 컨텍스트 기동을 확인했다. XML은 `build/phase06-r2-after/test-results/test`에 있다.
+* *계약과 경계.* REST 233개 연산, HTTP 매핑 735개, STOMP 매핑 9개가 기준선과 일치했다. 신규 모듈 경계 위반과 신규 집중 회귀는 각각 0건이다. 영속성 접근 예외는 55행에서 54행으로 줄었고 `git diff --check`를 통과했다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -246,7 +256,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | AdminReviewImageController 비교·매칭을 community 조회로 위임
 | ReviewPhotoAdminServiceTest 및 관리자 MockMvc. 0·경계·다음 페이지, 권한·집계·JSON 보존
 
-| R2
+| link:#phase06-r2[R2]
 | C3
 | 중간
 | MyPageModelAttributes의 로컬 비밀번호 여부만 기존 서비스로 연결

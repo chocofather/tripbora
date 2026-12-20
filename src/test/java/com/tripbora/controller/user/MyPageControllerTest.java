@@ -15,6 +15,7 @@ import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.board.BoardService;
 import com.tripbora.service.bookmark.MyPageBookmarkService;
 import com.tripbora.service.comment.MyPageCommentService;
+import com.tripbora.service.user.MyPageAccountService;
 import com.tripbora.service.user.MyPageService;
 import com.tripbora.service.user.NicknameCheckStatus;
 import com.tripbora.service.user.NicknamePolicy;
@@ -38,6 +39,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -73,6 +75,8 @@ class MyPageControllerTest {
     private CustomLogoutSuccessHandler customLogoutSuccessHandler;
     @MockitoBean
     private UserMapper userMapper;
+    @MockitoBean
+    private MyPageAccountService accountService;
 
     @Test
     void guestCannotOpenMyPageProfilePostsCommentsOrBookmarks() throws Exception {
@@ -94,6 +98,7 @@ class MyPageControllerTest {
         mockMvc.perform(get("/mypage/profile/check-nickname").param("nickname", "여행민준"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login?redirect=/mypage/profile/check-nickname"));
+        verifyNoInteractions(accountService);
     }
 
     @Test
@@ -104,13 +109,14 @@ class MyPageControllerTest {
                 "/images/default.png");
         when(myPageService.getProfile(7L)).thenReturn(memberProfile);
         when(myPageService.getProfile(99L)).thenReturn(adminProfile);
-        when(userMapper.hasLocalPasswordById(7L)).thenReturn(true);
-        when(userMapper.hasLocalPasswordById(99L)).thenReturn(true);
+        when(accountService.hasLocalPassword(7L)).thenReturn(true);
+        when(accountService.hasLocalPassword(99L)).thenReturn(true);
 
         mockMvc.perform(get("/mypage").with(user(principal(7L, UserRole.USER))))
                 .andExpect(status().isOk())
                 .andExpect(view().name("mypage/index"))
                 .andExpect(model().attribute("profile", memberProfile))
+                .andExpect(model().attribute("hasLocalPassword", true))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("여행자")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("member@example.com")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
@@ -119,14 +125,17 @@ class MyPageControllerTest {
         mockMvc.perform(get("/mypage").with(user(principal(99L, UserRole.ADMIN))))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("profile", adminProfile))
+                .andExpect(model().attribute("hasLocalPassword", true))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("관리자")));
+        verify(accountService).hasLocalPassword(7L);
+        verify(accountService).hasLocalPassword(99L);
     }
 
     @Test
     void mainAndNavigationExposeOnlyImplementedLinks() throws Exception {
         when(myPageService.getProfile(7L)).thenReturn(profile(
                 "여행자", "member@example.com", "/images/default.png"));
-        when(userMapper.hasLocalPasswordById(7L)).thenReturn(true);
+        when(accountService.hasLocalPassword(7L)).thenReturn(true);
 
         mockMvc.perform(get("/mypage").with(user(principal(7L, UserRole.USER))))
                 .andExpect(status().isOk())
@@ -152,10 +161,11 @@ class MyPageControllerTest {
     void socialOnlyMemberSeesAccountManagementLabelInNavigationAndMenu() throws Exception {
         when(myPageService.getProfile(77L)).thenReturn(profile(
                 "소셜여행자", null, "/images/default.png"));
-        when(userMapper.hasLocalPasswordById(77L)).thenReturn(false);
+        when(accountService.hasLocalPassword(77L)).thenReturn(false);
 
         mockMvc.perform(get("/mypage").with(user(socialPrincipal(77L))))
                 .andExpect(status().isOk())
+                .andExpect(model().attribute("hasLocalPassword", false))
                 .andExpect(result -> {
                     var document = Jsoup.parse(result.getResponse().getContentAsString());
                     assertThat(document.select("a[href=/mypage/account]").text())

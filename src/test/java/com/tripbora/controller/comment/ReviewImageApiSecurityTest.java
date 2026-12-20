@@ -5,20 +5,26 @@ import com.tripbora.config.CustomLogoutSuccessHandler;
 import com.tripbora.config.SecurityConfig;
 import com.tripbora.controller.admin.AdminReviewImageController;
 import com.tripbora.dto.ReviewImageAdminDto;
+import com.tripbora.dto.ReviewPhotoMatch;
 import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.comment.ReviewImageService;
+import com.tripbora.service.comment.ReviewPhotoAdminService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.LongStream;
 
 import static org.mockito.Mockito.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -108,7 +114,6 @@ class ReviewImageApiSecurityTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("0건 · 전체 취소")));
     }
     @MockitoBean com.tripbora.service.comment.ReviewGalleryPriorityService priorities;
-    @MockitoBean com.tripbora.repository.comment.ReviewPhotoAnalysisMapper analysisMapper;
     @Test void destinationListAndDetailRenderSeparateNavigationAndScopedForms() throws Exception {
         var row=new com.tripbora.dto.ReviewDestinationAdminDto();row.setDestinationId(10L);row.setDestinationName("산굼부리");row.setRegionName("제주");row.setCategoryNames("자연");row.setTotal(35);row.setPending(30);row.setApproved(1);row.setRejected(1);row.setRevoked(1);row.setNone(2);row.setReviewCount(10);row.setUserCount(10);
         when(queue.destinations("산","pending",1)).thenReturn(new com.tripbora.service.comment.ReviewPhotoAdminService.Destinations(List.of(row),true));
@@ -164,11 +169,48 @@ class ReviewImageApiSecurityTest {
                 .when(priorities).setPriority(10L,31L,7L,null,4L);
         mvc.perform(post(target).param("version","4").with(user(principal(UserRole.ADMIN))).with(csrf())).andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("새로고침 필요"));
         mvc.perform(get("/admin/review-images/destinations/10/photos/1/matches").with(user(principal(UserRole.USER)))).andExpect(status().isForbidden());
-        var matches=java.util.stream.LongStream.rangeClosed(1,21).mapToObj(id->{var m=new com.tripbora.dto.ReviewPhotoMatch();m.setId(id);return m;}).toList();
-        when(analysisMapper.matches(10L,1L,20L,21)).thenReturn(matches);
+        verifyNoInteractions(queue);
+        var matches = LongStream.rangeClosed(1, 20).mapToObj(id -> {
+            var match = new ReviewPhotoMatch();
+            match.setId(id);
+            return match;
+        }).toList();
+        when(queue.matches(10L, 1L, 1)).thenReturn(new ReviewPhotoAdminService.Matches(matches, true));
         mvc.perform(get("/admin/review-images/destinations/10/photos/1/matches").param("page","1").with(user(principal(UserRole.ADMIN))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.photos.length()").value(20)).andExpect(jsonPath("$.hasNext").value(true));
-        verify(analysisMapper).matches(10L,1L,20L,21);
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.photos.length()").value(20))
+                .andExpect(jsonPath("$.photos[0].id").value(1))
+                .andExpect(jsonPath("$.hasNext").value(true));
+        verify(queue).matches(10L, 1L, 1);
+    }
+
+    @Test
+    void comparisonKeepsAdminScopeDefaultFilterAndJsonCounts() throws Exception {
+        String url = "/admin/review-images/destinations/10/photos/1/comparison";
+        mvc.perform(get(url).with(user(principal(UserRole.USER)))).andExpect(status().isForbidden());
+        verifyNoInteractions(queue);
+
+        var photo = new ReviewPhotoMatch();
+        photo.setId(1L);
+        photo.setExact(true);
+        var result = new ReviewPhotoAdminService.Comparison(List.of(photo), false,
+                Map.of("total", 1L, "approved", 1L, "reviewableApproved", 1L));
+        when(queue.comparison(10L, 1L, "exact", 0)).thenReturn(result);
+
+        mvc.perform(get(url).with(user(principal(UserRole.ADMIN))))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.photos.length()").value(1))
+                .andExpect(jsonPath("$.photos[0].exact").value(true))
+                .andExpect(jsonPath("$.hasNext").value(false))
+                .andExpect(jsonPath("$.counts.total").value(1))
+                .andExpect(jsonPath("$.counts.reviewableApproved").value(1));
+        verify(queue).comparison(10L, 1L, "exact", 0);
+
+        when(queue.comparison(10L, 1L, "unknown", 0)).thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        mvc.perform(get(url).param("kind", "unknown").with(user(principal(UserRole.ADMIN))))
+                .andExpect(status().isBadRequest());
     }
     @Test void scopedBatchReturnsToSameDestinationFilterAndPage() throws Exception {
         when(queue.batchForDestination(10L,List.of(1L),7L,"APPROVE",null)).thenReturn(new com.tripbora.service.comment.ReviewPhotoAdminService.Result(1,0));
@@ -177,7 +219,7 @@ class ReviewImageApiSecurityTest {
                 .andExpect(redirectedUrl("/admin/review-images/destinations/10?status=PENDING&page=2&sort=latest"));
         verify(queue).batchForDestination(10L,List.of(1L),7L,"APPROVE",null);
     }
-    @MockitoBean com.tripbora.service.comment.ReviewPhotoAdminService queue;
+    @MockitoBean ReviewPhotoAdminService queue;
     @Test void pendingQueueShowsPhotoScopeRestrictionWithoutRemovingRejection() throws Exception {
         var photo=new ReviewImageAdminDto();photo.setId(1L);photo.setCommentId(20L);photo.setDestinationId(10L);
         photo.setGalleryStatus("PENDING");photo.setEligible(false);photo.setEligibilityReason("PHOTO_CONSENT_INVALID");

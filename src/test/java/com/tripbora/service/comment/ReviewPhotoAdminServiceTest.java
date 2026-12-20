@@ -1,14 +1,69 @@
 package com.tripbora.service.comment;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
+import com.tripbora.repository.comment.ReviewPhotoAnalysisMapper;
 import com.tripbora.dto.ReviewImageAdminDto;
+import com.tripbora.dto.ReviewPhotoMatch;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import java.util.*;
+import java.util.stream.LongStream;
 import static org.mockito.Mockito.*;
 import static org.assertj.core.api.Assertions.*;
 
 class ReviewPhotoAdminServiceTest {
+    @ParameterizedTest
+    @CsvSource({"exact,-1,0,0,false", "exact,0,0,100,false", "similar,2,200,101,true"})
+    void comparisonPreservesPageOrderAndIndependentCounts(String kind, int page, long offset,
+            int fetched, boolean hasNext) {
+        var photos = matchRows(fetched);
+        Map<String, Object> counts = Map.of("total", 310L, "approved", 17L, "reviewableApproved", 12L);
+        when(analysis.groupPage(10L, 1L, kind, offset, 101)).thenReturn(photos);
+        when(analysis.groupCounts(10L, 1L, kind)).thenReturn(counts);
+
+        var result = service.comparison(10L, 1L, kind, page);
+
+        assertThat(result.photos()).containsExactlyElementsOf(photos.subList(0, Math.min(fetched, 100)));
+        assertThat(result.hasNext()).isEqualTo(hasNext);
+        assertThat(result.counts()).isEqualTo(counts);
+        var order = inOrder(analysis);
+        order.verify(analysis).groupPage(10L, 1L, kind, offset, 101);
+        order.verify(analysis).groupCounts(10L, 1L, kind);
+        verifyNoMoreInteractions(analysis);
+    }
+
+    @Test
+    void unsupportedComparisonKindStopsBeforeReading() {
+        assertThatThrownBy(() -> service.comparison(10L, 1L, "unknown", 0))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verifyNoInteractions(analysis);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-1,0,0,false", "0,0,20,false", "2147483647,42949672940,21,true"})
+    void matchesPreservePageOrderAndUseLongOffsets(int page, long offset, int fetched, boolean hasNext) {
+        var photos = matchRows(fetched);
+        when(analysis.matches(10L, 1L, offset, 21)).thenReturn(photos);
+
+        var result = service.matches(10L, 1L, page);
+
+        assertThat(result.photos()).containsExactlyElementsOf(photos.subList(0, Math.min(fetched, 20)));
+        assertThat(result.hasNext()).isEqualTo(hasNext);
+        verify(analysis).matches(10L, 1L, offset, 21);
+        verifyNoMoreInteractions(analysis);
+    }
+
+    private List<ReviewPhotoMatch> matchRows(int count) {
+        return LongStream.rangeClosed(1, count).mapToObj(id -> {
+            var row = new ReviewPhotoMatch();
+            row.setId(id);
+            return row;
+        }).toList();
+    }
+
     @Test void storedAnalysisFilterStillFetchesOnlyFiftyPhotosWithoutFileReads() {
         var row=new com.tripbora.dto.ReviewDestinationAdminDto();row.setDestinationId(10L);
         when(mapper.findAdminDestinationMetadata(List.of(10L))).thenReturn(List.of(row));
@@ -83,7 +138,8 @@ class ReviewPhotoAdminServiceTest {
     }
     DestinationCommentImageMapper mapper=mock(DestinationCommentImageMapper.class);
     ReviewImageService reviews=mock(ReviewImageService.class);
-    ReviewPhotoAdminService service=new ReviewPhotoAdminService(mapper,reviews);
+    ReviewPhotoAnalysisMapper analysis = mock(ReviewPhotoAnalysisMapper.class);
+    ReviewPhotoAdminService service = new ReviewPhotoAdminService(mapper, reviews, analysis);
     @Test void groupedPageFetchesPhotosOnceAndDoesNotSplitReviews() {
         when(mapper.findAdminReviewIds("PENDING","Paris",0,21)).thenReturn(java.util.stream.LongStream.rangeClosed(1,21).boxed().toList());
         var photos=new ArrayList<ReviewImageAdminDto>();

@@ -2,6 +2,7 @@ package com.tripbora.controller.admin;
 
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.comment.ReviewImageService;
+import com.tripbora.service.comment.ReviewPhotoAdminService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,9 +20,8 @@ import java.util.Set;
 public class AdminReviewImageController {
     private static final Set<String> STATUSES = Set.of("NONE", "PENDING", "APPROVED", "REJECTED", "REVOKED");
     private final ReviewImageService reviewImageService;
-    private final com.tripbora.service.comment.ReviewPhotoAdminService queue;
+    private final ReviewPhotoAdminService queue;
     private final com.tripbora.service.comment.ReviewGalleryPriorityService priorities;
-    private final com.tripbora.repository.comment.ReviewPhotoAnalysisMapper analysisMapper;
     private final com.tripbora.service.comment.ReviewDuplicateService duplicates;
     private final com.tripbora.service.comment.ReviewPhotoWorkflowService workflow;
 
@@ -82,15 +82,11 @@ public class AdminReviewImageController {
         if(!"ALL".equals(status))status(status);
     }
 
-    public record Comparison(java.util.List<com.tripbora.dto.ReviewPhotoMatch> photos, boolean hasNext,
-                             java.util.Map<String,Object> counts) {}
     @GetMapping("/destinations/{destinationId}/photos/{imageId}/comparison")
     @ResponseBody
-    public Comparison comparison(@PathVariable Long destinationId,@PathVariable Long imageId,
+    public ReviewPhotoAdminService.Comparison comparison(@PathVariable Long destinationId,@PathVariable Long imageId,
             @RequestParam(defaultValue="exact") String kind,@RequestParam(defaultValue="0") int page) {
-        if(!Set.of("exact","similar").contains(kind)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        var rows=analysisMapper.groupPage(destinationId,imageId,kind,(long)Math.max(0,page)*100,101);
-        return new Comparison(rows.stream().limit(100).toList(),rows.size()>100,analysisMapper.groupCounts(destinationId,imageId,kind));
+        return queue.comparison(destinationId, imageId, kind, page);
     }
     public record KeepRequest(Long representative, java.util.Map<Long,String> expected) {}
     @PostMapping("/destinations/{destinationId}/duplicates/keep")
@@ -164,14 +160,11 @@ public class AdminReviewImageController {
         return "redirect:/admin/review-images/destinations/"+destinationId;
     }
 
-    public record Matches(java.util.List<com.tripbora.dto.ReviewPhotoMatch> photos,boolean hasNext) {}
-
     @GetMapping("/destinations/{destinationId}/photos/{imageId}/matches")
     @ResponseBody
-    public Matches matches(@PathVariable Long destinationId,@PathVariable Long imageId,
+    public ReviewPhotoAdminService.Matches matches(@PathVariable Long destinationId,@PathVariable Long imageId,
                            @RequestParam(defaultValue="0") int page) {
-        var photos=analysisMapper.matches(destinationId,imageId,(long)Math.max(0,page)*20,21);
-        return new Matches(photos.stream().limit(20).toList(),photos.size()>20);
+        return queue.matches(destinationId, imageId, page);
     }
 
     @PostMapping("/destinations/{destinationId}/photos/{imageId}/priority")

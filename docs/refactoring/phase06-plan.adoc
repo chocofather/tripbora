@@ -4,7 +4,7 @@
 
 link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase05-completion.adoc[Phase 05 완료 보고서] · link:phase05-baseline-failures.adoc[기준선 실패 원장]
 
-사용자가 승인한 구현 범위는 B0–B2와 공개 코스의 C1–C3다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
+사용자가 승인한 구현 범위는 B0–B2, 공개 코스의 C1–C3, 관리자 리뷰 사진 비교·매칭의 R1이다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
 
 [[phase06-b0-b2]]
 == B0–B2 실행 기록
@@ -50,6 +50,17 @@ link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_
 * *계약과 경계.* `OpenApiMappingContractTest`에서 REST 233개 연산, HTTP 매핑 표현 735개, STOMP 매핑 9개가 B0–B2 기준선과 일치했다. `ModuleBoundaryTest`는 신규 위반 0건과 기존 예외의 일치를 확인했다. Spring 전체 컨텍스트와 C2 Mapper 등록 테스트도 통과했다. C1 이전 커밋 `217b901d`와 비교해 목록 트랜잭션·조회 본문과 SQL이 일치했고, DB 스키마·UI 리소스·SEO 모델 및 보안 매처 선언을 보존했다.
 * *전체 회귀 1회.* `--offline --no-daemon test`에서 Java 8,778건 중 8,639건 통과, 고정 실패 135건, 기존 Wikimedia 간헐 실패 1건, 건너뜀 3건을 확인했다. 8,778건은 C1의 8,777건과 C2에서 추가한 Mapper 등록 테스트 1건에 해당한다. Gradle 종료 코드는 기존 실패로 인해 1이다. 기존 `compare-phase06-tests.ps1`에서 원장 대조를 통과했고 신규 회귀는 0건이다. `git diff --check`도 통과했다.
 * *미검증.* 승인된 격리 DEV의 실데이터 목록·상세 조회 결과와 실제 브라우저의 화면·세션·STOMP 연결은 후속 검증 항목이다.
+
+[[phase06-r1]]
+== R1 관리자 리뷰 사진 비교·매칭 조회
+
+* *이동 전.* 기준 커밋 `e942fe00`에서 `AdminReviewImageController`가 `ReviewPhotoAnalysisMapper.groupPage`, `groupCounts`, `matches`를 직접 호출하고 페이지와 집계를 조립했다.
+* *이동 후.* 컨트롤러는 기존 community 서비스인 `ReviewPhotoAdminService`에 비교·매칭을 위임한다. 서비스는 비교 종류 검증, 음수 페이지 보정, 100+1·20+1 조회와 `hasNext` 계산, 전체 비교 집계를 맡는다. 여행지·기준 사진·비교 종류의 Mapper 인자와 조회 순서를 보존했다. 응답의 `photos`, `hasNext`, 비교 전용 `counts`와 관리자 접근 규칙을 유지했다. link:../../src/main/java/com/tripbora/service/comment/ReviewPhotoAdminService.java[리뷰 사진 관리 서비스]
+* *경계 차이.* 운영 웹 → community Mapper 직접 참조 1개를 제거했다. 운영 웹은 이미 사용하던 community 서비스에 위임하고, Mapper 호출은 community 내부에 둔다. 해당 영속성 예외 행만 제거했다. 기존 DAO, SQL, 갤러리 공개 조건, 심사·우선순위 변경과 트랜잭션은 같은 경로를 사용한다.
+* *검증 범위.* Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Gradle 8.13에서 §2의 DB 연결 불가 설정과 Flyway·스케줄 비활성화를 적용했다. 비교·매칭 읽기의 위임이므로 권한 정책, 상태 변경, 트랜잭션 경계는 그대로 유지했다. R1의 Java 실행 범위는 집중 테스트이며 전체 회귀 기준은 C1–C3 종합 기록이다.
+* *집중 검증.* `--offline --no-daemon compileJava test`에 10개 클래스 필터를 적용했다. C3에서 통과한 동일 대상 72건과 R1 추가 8건을 합쳐 80건이 모두 통과했다. 빈 결과·페이지 크기 경계·다음 페이지·음수 페이지·long 오프셋·비교 종류 거절·전체 집계를 서비스와 Mapper 계약에서 확인했다. 관리자 MockMvc에서 USER 접근 거절, ADMIN 응답의 JSON·Content-Type·집계·잘못된 비교 종류의 400을 검증했다. 실행 XML은 `build/phase06-r1-after/test-results/test`에 있다.
+* *계약과 경계.* REST 233개 연산, HTTP 매핑 표현 735개, STOMP 매핑 9개가 B0–B2 기준과 일치했다. `ModuleBoundaryTest`에서 신규 위반 0건과 기존 영속성 접근 예외 56행 → 55행을 확인했다. `git diff --check`를 통과했다.
+* *미검증.* 실제 DB의 사진 비교·매칭 및 집계 결과, 실제 관리자 브라우저의 비교 패널 상호작용은 승인된 격리 DEV에서 확인할 항목이다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -229,7 +240,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | 변경·영향 범위
 | 집중 검증과 종료 기준
 
-| R1
+| link:#phase06-r1[R1]
 | C3
 | 중간
 | AdminReviewImageController 비교·매칭을 community 조회로 위임

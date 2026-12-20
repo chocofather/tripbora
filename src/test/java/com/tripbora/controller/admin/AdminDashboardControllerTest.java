@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({SecurityConfig.class, AdminDashboardService.class, ReviewPhotoAdminService.class})
 class AdminDashboardControllerTest {
     @MockitoBean com.tripbora.repository.comment.DestinationCommentImageMapper reviewImages;
+    @MockitoBean com.tripbora.repository.comment.ReviewPhotoAnalysisMapper photoAnalysis;
     @Test void dashboardLinksPendingQueueWithIndexedCount() throws Exception {
         org.mockito.Mockito.when(reviewImages.countPendingPhotos()).thenReturn(17L);
         var document=adminPage();

@@ -7,6 +7,7 @@ import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
+import com.tripbora.repository.comment.ReviewPhotoAnalysisMapper;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.admin.AdminDashboardService;
@@ -60,6 +61,7 @@ class AdminOperationsContractTest {
     @MockitoBean AdminUserService users;
     @MockitoBean AdminAppealService appeals;
     @MockitoBean DestinationCommentImageMapper photos;
+    @MockitoBean ReviewPhotoAnalysisMapper photoAnalysis;
     @MockitoBean ReviewImageService reviewImageService;
     @MockitoBean UserMapper members;
     @MockitoBean CustomLoginSuccessHandler login;

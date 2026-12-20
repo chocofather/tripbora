@@ -2,6 +2,7 @@ package com.tripbora.service.comment;
 
 import com.tripbora.dto.*;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
+import com.tripbora.repository.comment.ReviewPhotoAnalysisMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,12 +15,35 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class ReviewPhotoAdminService {
+    private static final int COMPARISON_PAGE_SIZE = 100;
+    private static final int MATCH_PAGE_SIZE = 20;
     private final DestinationCommentImageMapper images;
     private final ReviewImageService reviews;
+    private final ReviewPhotoAnalysisMapper analysis;
     public record Queue(List<ReviewPhotoGroup> groups, boolean hasNext, Map<String,Long> counts) {}
     public record Result(int success, int failed) {}
     public record Destinations(List<ReviewDestinationAdminDto> destinations, boolean hasNext) {}
     public record Detail(ReviewDestinationAdminDto destination, List<ReviewImageAdminDto> photos, boolean hasNext) {}
+    public record Comparison(List<ReviewPhotoMatch> photos, boolean hasNext, Map<String, Object> counts) {}
+    public record Matches(List<ReviewPhotoMatch> photos, boolean hasNext) {}
+
+    /** 비교 페이지와 같은 기준 사진의 전체 심사 상태 집계를 조회한다. */
+    public Comparison comparison(Long destinationId, Long imageId, String kind, int page) {
+        if (!Set.of("exact", "similar").contains(kind)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        var rows = analysis.groupPage(destinationId, imageId, kind,
+                (long) Math.max(0, page) * COMPARISON_PAGE_SIZE, COMPARISON_PAGE_SIZE + 1);
+        return new Comparison(rows.stream().limit(COMPARISON_PAGE_SIZE).toList(),
+                rows.size() > COMPARISON_PAGE_SIZE, analysis.groupCounts(destinationId, imageId, kind));
+    }
+
+    /** 기존 매칭 순서대로 페이지를 읽고 한 건을 더 조회해 다음 페이지를 판정한다. */
+    public Matches matches(Long destinationId, Long imageId, int page) {
+        var rows = analysis.matches(destinationId, imageId,
+                (long) Math.max(0, page) * MATCH_PAGE_SIZE, MATCH_PAGE_SIZE + 1);
+        return new Matches(rows.stream().limit(MATCH_PAGE_SIZE).toList(), rows.size() > MATCH_PAGE_SIZE);
+    }
 
     public long countPending() {
         return images.countPendingPhotos();

@@ -251,7 +251,6 @@ persistence	config.GlobalModelAttributes	repository.user.UserMapper
 persistence	config.RestrictedAccountFilterConfig	repository.user.UserMapper
 persistence	config.SocialOAuth2LoginSuccessHandler	repository.user.UserMapper
 persistence	config.TripBoraAuthenticationRestorer	repository.user.UserMapper
-persistence	controller.user.WithdrawalPendingController	repository.user.UserMapper
 persistence	security.RestrictedAccountFilter	repository.user.UserMapper
 persistence	service.bookmark.ContentBookmarkService	repository.course.CourseMapper
 persistence	service.bookmark.ContentBookmarkService	repository.travelinfo.TravelInfoMapper

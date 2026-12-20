@@ -47,6 +47,11 @@ public class WithdrawalGraceService {
         this.clock = clock;
     }
 
+    /** 접근 판정 이후 안내 화면에 표시할 탈퇴 대기 정보를 조회한다. 만료 판정이나 파기를 호출하지 않는다. */
+    public User findPendingAccountForDisplay(Long userId) {
+        return userMapper.findWithdrawalPendingById(userId);
+    }
+
     /**
      * 인증이 끝난 회원 한 명의 탈퇴 유예 상태를 판정한다.
      * 유예가 끝났으면 기존 계정을 즉시 최종 파기해 식별정보 점유를 풀어 준다.

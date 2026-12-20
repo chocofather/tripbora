@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -33,7 +34,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -99,13 +103,17 @@ class WithdrawalPendingI18nContractTest {
     void theNoticeScreenShowsTheScheduleAndTheRemainingTime() throws Exception {
         givenWithdrawalPendingAccount(LocalDateTime.now().plusDays(29).plusHours(23));
 
-        Document page = render(get("/account/withdrawal-pending").with(user(principal())));
+        Document page = render(get("/account/withdrawal-pending")
+                .param("userId", "99").with(user(principal())));
 
         assertThat(page.select(".withdrawal-pending-detail > div")).hasSize(3);
         assertThat(page.selectFirst("#purgeScheduledAt").text()).isNotBlank().isNotEqualTo("-");
         assertThat(page.selectFirst("#withdrawalRemaining").text()).contains("29");
         // 초 단위로 흔들리는 카운트다운은 두지 않는다.
         assertThat(page.selectFirst("#withdrawalRemaining").text()).doesNotContain("초");
+        var order = inOrder(withdrawalGraceService);
+        order.verify(withdrawalGraceService).resolveAccess(7L, null);
+        order.verify(withdrawalGraceService).findPendingAccountForDisplay(7L);
     }
 
     /**
@@ -116,9 +124,12 @@ class WithdrawalPendingI18nContractTest {
     void anExpiredGracePeriodLeavesTheNoticeScreenForTheSignupPage() throws Exception {
         when(withdrawalGraceService.resolveAccess(7L, null))
                 .thenReturn(WithdrawalGraceService.Outcome.GRACE_ENDED);
+        var session = new MockHttpSession();
 
-        mockMvc.perform(get("/account/withdrawal-pending").with(user(principal())))
+        mockMvc.perform(get("/account/withdrawal-pending").session(session).with(user(principal())))
                 .andExpect(redirectedUrl("/users/register?withdrawalExpired=true"));
+        assertThat(session.isInvalid()).isTrue();
+        verify(withdrawalGraceService, never()).findPendingAccountForDisplay(7L);
     }
 
     @Test
@@ -128,6 +139,20 @@ class WithdrawalPendingI18nContractTest {
 
         mockMvc.perform(get("/account/withdrawal-pending").with(user(principal())))
                 .andExpect(redirectedUrl("/"));
+        verify(withdrawalGraceService, never()).findPendingAccountForDisplay(7L);
+    }
+
+    @Test
+    void aMissingDisplayAccountAfterTheGraceCheckLeavesTheNoticeScreen() throws Exception {
+        when(withdrawalGraceService.resolveAccess(7L, null))
+                .thenReturn(WithdrawalGraceService.Outcome.IN_GRACE);
+        when(withdrawalGraceService.findPendingAccountForDisplay(7L)).thenReturn(null);
+
+        mockMvc.perform(get("/account/withdrawal-pending").with(user(principal())))
+                .andExpect(redirectedUrl("/"));
+
+        verify(withdrawalGraceService).findPendingAccountForDisplay(7L);
+        verifyNoInteractions(accountRecoveryService);
     }
 
     /* ---------- 복구 링크 발송 ---------- */
@@ -161,6 +186,22 @@ class WithdrawalPendingI18nContractTest {
                 .andExpect(flash().attribute("recoveryLinkOutcome", outcome));
 
         verify(accountRecoveryService).requestRecoveryFor(7L);
+        verify(withdrawalGraceService, never()).findPendingAccountForDisplay(7L);
+    }
+
+    @Test
+    void anExpiredRecoveryRequestEndsTheSessionWithoutReadingDisplayDataOrSendingMail() throws Exception {
+        when(withdrawalGraceService.resolveAccess(7L, null))
+                .thenReturn(WithdrawalGraceService.Outcome.GRACE_ENDED);
+        var session = new MockHttpSession();
+
+        mockMvc.perform(post("/account/withdrawal-pending/recovery-link")
+                        .session(session).with(user(principal())).with(csrf()))
+                .andExpect(redirectedUrl("/users/register?withdrawalExpired=true"));
+
+        assertThat(session.isInvalid()).isTrue();
+        verify(withdrawalGraceService, never()).findPendingAccountForDisplay(7L);
+        verifyNoInteractions(accountRecoveryService);
     }
 
     @Test
@@ -267,7 +308,7 @@ class WithdrawalPendingI18nContractTest {
         account.setStatus(UserStatus.WITHDRAWAL_PENDING);
         account.setWithdrawalRequestedAt(REQUESTED_AT);
         account.setPurgeScheduledAt(purgeScheduledAt);
-        when(userMapper.findWithdrawalPendingById(7L)).thenReturn(account);
+        when(withdrawalGraceService.findPendingAccountForDisplay(7L)).thenReturn(account);
     }
 
     private CustomUserDetails principal() {

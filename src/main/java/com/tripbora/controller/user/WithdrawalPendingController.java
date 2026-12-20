@@ -1,7 +1,6 @@
 package com.tripbora.controller.user;
 
 import com.tripbora.model.User;
-import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.security.ExpiredWithdrawalResponse;
 import com.tripbora.service.user.AccountRecoveryService;
@@ -45,24 +44,20 @@ public class WithdrawalPendingController {
 
     private static final Logger log = LoggerFactory.getLogger(WithdrawalPendingController.class);
 
-    private final UserMapper userMapper;
     private final AccountRecoveryService accountRecoveryService;
     private final WithdrawalGraceService withdrawalGraceService;
     private final Clock clock;
 
     @Autowired
-    public WithdrawalPendingController(UserMapper userMapper,
-                                       AccountRecoveryService accountRecoveryService,
+    public WithdrawalPendingController(AccountRecoveryService accountRecoveryService,
                                        WithdrawalGraceService withdrawalGraceService) {
-        this(userMapper, accountRecoveryService, withdrawalGraceService,
+        this(accountRecoveryService, withdrawalGraceService,
                 Clock.systemDefaultZone());
     }
 
-    WithdrawalPendingController(UserMapper userMapper,
-                                AccountRecoveryService accountRecoveryService,
+    WithdrawalPendingController(AccountRecoveryService accountRecoveryService,
                                 WithdrawalGraceService withdrawalGraceService,
                                 Clock clock) {
-        this.userMapper = userMapper;
         this.accountRecoveryService = accountRecoveryService;
         this.withdrawalGraceService = withdrawalGraceService;
         this.clock = clock;
@@ -83,7 +78,7 @@ public class WithdrawalPendingController {
             return leaving;
         }
 
-        User account = userMapper.findWithdrawalPendingById(userDetails.getId());
+        User account = withdrawalGraceService.findPendingAccountForDisplay(userDetails.getId());
         if (account == null) {
             // 탈퇴 유예 상태가 아니면 격리 대상도 아니라 홈으로 돌려보내도 루프가 생기지 않는다.
             return "redirect:/";

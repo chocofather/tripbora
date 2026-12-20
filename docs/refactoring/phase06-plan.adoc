@@ -4,7 +4,7 @@
 
 link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase05-completion.adoc[Phase 05 완료 보고서] · link:phase05-baseline-failures.adoc[기준선 실패 원장]
 
-사용자가 승인한 구현 범위는 B0–B2, 공개 코스의 C1–C3, 관리자 리뷰 사진의 R1, 계정 조회 경계의 R2–R3다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
+사용자가 승인한 구현 범위는 B0–B2, 공개 코스의 C1–C3, 관리자 리뷰 사진의 R1, 계정 조회 경계의 R2–R4다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
 
 [[phase06-b0-b2]]
 == B0–B2 실행 기록
@@ -82,6 +82,27 @@ link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_
 * *계약과 경계.* REST 233개 연산, HTTP 매핑 735개, STOMP 매핑 9개가 기준선과 일치했다. 신규 모듈 경계 위반은 0건이며 영속성 접근 예외는 54행에서 53행으로 줄었다. 매핑과 실패 원장은 기존 내용을 사용했고 `git diff --check`를 통과했다.
 * *전체 회귀 1회.* `--offline --no-daemon test`에서 Java 8,792건 중 8,653건 통과, 고정 실패 135건, 기존 Wikimedia 간헐 실패 1건, 건너뜀 3건이다. C3의 8,778건에 R1 8건, R2 1건, R3 5건을 더한 식별자와 일치했다. Gradle 종료 코드 1은 기존 실패에 해당한다. `compare-phase06-tests.ps1`은 실패·건너뜀 원장 비교를 통과했고 신규 실패와 기존 실패 서명의 변경은 0건이다. 전체 XML은 `build/phase06-r3-after/test-results/test`에 있다.
 * *미검증.* 실제 공급자의 인가 코드·토큰·사용자 정보 교환과 연동 해제, 실제 브라우저의 OAuth 왕복과 세션 동작, 실제 DB에서의 연결·해제 및 동시 요청 결과를 미검증으로 기록한다.
+
+[[phase06-r4-r6-scope]]
+== R4–R6 착수 범위 확인
+
+기준 커밋 `7304b898`에서 계획의 선행 조건과 위험도를 확인했다. 최초 묶음 요청의 조건에 따라 최상 위험인 R4 착수 전에 중단했고 문서 diff만 검증했다. 이후 별도로 승인한 R4의 구현은 아래 기록을 따른다. link:#phase06-r4[R4 실행 기록]
+
+* *R4 · 최상 · 선행 R2 완료.* `WithdrawalPendingController`의 탈퇴 대기 계정 조회를 옮기는 범위다. 기존 `WithdrawalGraceService.resolveAccess`는 유예가 만료되면 계정 파기 트랜잭션을 호출한다. 화면 조회의 부작용을 막고 기한 경계와 접근 처리 순서를 검증하는 별도 고위험 작업으로 분류했다. link:../../src/main/java/com/tripbora/service/user/WithdrawalGraceService.java[유예 판정 및 파기 경계]
+* *R5 · 높음 · 선행 R3·R4.* 전역 모델과 로그인·OAuth·인증 복원·제한 필터의 계정 조회 경계를 다룬다. 최초 묶음 요청 당시 R4가 대기 상태였다.
+* *R6 · 낮음 · 선행 C3 완료.* `RouletteRegionController`의 지역 읽기 계약을 고정하고 discovery 웹 진입점으로 옮기는 범위다. 선행 조건은 충족했으며 요청한 R4–R6 순서에 따라 대기한다.
+
+[[phase06-r4]]
+== R4 탈퇴 유예 안내의 표시 조회
+
+* *신청과 철회.* `MyPageAccountService`가 활성 계정을 잠근 뒤 탈퇴 신청을 처리해 `WITHDRAWAL_PENDING`과 30일 유예 일정을 기록한다. 복구 확인 POST는 `AccountRecoveryService`에서 토큰 유효성을 확인하고 유예 대상 계정 행을 잠근다. 토큰을 사용 처리한 뒤 `ACTIVE`로 복구하며, 갱신 실패 시 토큰 사용 처리까지 롤백하는 기존 경계를 보존했다.
+* *접근 판정과 파기.* 로그인·접근 필터와 유예 화면은 기존 `resolveAccess`의 호출 순서를 유지한다. 만료 기준은 `purge_scheduled_at <= 현재 시각`이며 일정이 없으면 유예 중으로 취급한다. 만료 시 기존 파기 서비스가 대상 행을 잠그고 조건을 다시 검증한다. 개인정보 정리와 후처리 작업 기록은 기존 트랜잭션에 속한다. 파일 삭제와 소셜 연결 해제는 기존 작업자가 별도로 처리한다. 화면의 만료 분기는 세션을 끝내고 가입 화면으로 이동한다. 파기 조율과 후처리 변경은 계획의 X3·X4 범위에 남는다.
+* *의존성 차이.* 기존 GET은 `IN_GRACE` 판정 후 컨트롤러에서 `UserMapper.findWithdrawalPendingById`를 직접 호출했다. R4는 그 두 번째 조회만 기존 `WithdrawalGraceService.findPendingAccountForDisplay`로 위임한다. 그대로 같은 ID와 SQL로 조회하며 기존 트랜잭션 경계를 유지한다. 표시 조회에는 상태 판정이나 파기 호출이 없다. 복구 링크 POST의 판정과 호출도 보존했다. link:../../src/main/java/com/tripbora/service/user/WithdrawalGraceService.java[유예 접근 판정과 표시 조회]
+* *검증 환경.* §2의 DB 연결 불가 설정과 Flyway·스케줄 비활성화, R3의 공급자 연결 차단 설정을 적용했다. 업로드와 비공개 파일 경로는 `build/phase06-r4-storage`로 격리했다. 파기 트랜잭션과 작업자는 Mock으로 검증하고 실제 파일 삭제 테스트는 임시 경로를 사용한다.
+* *집중 검증.* `--offline --no-daemon compileJava test`에서 컴파일과 30개 클래스 433건이 통과했다. R3의 같은 대상 430건과 새 테스트 3건을 대조했다. 판정 후에만 하는 표시 조회와 표시 데이터가 사라진 경우, 정확한 만료 경계와 표시 조회의 파기 미호출, 만료 GET·POST의 세션 종료, 복구 요청의 접근 제한을 확인했다. 탈퇴·복구·인증과 파기 트랜잭션·작업자·파일 경로의 기존 테스트도 통과했다. 집중 XML은 `build/phase06-r4-after/focused`에 있다.
+* *계약과 경계.* REST 233개 연산, HTTP 매핑 735개, STOMP 매핑 9개가 기준선과 일치했다. 신규 모듈 경계 위반은 0건이고 영속성 접근 예외는 53행에서 52행으로 줄었다. API·SQL·템플릿·정적 리소스는 기준 커밋과 대조했고 `git diff --check`를 통과했다.
+* *전체 회귀 1회.* `--offline --no-daemon test`에서 Java 8,795건 중 8,656건 통과, 고정 실패 135건, 기존 Wikimedia 간헐 실패 1건, 건너뜀 3건이다. 테스트 식별자는 R3의 8,792건과 R4의 새 테스트 3건에 일치했다. Gradle 종료 코드는 기존 실패로 인해 1이다. 기존 `compare-phase06-tests.ps1`이 원장 대조를 통과했고 신규 회귀는 0건이다. 전체 XML은 `build/phase06-r4-after/test-results/test`에 있다.
+* *미검증.* 실제 DB에서 복구와 파기의 동시 요청·잠금, 실제 작업자의 파일·공급자 후처리, 실제 브라우저의 탈퇴 안내와 세션 전환은 미검증 항목이다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -279,7 +300,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | SocialLinkController의 연결 대상 판정만 identity로 이동
 | SocialLinkControllerTest. 이메일 불일치·제재·만료·중복 연결·세션 정리
 
-| R4
+| link:#phase06-r4[R4]
 | R2
 | 최상
 | WithdrawalPendingController의 대기 계정 조회만 이동

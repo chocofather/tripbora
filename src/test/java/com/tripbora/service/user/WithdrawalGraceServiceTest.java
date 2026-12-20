@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -55,6 +56,21 @@ class WithdrawalGraceServiceTest {
         when(accountPurgeTransactionService.purgeOne(any(), any(), any()))
                 .thenReturn(new AccountPurgeTransactionService.PurgeOutcome(
                         true, 100L, 0, AccountPurgeJobStatus.COMPLETED));
+    }
+
+    @Test
+    void displayLookupReadsOnlyThePendingAccountEvenAtThePurgeInstant() {
+        User account = new User();
+        account.setId(USER_ID);
+        account.setStatus(UserStatus.WITHDRAWAL_PENDING);
+        account.setPurgeScheduledAt(NOW);
+        when(userMapper.findWithdrawalPendingById(USER_ID)).thenReturn(account);
+
+        assertThat(service.findPendingAccountForDisplay(USER_ID)).isSameAs(account);
+
+        verify(userMapper).findWithdrawalPendingById(USER_ID);
+        verifyNoMoreInteractions(userMapper);
+        verifyNoInteractions(accountPurgeTransactionService);
     }
 
     @Test

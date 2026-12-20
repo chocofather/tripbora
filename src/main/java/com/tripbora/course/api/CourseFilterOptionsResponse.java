@@ -1,4 +1,6 @@
-package com.tripbora.controller.course.api;
+package com.tripbora.course.api;
+
+import com.tripbora.controller.course.api.CourseCatalogResponse;
 
 import java.util.List;
 

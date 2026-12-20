@@ -2,6 +2,7 @@ package com.tripbora.controller.course;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.course.application.CourseCatalogService;
+import com.tripbora.course.web.CourseCatalogController;
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseCatalogPage;
 import com.tripbora.dto.CourseThemeDto;

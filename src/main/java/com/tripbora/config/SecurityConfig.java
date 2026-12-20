@@ -1,9 +1,9 @@
 package com.tripbora.config;
 
-import com.tripbora.controller.course.api.PublicCourseCatalogController;
 import com.tripbora.controller.destination.PublicDestinationCatalogController;
 import com.tripbora.controller.event.PublicEventApiController;
 import com.tripbora.controller.travelinfo.PublicTravelInfoApiController;
+import com.tripbora.course.api.PublicCourseCatalogController;
 import com.tripbora.security.TravelInfoApiSecurity;
 import com.tripbora.security.DestinationCatalogApiSecurity;
 import com.tripbora.security.CourseMemberApiSecurity;

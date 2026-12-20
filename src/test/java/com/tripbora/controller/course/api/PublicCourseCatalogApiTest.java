@@ -9,6 +9,7 @@ import com.tripbora.config.i18n.I18nConfig;
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.config.i18n.TripBoraLocaleResolver;
 import com.tripbora.controller.recommend.RandomRecommendController;
+import com.tripbora.course.api.PublicCourseCatalogController;
 import com.tripbora.course.application.CourseCatalogService;
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseCatalogPage;
@@ -34,7 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import static com.tripbora.controller.course.api.PublicCourseCatalogController.PATH;
+import static com.tripbora.course.api.PublicCourseCatalogController.PATH;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;

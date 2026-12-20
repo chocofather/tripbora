@@ -1,6 +1,11 @@
-package com.tripbora.controller.course.api;
+package com.tripbora.course.api;
 
 import com.tripbora.config.i18n.SupportedLanguage;
+import com.tripbora.controller.course.api.CourseApiProblem;
+import com.tripbora.controller.course.api.CourseCatalogQuery;
+import com.tripbora.controller.course.api.CourseCatalogResponse;
+import com.tripbora.controller.course.api.CourseDetailResponse;
+import com.tripbora.controller.course.api.CoursePublicMedia;
 import com.tripbora.course.application.CourseCatalogService;
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseThemeDto;
@@ -127,7 +132,7 @@ public class PublicCourseCatalogController {
     @ExceptionHandler(CourseCatalogQuery.InvalidParameter.class)
     public ResponseEntity<CourseApiProblem> invalidParameter(CourseCatalogQuery.InvalidParameter error) {
         return problem(HttpStatus.BAD_REQUEST, "잘못된 요청", "INVALID_INPUT",
-                List.of(new CourseApiProblem.Violation(error.field, error.code)));
+                List.of(new CourseApiProblem.Violation(error.field(), error.code())));
     }
 
     @ExceptionHandler(RuntimeException.class)

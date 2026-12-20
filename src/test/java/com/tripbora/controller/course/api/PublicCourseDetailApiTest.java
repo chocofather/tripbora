@@ -8,6 +8,7 @@ import com.tripbora.config.SecurityConfig;
 import com.tripbora.config.i18n.I18nConfig;
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.config.i18n.TripBoraLocaleResolver;
+import com.tripbora.course.api.PublicCourseCatalogController;
 import com.tripbora.course.application.CourseCatalogService;
 import com.tripbora.dto.CourseDayDto;
 import com.tripbora.dto.CourseDetailDto;
@@ -38,8 +39,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-import static com.tripbora.controller.course.api.PublicCourseCatalogController.DETAIL_PATH;
-import static com.tripbora.controller.course.api.PublicCourseCatalogController.FILTERS_PATH;
+import static com.tripbora.course.api.PublicCourseCatalogController.DETAIL_PATH;
+import static com.tripbora.course.api.PublicCourseCatalogController.FILTERS_PATH;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;

@@ -16,7 +16,8 @@ public record CourseCatalogQuery(String kind, Long countryId, Long themeId, Stri
     private static final Set<String> PARAMETERS = Set.of(KIND, COUNTRY_ID, THEME_ID, SORT, PAGE);
     private static final Pattern DECIMAL = Pattern.compile("[0-9]+");
 
-    static CourseCatalogQuery parse(MultiValueMap<String, String> parameters) {
+    /** 공개 코스 목록 요청의 필터와 페이지를 파싱한다. */
+    public static CourseCatalogQuery parse(MultiValueMap<String, String> parameters) {
         parameters.forEach((name, values) -> validateParameter(PARAMETERS, name, values));
         String kind = parameters.getOrDefault(KIND, List.of("OFFICIAL")).get(0);
         if (!"OFFICIAL".equals(kind) && !"TRAVELER".equals(kind)) {

@@ -4,7 +4,7 @@
 
 link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase05-completion.adoc[Phase 05 완료 보고서] · link:phase05-baseline-failures.adoc[기준선 실패 원장]
 
-사용자가 승인한 구현 범위는 B0–B2와 공개 코스 목록의 C1–C2다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
+사용자가 승인한 구현 범위는 B0–B2와 공개 코스의 C1–C3다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
 
 [[phase06-b0-b2]]
 == B0–B2 실행 기록
@@ -37,7 +37,19 @@ link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_
 * *MyBatis 등록.* 기존 `com.tripbora.repository` 스캔에 `com.tripbora.course.persistence`를 추가하고, 같은 `SqlSessionFactory`가 읽는 link:../../src/main/resources/mapper/CourseCatalogMapper.xml[CourseCatalogMapper.xml]의 namespace를 맞췄다. XML 파일 위치와 statement ID 4개, 파라미터, 결과 타입, SQL 본문은 기준 커밋과 일치한다. `CourseMapper.CourseRepresentativeImage`와 `CourseMapper.CourseRegionPaths`는 기존 namespace에서 재사용한다.
 * *집중 검증.* `--offline --no-daemon compileJava test`에 C1과 같은 16개 클래스 필터를 적용했다. 변경 전 111건, 변경 후 112건이 모두 통과했다. 추가한 Mapper 등록 테스트에서 기존 XML 전체 로딩, `courseCatalogMapper` 빈 1개, 새 namespace의 statement 4개, 중복 및 이전 namespace statement 0개를 확인했다. 기존 Mapper 계약 테스트는 교차 include와 공개 필터, 정렬·페이지 SQL을 검증했고, Spring 전체 컨텍스트에서 목록 서비스 주입을 확인했다.
 * *계약과 경계.* OpenAPI 233개 연산, 기존 MVC를 포함한 HTTP 매핑 표현 735개, STOMP 매핑 9개가 B0–B2 기준선과 일치했다. B2의 기존 모듈 경계 예외와 일치했고 신규 위반은 0건이다. 집중 검증의 신규 실패는 0건이며 XML은 `build/phase06-c2-before/test-results/test`, `build/phase06-c2-after/test-results/test`에 있다.
-* *검증 범위.* Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Gradle 8.13에서 §2의 DB 연결 불가 설정을 사용했다. 전체 회귀는 C3 완료 시 C2와 함께 실행한다. 이번 변경에서 인증·보안 설정과 `@Transactional(readOnly = true)` 조회 경계는 그대로다. 실제 DB 응답과 브라우저·세션·STOMP 실연동은 C1의 미검증 항목을 따른다.
+* *검증 범위.* Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Gradle 8.13에서 §2의 DB 연결 불가 설정을 사용했다. 인증·보안 설정과 `@Transactional(readOnly = true)` 조회 경계를 보존했다. 실제 DB 응답과 브라우저·세션·STOMP 실연동은 C1의 미검증 항목을 따른다. link:#phase06-c3[C1–C3 전체 회귀 결과]
+
+[[phase06-c3]]
+== C3 공개 코스 HTTP 진입점과 C1–C3 종합 검증
+
+* *C3 이동.* 기준 커밋 `6631df56`의 MVC `GET /courses`를 `course.web.CourseCatalogController`로, v1 목록·상세·필터 핸들러와 패키지 내부 필터 응답 타입을 `course.api`로 옮겼다. `SecurityConfig`는 같은 경로 상수를 새 패키지에서 import한다. MVC 상세·작성·편집을 함께 다루는 기존 `CourseController`와 레거시 리다이렉트는 기존 경로에서 검증한다. link:../../src/main/java/com/tripbora/course/web/CourseCatalogController.java[MVC 목록] · link:../../src/main/java/com/tripbora/course/api/PublicCourseCatalogController.java[공개 v1]
+* *C1–C3 구조.* C1에서 MVC와 REST의 목록 조회를 `course.application.CourseCatalogService`로 묶고, 목록 서비스를 직접 참조하는 운영 소스를 4개에서 2개로 줄였다. C2에서 목록 SQL의 진입점을 `course.persistence.CourseCatalogMapper`로 옮겼고, C3에서 두 목록 컨트롤러를 `course.web`과 `course.api`에 귀속했다. 공개 목록은 한 도메인 안에서 웹 → 애플리케이션 → 영속성 순으로 호출한다.
+* *남은 의존성.* MVC 선택 항목과 v1 필터·상세는 기존 `CourseService`를 사용한다. 조회 서비스는 테마·표시 라벨과 여행지 이미지 판정 서비스를 재사용한다. Mapper XML은 `CourseMapper`의 표지·지역 조회 조각을 참조한다. 관리자·회원·다른 API가 사용하는 쿼리 파서, 오류 및 응답 변환기는 기존 위치를 유지한다. 새 REST 컨트롤러는 기존 `CourseCatalogQuery.parse`를 호출하고 예외의 공개 접근자로 같은 오류 필드와 코드를 구성한다. 여행지 삭제 쪽의 `DestinationService` → `CourseService` 의존성도 남아 있다.
+* *검증 환경.* Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Gradle 8.13에서 §2의 DB 연결 불가 설정과 Flyway·스케줄 비활성화를 적용했다. 집중 검증은 C2의 16개 클래스에 MVC 상세 렌더링·조회수 분기 관련 5개 클래스를 더했다. 집중·전체 XML은 각각 `build/phase06-c3-after/focused`, `build/phase06-c3-after/test-results/test`에 보관한다.
+* *집중 검증.* `--offline --no-daemon compileJava test`의 집중 필터에서 21개 클래스 197건이 통과했다. 테스트 식별자는 C2 집중 결과 112건과 C1 전체 결과의 상세 관련 85건에 일치했다. MockMvc로 MVC 목록·상세 렌더링과 레거시 리다이렉트, v1 목록·상세·필터의 응답·오류·Content-Type·접근을 확인했다. 서비스 테스트는 MVC 상세의 조회수 증가와 v1 상세의 증가 없는 조회를 확인했다.
+* *계약과 경계.* `OpenApiMappingContractTest`에서 REST 233개 연산, HTTP 매핑 표현 735개, STOMP 매핑 9개가 B0–B2 기준선과 일치했다. `ModuleBoundaryTest`는 신규 위반 0건과 기존 예외의 일치를 확인했다. Spring 전체 컨텍스트와 C2 Mapper 등록 테스트도 통과했다. C1 이전 커밋 `217b901d`와 비교해 목록 트랜잭션·조회 본문과 SQL이 일치했고, DB 스키마·UI 리소스·SEO 모델 및 보안 매처 선언을 보존했다.
+* *전체 회귀 1회.* `--offline --no-daemon test`에서 Java 8,778건 중 8,639건 통과, 고정 실패 135건, 기존 Wikimedia 간헐 실패 1건, 건너뜀 3건을 확인했다. 8,778건은 C1의 8,777건과 C2에서 추가한 Mapper 등록 테스트 1건에 해당한다. Gradle 종료 코드는 기존 실패로 인해 1이다. 기존 `compare-phase06-tests.ps1`에서 원장 대조를 통과했고 신규 회귀는 0건이다. `git diff --check`도 통과했다.
+* *미검증.* 승인된 격리 DEV의 실데이터 목록·상세 조회 결과와 실제 브라우저의 화면·세션·STOMP 연결은 후속 검증 항목이다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -200,7 +212,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | `CourseCatalogMapper` 하나만 `course.persistence`로 이동할 때 scan·namespace·XML 참조를 한 단위로 갱신
 | CourseCatalogMapperContractTest, 교차 include 해석, 빈 1개·중복 statement 0·기존 XML 전체 로딩. C1과 결과 동일
 
-| C3
+| link:#phase06-c3[C3]
 | C2
 | 중간
 | 공개 코스 HTTP 진입점의 `course.api`, `course.web` 귀속을 각각 적용한다. package-private 변환기와 보안 경로 상수 소비자 포함

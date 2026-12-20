@@ -1,4 +1,4 @@
-package com.tripbora.controller.course;
+package com.tripbora.course.web;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.course.application.CourseCatalogService;

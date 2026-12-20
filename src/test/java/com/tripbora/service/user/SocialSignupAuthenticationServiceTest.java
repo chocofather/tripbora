@@ -33,6 +33,8 @@ class SocialSignupAuthenticationServiceTest {
 
     @Mock
     private UserMapper userMapper;
+    @Mock
+    private UserSanctionService userSanctionService;
 
     private SocialSignupAuthenticationService service;
 
@@ -40,7 +42,8 @@ class SocialSignupAuthenticationServiceTest {
     void setUp() {
         service = new SocialSignupAuthenticationService(
                 userMapper,
-                new CustomLoginSuccessHandler(userMapper, new LoginThrottle(),
+                new CustomLoginSuccessHandler(new CustomUserDetailsService(userMapper, userSanctionService),
+                        new LoginThrottle(),
                         org.mockito.Mockito.mock(WithdrawalGraceService.class),
                         org.mockito.Mockito.mock(SocialLoginLinkService.class),
                         org.mockito.Mockito.mock(MissingEmailRegistrationService.class)));

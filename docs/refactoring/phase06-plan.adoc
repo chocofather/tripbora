@@ -4,7 +4,7 @@
 
 link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase05-completion.adoc[Phase 05 완료 보고서] · link:phase05-baseline-failures.adoc[기준선 실패 원장]
 
-사용자가 승인한 구현 범위는 B0–B2, 공개 코스의 C1–C3, 관리자 리뷰 사진의 R1, 계정 조회 경계의 R2–R4다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
+사용자가 승인한 구현 범위는 B0–B2, 공개 코스의 C1–C3, 관리자 리뷰 사진의 R1, 계정 조회 경계의 R2–R5다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
 
 [[phase06-b0-b2]]
 == B0–B2 실행 기록
@@ -103,6 +103,39 @@ link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_
 * *계약과 경계.* REST 233개 연산, HTTP 매핑 735개, STOMP 매핑 9개가 기준선과 일치했다. 신규 모듈 경계 위반은 0건이고 영속성 접근 예외는 53행에서 52행으로 줄었다. API·SQL·템플릿·정적 리소스는 기준 커밋과 대조했고 `git diff --check`를 통과했다.
 * *전체 회귀 1회.* `--offline --no-daemon test`에서 Java 8,795건 중 8,656건 통과, 고정 실패 135건, 기존 Wikimedia 간헐 실패 1건, 건너뜀 3건이다. 테스트 식별자는 R3의 8,792건과 R4의 새 테스트 3건에 일치했다. Gradle 종료 코드는 기존 실패로 인해 1이다. 기존 `compare-phase06-tests.ps1`이 원장 대조를 통과했고 신규 회귀는 0건이다. 전체 XML은 `build/phase06-r4-after/test-results/test`에 있다.
 * *미검증.* 실제 DB에서 복구와 파기의 동시 요청·잠금, 실제 작업자의 파일·공급자 후처리, 실제 브라우저의 탈퇴 안내와 세션 전환은 미검증 항목이다.
+
+[[phase06-r5]]
+== R5 전역 헤더와 인증 흐름의 계정 조회
+
+R3·R4 완료 후 기준 커밋 `076bc61a`에서 다음 다섯 호출자의 조회를 기존 identity 서비스에 위임했다.
+
+[cols="2,2,3",options="header"]
+|===
+| 호출자 | 이전 직접 Mapper 조회 | 이후 경계와 보존 조건
+| `GlobalModelAttributes`
+| `findProfileImageById`
+| `PublicProfileService.findHeaderProfileImage`. 한 칸 조회, 인증 주체 ID, URL 정규화와 API 제외 범위를 유지한다.
+| `CustomLoginSuccessHandler`
+| `findStatusById`, 인증 대기 분기의 `findById`
+| `CustomUserDetailsService`의 상태·인증 계정 조회. 대기 중인 소셜 연결을 완료 처리한 뒤 상태를 조회하며, 인증 대기 분기의 이메일 처리를 보존한다.
+| `SocialOAuth2LoginSuccessHandler`
+| `findById`
+| 기존 소셜 연결에서 얻은 회원 ID로 `CustomUserDetailsService`를 조회한다. 이메일 대기·제재·유예·만료의 검사 순서와 인증 저장은 기존 흐름을 따른다.
+| `TripBoraAuthenticationRestorer`
+| `findById`
+| `CustomUserDetailsService`에서 인증 계정을 읽는다. 해당 DB 회원의 ID·역할과 `ACTIVE`·`RESTRICTED` 조건, 세션과 보안 컨텍스트 저장을 유지한다.
+| `RestrictedAccountFilter`
+| `findStatusById`
+| `CustomUserDetailsService.findCurrentAccountStatus`. 요청당 상태 공유와 제재 해제 뒤 캐시 제거를 보존한다. 필터 등록 설정도 Mapper 대신 같은 서비스를 주입한다.
+|===
+
+* *경계와 트랜잭션.* 신규 운영 빈 없이 세 Mapper statement와 조회 횟수, null 처리, 예외 전파, 기존 트랜잭션 정책을 보존했다. R2의 마이페이지 표시, R3의 연결 대상 판정, R4의 탈퇴 유예 판정은 기존 서비스에서 수행한다. `UserMapper` 직접 참조는 다섯 호출자와 필터 등록 설정에서 제거했다. `persistence` 경계 예외는 52건에서 46건으로 줄었다.
+* *검증 환경.* Windows, JDK 17에서 §2의 DB 연결 불가 설정과 Flyway·스케줄 비활성화, R3의 공급자 연결 차단 설정을 적용했다. 업로드와 비공개 테스트 파일 경로는 `build/phase06-r5-storage`로 격리했다. 공통 헤더가 포함되는 MVC 슬라이스는 기존 Mapper fixture를 읽는 실제 프로필 서비스를 공통 테스트 설정에서 사용한다.
+* *빌드 및 집중 검증.* `compileJava`와 집중 테스트 393건을 통과했다. 로그인·OAuth·인증 복원·세션·제한 및 탈퇴 대기 처리, 헤더와 접근 필터의 단건 조회를 확인했다. 계정 ID 없이 인증 복원을 요청하면 Mapper를 호출하거나 세션을 만들지 않는 사례를 추가했다. 계정 API 테스트는 실제 `CustomUserDetailsService`를 사용해 기존 로그인·로그아웃·세션 단언을 유지한다. 집중 실행 XML은 `build/phase06-r5-after/focused`에 있다.
+* *계약 및 모듈 경계.* `OpenApiMappingContractTest`에서 REST 233개 연산, HTTP 매핑 735개, STOMP 매핑 9개를 기존 기준과 대조했다. `ModuleBoundaryTest`에서 신규 위반이 0건이고 제거된 6건 외의 예외가 기준과 일치함을 확인했다.
+* *전체 회귀 1회.* `--offline --no-daemon test`에서 Java 8,796건 중 8,656건 통과, 고정 실패 135건, 기존 Wikimedia 간헐 실패 1건, 닉네임 추천 실패 1건, 건너뜀 3건을 확인했다. 실행 목록을 R4와 대조한 결과 인증 복원 사례 1건이 추가됐다. 전체 XML은 `build/phase06-r5-after/test-results/test`, 기준선 비교 출력은 `build/phase06-r5-baseline.log`에 있다.
+* *기준선 차이 조사.* `compare-phase06-tests.ps1`은 닉네임 추천 테스트 1건을 원장 밖 실패로 보고했다. `UserApiControllerNicknameTest.anotherNumberOfTheSameWordsIsStillAllowed`는 무작위 추천 400회 안에 특정 단어 조합이 관측돼야 통과한다. 인증을 거치지 않는 이 단위 테스트만 별도로 실행해 R4와 R5 양쪽 빌드에서 같은 단언 실패를 재현했다. 해당 테스트와 추천 컨트롤러의 바이너리도 두 빌드에서 일치했다. 기준선 비교의 종료 코드는 1이고 R5에 기인한 회귀는 확인되지 않았다. 원장과 비교 스크립트를 유지했다. 재현 결과는 `build/phase06-r5-nickname-probe.log`에 있다.
+* *미검증.* 실제 OAuth 공급자의 인가 코드 교환, 실제 브라우저 세션과 쿠키 동작, 운영 DB의 계정 변경이 실제 동시 요청에 반영되는 시점은 모의·격리 검증 범위 밖이다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -306,7 +339,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | WithdrawalPendingController의 대기 계정 조회만 이동
 | WithdrawalGraceServiceTest, WithdrawalPendingAccountFilterTest. 기한 경계와 조회 시 파기 미호출
 
-| R5
+| link:#phase06-r5[R5]
 | R3,R4
 | 높음
 | 분석 §4의 전역 모델·로그인·OAuth·인증 복원·제한 필터 각 1개씩 계정 조회 경계로 연결

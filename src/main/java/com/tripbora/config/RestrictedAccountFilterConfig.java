@@ -1,7 +1,7 @@
 package com.tripbora.config;
 
-import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.RestrictedAccountFilter;
+import com.tripbora.service.user.CustomUserDetailsService;
 import com.tripbora.service.user.UserSanctionService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,8 +14,8 @@ import org.springframework.context.annotation.Configuration;
 public class RestrictedAccountFilterConfig {
 
     @Bean
-    public RestrictedAccountFilter restrictedAccountFilter(UserMapper userMapper,
+    public RestrictedAccountFilter restrictedAccountFilter(CustomUserDetailsService accounts,
                                                            UserSanctionService userSanctionService) {
-        return new RestrictedAccountFilter(userMapper, userSanctionService);
+        return new RestrictedAccountFilter(accounts, userSanctionService);
     }
 }

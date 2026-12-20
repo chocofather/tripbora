@@ -28,6 +28,16 @@ public class CustomUserDetailsService implements UserDetailsService {
         this.userSanctionService = userSanctionService;
     }
 
+    /** 로그인 후처리와 요청 접근 판정에서 현재 계정 상태만 읽는다. */
+    public UserStatus findCurrentAccountStatus(Long userId) {
+        return userMapper.findStatusById(userId);
+    }
+
+    /** OAuth 인증과 세션 복원에 필요한 기존 계정 레코드를 읽는다. */
+    public User findAccountForAuthentication(Long userId) {
+        return userMapper.findById(userId);
+    }
+
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         final String normalizedEmail;

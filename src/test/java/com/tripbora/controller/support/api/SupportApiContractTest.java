@@ -37,6 +37,7 @@ import com.tripbora.service.inquiry.InquiryService;
 import com.tripbora.service.notice.NoticeLocalizationService;
 import com.tripbora.service.notice.NoticeService;
 import com.tripbora.service.post.PostContentSanitizer;
+import com.tripbora.service.user.CustomUserDetailsService;
 import com.tripbora.service.user.MissingEmailRegistrationService;
 import com.tripbora.service.user.UserSanctionService;
 import com.tripbora.service.user.WithdrawalGraceService;
@@ -75,7 +76,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest({PublicSupportApiController.class, MemberInquiryApiController.class, AdminSupportApiController.class})
 @Import({SecurityConfig.class, I18nConfig.class, SupportApiRequest.class, InquiryService.class, NoticeService.class,
         NoticeLocalizationService.class, PostContentSanitizer.class, FaqService.class, FaqCategoryService.class,
-        FaqLocalizationService.class, FaqCategoryLocalizationService.class, RestrictedAccountFilterConfig.class,
+        FaqLocalizationService.class, FaqCategoryLocalizationService.class, CustomUserDetailsService.class,
+        RestrictedAccountFilterConfig.class,
         WithdrawalPendingAccountFilterConfig.class, MissingEmailAccountFilterConfig.class})
 class SupportApiContractTest {
     private static final long ADMIN = 7L;

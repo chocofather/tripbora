@@ -26,6 +26,11 @@ public class PublicProfileService {
 
     private final UserMapper userMapper;
 
+    /** 공통 헤더가 사용하는 프로필 사진 필드만 조회한다. */
+    public String findHeaderProfileImage(Long userId) {
+        return userMapper.findProfileImageById(userId);
+    }
+
     @Transactional(readOnly = true)
     public PublicUserProfileDto getPublicProfile(Long userId) {
         PublicUserProfileDto profile = userId == null ? null : userMapper.findPublicProfileById(userId);

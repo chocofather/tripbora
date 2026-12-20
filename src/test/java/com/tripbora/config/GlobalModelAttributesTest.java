@@ -3,6 +3,7 @@ package com.tripbora.config;
 import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.repository.user.UserMapper;
+import com.tripbora.service.user.PublicProfileService;
 import com.tripbora.security.CustomUserDetails;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,7 +32,7 @@ class GlobalModelAttributesTest {
         when(userMapper.findProfileImageById(7L)).thenReturn("/uploads/member.png");
         ExtendedModelMap model = new ExtendedModelMap();
 
-        new GlobalModelAttributes(userMapper).addCommonAttributes(
+        new GlobalModelAttributes(new PublicProfileService(userMapper)).addCommonAttributes(
                 model, authentication(authenticatedUser));
 
         assertThat(model.get("isLoggedIn")).isEqualTo(true);
@@ -48,7 +49,7 @@ class GlobalModelAttributesTest {
         when(userMapper.findProfileImageById(7L)).thenReturn("/uploads/member.png");
         ExtendedModelMap model = new ExtendedModelMap();
 
-        new GlobalModelAttributes(userMapper).addCommonAttributes(
+        new GlobalModelAttributes(new PublicProfileService(userMapper)).addCommonAttributes(
                 model, authentication(authenticatedUser));
 
         verify(userMapper, never()).findById(7L);
@@ -60,7 +61,7 @@ class GlobalModelAttributesTest {
         when(userMapper.findProfileImageById(77L)).thenReturn(null);
         ExtendedModelMap model = new ExtendedModelMap();
 
-        new GlobalModelAttributes(userMapper).addCommonAttributes(
+        new GlobalModelAttributes(new PublicProfileService(userMapper)).addCommonAttributes(
                 model, authentication(authenticatedUser));
 
         assertThat(model).doesNotContainKey("hasLocalPassword");
@@ -74,7 +75,7 @@ class GlobalModelAttributesTest {
                 "key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
         ExtendedModelMap model = new ExtendedModelMap();
 
-        new GlobalModelAttributes(userMapper).addCommonAttributes(model, anonymous);
+        new GlobalModelAttributes(new PublicProfileService(userMapper)).addCommonAttributes(model, anonymous);
 
         assertThat(model.get("isLoggedIn")).isEqualTo(false);
         assertThat(model).doesNotContainKey("currentUserProfileImage");
@@ -88,7 +89,7 @@ class GlobalModelAttributesTest {
                 "member", "password", AuthorityUtils.createAuthorityList("ROLE_USER"));
         ExtendedModelMap model = new ExtendedModelMap();
 
-        new GlobalModelAttributes(userMapper).addCommonAttributes(model, authentication);
+        new GlobalModelAttributes(new PublicProfileService(userMapper)).addCommonAttributes(model, authentication);
 
         assertThat(model.get("isLoggedIn")).isEqualTo(false);
         assertThat(model).doesNotContainKey("currentUserProfileImage");

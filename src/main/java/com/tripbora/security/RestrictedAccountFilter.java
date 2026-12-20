@@ -1,7 +1,7 @@
 package com.tripbora.security;
 
 import com.tripbora.model.UserStatus;
-import com.tripbora.repository.user.UserMapper;
+import com.tripbora.service.user.CustomUserDetailsService;
 import com.tripbora.service.user.UserSanctionService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -39,12 +39,12 @@ public class RestrictedAccountFilter extends OncePerRequestFilter {
             "/error"
     );
 
-    private final UserMapper userMapper;
+    private final CustomUserDetailsService accounts;
     private final UserSanctionService userSanctionService;
 
-    public RestrictedAccountFilter(UserMapper userMapper,
+    public RestrictedAccountFilter(CustomUserDetailsService accounts,
                                    UserSanctionService userSanctionService) {
-        this.userMapper = userMapper;
+        this.accounts = accounts;
         this.userSanctionService = userSanctionService;
     }
 
@@ -103,7 +103,7 @@ public class RestrictedAccountFilter extends OncePerRequestFilter {
      * 요청이 끝나면 함께 사라진다({@link AccountStatusRequestScope}).
      */
     private UserStatus readStatus(HttpServletRequest request, Long userId) {
-        UserStatus status = userMapper.findStatusById(userId);
+        UserStatus status = accounts.findCurrentAccountStatus(userId);
         AccountStatusRequestScope.remember(request, userId, status);
         return status;
     }

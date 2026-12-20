@@ -2,8 +2,8 @@ package com.tripbora.config;
 
 import com.tripbora.model.User;
 import com.tripbora.model.UserStatus;
-import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
+import com.tripbora.service.user.CustomUserDetailsService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -16,18 +16,18 @@ import org.springframework.stereotype.Component;
 @Component
 public class TripBoraAuthenticationRestorer {
 
-    private final UserMapper userMapper;
+    private final CustomUserDetailsService accounts;
     private final SecurityContextRepository securityContextRepository =
             new HttpSessionSecurityContextRepository();
 
-    public TripBoraAuthenticationRestorer(UserMapper userMapper) {
-        this.userMapper = userMapper;
+    public TripBoraAuthenticationRestorer(CustomUserDetailsService accounts) {
+        this.accounts = accounts;
     }
 
     public boolean restore(HttpServletRequest request,
                            HttpServletResponse response,
                            Long userId) {
-        User user = userId == null ? null : userMapper.findById(userId);
+        User user = userId == null ? null : accounts.findAccountForAuthentication(userId);
         if (user == null || user.getId() == null || user.getUserRole() == null
                 || (user.getStatus() != UserStatus.ACTIVE
                 && user.getStatus() != UserStatus.RESTRICTED)) {

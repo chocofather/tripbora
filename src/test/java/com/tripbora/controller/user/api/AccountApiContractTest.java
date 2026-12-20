@@ -34,7 +34,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -60,7 +59,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest({AccountAccessApiController.class, MemberProfileApiController.class, MemberAccountApiController.class})
 @Import({SecurityConfig.class, I18nConfig.class, AccountApiInput.class, AccountReauthenticationService.class,
-        CustomLoginSuccessHandler.class, CustomLogoutSuccessHandler.class, RestrictedAccountFilterConfig.class,
+        CustomLoginSuccessHandler.class, CustomLogoutSuccessHandler.class, CustomUserDetailsService.class,
+        RestrictedAccountFilterConfig.class,
         WithdrawalPendingAccountFilterConfig.class, MissingEmailAccountFilterConfig.class})
 class AccountApiContractTest {
     private static final long MEMBER = 7L;
@@ -74,7 +74,6 @@ class AccountApiContractTest {
     @Autowired AccountReauthenticationService reauthentication;
     @Autowired PasswordEncoder passwordEncoder;
     @MockitoBean UserMapper statusMapper;
-    @MockitoBean UserDetailsService loginUsers;
     @MockitoBean SignupPolicyService policies;
     @MockitoBean UserService users;
     @MockitoBean AccountAbuseGuard guard;
@@ -100,7 +99,8 @@ class AccountApiContractTest {
     void oldLoginAndLogoutKeepRedirectsAndNewSessionStatusContainsOnlyPublicIdentifier() throws Exception {
         mvc.perform(get(SESSION)).andExpect(status().isOk()).andExpect(jsonPath("$.authenticated").value(false));
         mvc.perform(get(PROFILE)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
-        when(loginUsers.loadUserByUsername(EMAIL)).thenReturn(member(passwordEncoder.encode(FIXTURE)));
+        var loginAccount = memberAccount(passwordEncoder.encode(FIXTURE));
+        when(statusMapper.findForAuthenticationByEmail(EMAIL)).thenReturn(loginAccount);
         MockHttpSession browser = (MockHttpSession) mvc.perform(post("/login").param("email", EMAIL)
                         .param("password", FIXTURE).param("redirect", "/mypage/account").with(csrf()))
                 .andExpect(redirectedUrl("/mypage/account")).andReturn().getRequest().getSession(false);
@@ -315,10 +315,15 @@ class AccountApiContractTest {
     }
 
     private static CustomUserDetails member(String encodedPassword) {
+        return new CustomUserDetails(memberAccount(encodedPassword));
+    }
+
+    private static User memberAccount(String encodedPassword) {
         var user = new User();
         user.setId(MEMBER);
         user.setUserRole(UserRole.USER);
+        user.setStatus(UserStatus.ACTIVE);
         user.setUserPassword(encodedPassword);
-        return new CustomUserDetails(user);
+        return user;
     }
 }

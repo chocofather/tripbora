@@ -4,6 +4,7 @@ import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.UserMapper;
+import com.tripbora.service.user.CustomUserDetailsService;
 import com.tripbora.service.user.UserSanctionService;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
@@ -39,7 +40,8 @@ class RestrictedAccountFilterTest {
 
     @BeforeEach
     void setUp() {
-        filter = new RestrictedAccountFilter(userMapper, userSanctionService);
+        filter = new RestrictedAccountFilter(
+                new CustomUserDetailsService(userMapper, userSanctionService), userSanctionService);
     }
 
     @AfterEach

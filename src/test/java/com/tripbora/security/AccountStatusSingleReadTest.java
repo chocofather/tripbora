@@ -4,6 +4,7 @@ import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.UserMapper;
+import com.tripbora.service.user.CustomUserDetailsService;
 import com.tripbora.service.user.UserSanctionService;
 import com.tripbora.service.user.WithdrawalGraceService;
 import com.tripbora.service.user.WithdrawalGraceService.Outcome;
@@ -54,7 +55,8 @@ class AccountStatusSingleReadTest {
 
     @BeforeEach
     void setUp() {
-        restrictedFilter = new RestrictedAccountFilter(userMapper, userSanctionService);
+        restrictedFilter = new RestrictedAccountFilter(
+                new CustomUserDetailsService(userMapper, userSanctionService), userSanctionService);
         withdrawalFilter = new WithdrawalPendingAccountFilter(withdrawalGraceService);
     }
 

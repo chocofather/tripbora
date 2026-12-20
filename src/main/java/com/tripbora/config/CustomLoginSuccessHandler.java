@@ -3,7 +3,6 @@ package com.tripbora.config;
 import com.tripbora.controller.user.EmailVerificationController;
 import com.tripbora.model.User;
 import com.tripbora.model.UserStatus;
-import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.security.ExpiredWithdrawalResponse;
 import com.tripbora.security.LoginFormState;
@@ -11,6 +10,7 @@ import com.tripbora.security.LoginThrottle;
 import com.tripbora.security.MissingEmailAccountFilter;
 import com.tripbora.security.RestrictedAccountFilter;
 import com.tripbora.security.WithdrawalPendingAccountFilter;
+import com.tripbora.service.user.CustomUserDetailsService;
 import com.tripbora.service.user.MissingEmailRegistrationService;
 import com.tripbora.service.user.EmailPolicy;
 import com.tripbora.service.user.SocialLoginLinkService;
@@ -41,7 +41,7 @@ public class CustomLoginSuccessHandler implements AuthenticationSuccessHandler {
     /** 이메일 인증 대기 계정이 자격증명만 맞혔을 때 가는 화면. */
     static final String VERIFY_WAITING_PATH = "/users/register/verify-waiting";
 
-    private final UserMapper userMapper;
+    private final CustomUserDetailsService accounts;
     private final LoginThrottle loginThrottle;
     private final WithdrawalGraceService withdrawalGraceService;
     private final SocialLoginLinkService socialLoginLinkService;
@@ -51,12 +51,12 @@ public class CustomLoginSuccessHandler implements AuthenticationSuccessHandler {
             new HttpSessionSecurityContextRepository();
 
     @Autowired
-    public CustomLoginSuccessHandler(UserMapper userMapper,
+    public CustomLoginSuccessHandler(CustomUserDetailsService accounts,
                                      LoginThrottle loginThrottle,
                                      WithdrawalGraceService withdrawalGraceService,
                                      SocialLoginLinkService socialLoginLinkService,
                                      MissingEmailRegistrationService missingEmailRegistrationService) {
-        this.userMapper = userMapper;
+        this.accounts = accounts;
         this.loginThrottle = loginThrottle;
         this.withdrawalGraceService = withdrawalGraceService;
         this.socialLoginLinkService = socialLoginLinkService;
@@ -93,7 +93,7 @@ public class CustomLoginSuccessHandler implements AuthenticationSuccessHandler {
                 socialLoginLinkService.completeAfterLogin(request.getSession(), userId);
 
         // 2) 상태 격리 화면은 저장된 요청보다 우선한다. 인증은 됐지만 서비스 이용 권한은 아니다.
-        UserStatus status = userMapper.findStatusById(userId);
+        UserStatus status = accounts.findCurrentAccountStatus(userId);
         if (status == UserStatus.INACTIVE) {
             // 자격증명은 맞지만 아직 이메일 인증 전이다. 로그인 상태로 두지 않고 인증만 비운 뒤
             // 대기 화면으로 보낸다. 오타를 낸 사람은 거기서 이메일을 고칠 수 있다.
@@ -159,7 +159,7 @@ public class CustomLoginSuccessHandler implements AuthenticationSuccessHandler {
     private void sendToVerificationWaiting(HttpServletRequest request,
                                            HttpServletResponse response,
                                            Long userId) throws IOException {
-        User user = userMapper.findById(userId);
+        User user = accounts.findAccountForAuthentication(userId);
         String pendingEmail = user == null ? null : user.getUserEmail();
         request.getSession().removeAttribute("userId");
         SecurityContext emptyContext = SecurityContextHolder.createEmptyContext();

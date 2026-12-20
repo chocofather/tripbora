@@ -9,11 +9,13 @@ import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.security.LoginFormState;
 import com.tripbora.security.LoginThrottle;
+import com.tripbora.service.user.CustomUserDetailsService;
 import com.tripbora.service.user.MissingEmailRegistrationService;
 import com.tripbora.service.user.SocialAccountService;
 import com.tripbora.service.user.SocialEmailAccountResolver;
 import com.tripbora.service.user.SocialConnectionResult;
 import com.tripbora.service.user.SocialLoginLinkService;
+import com.tripbora.service.user.UserSanctionService;
 import com.tripbora.service.user.WithdrawalGraceService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +44,8 @@ class CustomLoginSuccessHandlerTest {
     @Mock
     private UserMapper userMapper;
     @Mock
+    private UserSanctionService userSanctionService;
+    @Mock
     private LoginThrottle loginThrottle;
     @Mock
     private WithdrawalGraceService withdrawalGraceService;
@@ -53,7 +57,8 @@ class CustomLoginSuccessHandlerTest {
     @BeforeEach
     void setUp() {
         handler = new CustomLoginSuccessHandler(
-                userMapper, loginThrottle, withdrawalGraceService,
+                new CustomUserDetailsService(userMapper, userSanctionService),
+                loginThrottle, withdrawalGraceService,
                         socialLoginLinkService(),
                         missingEmailRegistrationService());
     }

@@ -18,6 +18,7 @@ import com.tripbora.security.LoginThrottle;
 import com.tripbora.service.user.MissingEmailRegistrationService;
 import com.tripbora.service.user.EmailCorrectionService;
 import com.tripbora.service.user.SocialAccountService;
+import com.tripbora.service.user.CustomUserDetailsService;
 import com.tripbora.service.user.SocialConnectionResult;
 import com.tripbora.service.user.SocialEmailAccountResolver;
 import com.tripbora.service.user.SocialWithdrawalException;
@@ -92,14 +93,16 @@ class SocialOAuth2LoginSuccessHandlerTest {
     private EmailCorrectionService emailCorrectionService;
 
     private SocialOAuth2LoginSuccessHandler handler;
+    private CustomUserDetailsService accounts;
 
     @BeforeEach
     void setUp() {
+        accounts = new CustomUserDetailsService(userMapper, userSanctionService);
         handler = new SocialOAuth2LoginSuccessHandler(
                 socialAccountService,
-                userMapper,
+                accounts,
                 userSanctionService,
-                new CustomLoginSuccessHandler(userMapper, new LoginThrottle(),
+                new CustomLoginSuccessHandler(accounts, new LoginThrottle(),
                         withdrawalGraceService,
                         socialLoginLinkService(),
                         missingEmailRegistrationService()),
@@ -956,9 +959,9 @@ class SocialOAuth2LoginSuccessHandlerTest {
     private SocialOAuth2LoginSuccessHandler withdrawalHandler() {
         return new SocialOAuth2LoginSuccessHandler(
                 socialAccountService,
-                userMapper,
+                accounts,
                 userSanctionService,
-                new CustomLoginSuccessHandler(userMapper, new LoginThrottle(),
+                new CustomLoginSuccessHandler(accounts, new LoginThrottle(),
                         withdrawalGraceService,
                         socialLoginLinkService(),
                         missingEmailRegistrationService()),

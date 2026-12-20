@@ -34,6 +34,7 @@ import com.tripbora.service.recommend.PopularRecommendService;
 import com.tripbora.service.search.GlobalSearchServiceImpl;
 import com.tripbora.service.travelinfo.FestivalDetailService;
 import com.tripbora.service.travelinfo.TravelInfoService;
+import com.tripbora.service.user.CustomUserDetailsService;
 import com.tripbora.service.user.MissingEmailRegistrationService;
 import com.tripbora.service.user.UserSanctionService;
 import com.tripbora.service.user.WithdrawalGraceService;
@@ -72,7 +73,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(DiscoveryApiController.class)
 @Import({SecurityConfig.class, I18nConfig.class, HomeDiscoveryService.class, GlobalSearchServiceImpl.class,
-        RestrictedAccountFilterConfig.class, WithdrawalPendingAccountFilterConfig.class,
+        CustomUserDetailsService.class, RestrictedAccountFilterConfig.class, WithdrawalPendingAccountFilterConfig.class,
         MissingEmailAccountFilterConfig.class})
 class DiscoveryApiTest {
     private static final long MEMBER = 7L;

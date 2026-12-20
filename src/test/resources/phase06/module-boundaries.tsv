@@ -246,12 +246,6 @@ direction	service.user.AccountPurgeTransactionService	repository.diary.DiaryMapp
 direction	service.user.SocialSignupAuthenticationService	config.CustomLoginSuccessHandler
 direction	service.user.UserService	security.AccountAbuseGuard
 direction	service.user.UserService	security.AccountAbuseGuard$RecoveryEmailKind
-persistence	config.CustomLoginSuccessHandler	repository.user.UserMapper
-persistence	config.GlobalModelAttributes	repository.user.UserMapper
-persistence	config.RestrictedAccountFilterConfig	repository.user.UserMapper
-persistence	config.SocialOAuth2LoginSuccessHandler	repository.user.UserMapper
-persistence	config.TripBoraAuthenticationRestorer	repository.user.UserMapper
-persistence	security.RestrictedAccountFilter	repository.user.UserMapper
 persistence	service.bookmark.ContentBookmarkService	repository.course.CourseMapper
 persistence	service.bookmark.ContentBookmarkService	repository.travelinfo.TravelInfoMapper
 persistence	service.comment.CommentLikeService	repository.destination.DestinationMapper

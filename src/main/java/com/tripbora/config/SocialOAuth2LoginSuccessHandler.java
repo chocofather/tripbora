@@ -12,8 +12,8 @@ import com.tripbora.model.SocialProvider;
 import com.tripbora.model.User;
 import com.tripbora.model.UserStatus;
 import com.tripbora.controller.user.EmailVerificationController;
-import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
+import com.tripbora.service.user.CustomUserDetailsService;
 import com.tripbora.service.user.SocialAccountService;
 import com.tripbora.service.user.SocialConnectionResult;
 import com.tripbora.service.user.EmailCorrectionService;
@@ -73,7 +73,7 @@ public class SocialOAuth2LoginSuccessHandler implements AuthenticationSuccessHan
             VERIFY_WAITING_REDIRECT + "?emailCorrectionFailed=true";
 
     private final SocialAccountService socialAccountService;
-    private final UserMapper userMapper;
+    private final CustomUserDetailsService accounts;
     private final UserSanctionService userSanctionService;
     private final CustomLoginSuccessHandler customLoginSuccessHandler;
     private final WithdrawalGraceService withdrawalGraceService;
@@ -88,7 +88,7 @@ public class SocialOAuth2LoginSuccessHandler implements AuthenticationSuccessHan
     @Autowired
     public SocialOAuth2LoginSuccessHandler(
             SocialAccountService socialAccountService,
-            UserMapper userMapper,
+            CustomUserDetailsService accounts,
             UserSanctionService userSanctionService,
             CustomLoginSuccessHandler customLoginSuccessHandler,
             WithdrawalGraceService withdrawalGraceService,
@@ -98,7 +98,7 @@ public class SocialOAuth2LoginSuccessHandler implements AuthenticationSuccessHan
             SocialEmailAccountResolver socialEmailAccountResolver,
             EmailCorrectionService emailCorrectionService) {
         this.socialAccountService = socialAccountService;
-        this.userMapper = userMapper;
+        this.accounts = accounts;
         this.userSanctionService = userSanctionService;
         this.customLoginSuccessHandler = customLoginSuccessHandler;
         this.withdrawalGraceService = withdrawalGraceService;
@@ -111,13 +111,13 @@ public class SocialOAuth2LoginSuccessHandler implements AuthenticationSuccessHan
 
     SocialOAuth2LoginSuccessHandler(
             SocialAccountService socialAccountService,
-            UserMapper userMapper,
+            CustomUserDetailsService accounts,
             UserSanctionService userSanctionService,
             CustomLoginSuccessHandler customLoginSuccessHandler,
             WithdrawalGraceService withdrawalGraceService,
             SocialEmailAccountResolver socialEmailAccountResolver,
             EmailCorrectionService emailCorrectionService) {
-        this(socialAccountService, userMapper, userSanctionService,
+        this(socialAccountService, accounts, userSanctionService,
                 customLoginSuccessHandler, withdrawalGraceService, null, null, null,
                 socialEmailAccountResolver, emailCorrectionService);
     }
@@ -490,7 +490,7 @@ public class SocialOAuth2LoginSuccessHandler implements AuthenticationSuccessHan
                                        SocialIdentity identity,
                                        SocialAccount socialAccount) throws IOException {
         Long userId = socialAccount.getUserId();
-        User user = userId == null ? null : userMapper.findById(userId);
+        User user = userId == null ? null : accounts.findAccountForAuthentication(userId);
 
         // 이메일 인증을 아직 마치지 않은 소셜 가입 계정. 새 가입 화면을 다시 띄우거나
         // 새 users 를 만들지 않고, 일반 회원가입과 같은 인증 대기 화면으로 보낸다.

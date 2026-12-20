@@ -29,6 +29,7 @@ import com.tripbora.service.board.BoardService;
 import com.tripbora.service.bookmark.MyPageBookmarkService;
 import com.tripbora.service.comment.MyPageCommentService;
 import com.tripbora.service.course.CourseService;
+import com.tripbora.service.user.CustomUserDetailsService;
 import com.tripbora.service.user.MissingEmailRegistrationService;
 import com.tripbora.service.user.UserSanctionService;
 import com.tripbora.service.user.WithdrawalGraceService;
@@ -75,7 +76,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** 실제 보안 필터를 사용하면서 코스와 계정 서비스는 고립시킨다. */
 @WebMvcTest(controllers = MemberCourseController.class, properties = "seo.site-base-url=https://catalog.example.test")
-@Import({SecurityConfig.class, I18nConfig.class, RestrictedAccountFilterConfig.class,
+@Import({SecurityConfig.class, I18nConfig.class, CustomUserDetailsService.class, RestrictedAccountFilterConfig.class,
         WithdrawalPendingAccountFilterConfig.class, MissingEmailAccountFilterConfig.class})
 class MemberCourseApiTest {
     private static final long COURSE_ID = 9_007_199_254_740_993L;

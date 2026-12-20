@@ -7,6 +7,8 @@ import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.security.LoginThrottle;
+import com.tripbora.service.user.CustomUserDetailsService;
+import com.tripbora.service.user.UserSanctionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -26,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(LoginController.class)
-@Import({SecurityConfig.class, CustomLoginSuccessHandler.class})
+@Import({SecurityConfig.class, CustomLoginSuccessHandler.class, CustomUserDetailsService.class})
 class FontResourceSecurityTest {
 
     private static final String FONT_URL = "/fonts/SpoqaHanSansNeo-Regular.woff2";
@@ -39,6 +41,9 @@ class FontResourceSecurityTest {
 
     @MockitoBean
     private UserMapper userMapper;
+
+    @MockitoBean
+    private UserSanctionService userSanctionService;
 
     @MockitoBean
     private CustomLogoutSuccessHandler customLogoutSuccessHandler;

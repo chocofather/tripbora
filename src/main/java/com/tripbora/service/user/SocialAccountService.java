@@ -2,6 +2,8 @@ package com.tripbora.service.user;
 
 import com.tripbora.model.SocialAccount;
 import com.tripbora.model.SocialProvider;
+import com.tripbora.model.User;
+import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.SocialAccountMapper;
 import com.tripbora.repository.user.UserMapper;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,18 @@ public class SocialAccountService {
 
     public int connect(SocialAccount socialAccount) {
         return socialAccountMapper.insert(socialAccount);
+    }
+
+    /** 기존 회원 연결을 확인할 때 대상 계정의 상태와 인증된 이메일이 여전히 일치하는지 확인한다. */
+    public boolean canConfirmExistingMemberLink(Long targetUserId, String expectedEmail) {
+        User target = userMapper.findById(targetUserId);
+        return target != null
+                && target.getId() != null
+                && target.getUserRole() != null
+                && (target.getStatus() == UserStatus.ACTIVE
+                    || target.getStatus() == UserStatus.RESTRICTED)
+                && expectedEmail != null
+                && expectedEmail.equals(target.getUserEmail());
     }
 
     public SocialConnectionResult connectToUser(Long userId,

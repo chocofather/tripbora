@@ -2,9 +2,6 @@ package com.tripbora.controller.user;
 
 import com.tripbora.model.PendingSocialLink;
 import com.tripbora.model.SocialProvider;
-import com.tripbora.model.User;
-import com.tripbora.model.UserStatus;
-import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.user.EmailPolicy;
 import com.tripbora.service.user.SocialAccountService;
@@ -47,7 +44,6 @@ public class SocialLinkController {
 
     private final SocialAccountService socialAccountService;
     private final SocialSignupAuthenticationService authenticationService;
-    private final UserMapper userMapper;
     private final MessageSource messageSource;
 
     @GetMapping("/social-link")
@@ -85,7 +81,7 @@ public class SocialLinkController {
         }
 
         // 확인 화면을 열어 둔 사이 대상 계정이 바뀌었을 수 있다. 지금 상태를 다시 본다.
-        if (!isStillLinkable(pending)) {
+        if (!socialAccountService.canConfirmExistingMemberLink(pending.targetUserId(), pending.email())) {
             clearPending(session);
             return FAILED_REDIRECT;
         }
@@ -120,21 +116,6 @@ public class SocialLinkController {
     public String cancelLink(HttpSession session) {
         clearPending(session);
         return CANCELLED_REDIRECT;
-    }
-
-    /**
-     * 연결 대상은 여전히 그 이메일을 가진, 로그인 가능한 회원이어야 한다.
-     * 탈퇴·파기·이메일 변경으로 조건이 깨졌으면 연결하지 않는다.
-     */
-    private boolean isStillLinkable(PendingSocialLink pending) {
-        User target = userMapper.findById(pending.targetUserId());
-        return target != null
-                && target.getId() != null
-                && target.getUserRole() != null
-                && (target.getStatus() == UserStatus.ACTIVE
-                    || target.getStatus() == UserStatus.RESTRICTED)
-                && pending.email() != null
-                && pending.email().equals(target.getUserEmail());
     }
 
     /** 계정 열거에 쓰이지 않도록 provider 이름과 가려진 이메일만 내려준다. */

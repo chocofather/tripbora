@@ -2,11 +2,14 @@ package com.tripbora.config;
 
 import com.tripbora.security.AccountAbuseGuard;
 import com.tripbora.controller.user.LoginController;
+import com.tripbora.controller.user.SocialLinkController;
 import com.tripbora.controller.user.SocialSignupController;
+import com.tripbora.model.PendingSocialLink;
 import com.tripbora.model.PendingSocialSignup;
 import com.tripbora.model.PendingSocialWithdrawal;
 import com.tripbora.model.SocialProvider;
 import com.tripbora.repository.user.UserMapper;
+import com.tripbora.service.user.SocialAccountService;
 import com.tripbora.service.user.SocialEmailAccountResolver;
 import com.tripbora.service.user.SocialLoginLinkService;
 import com.tripbora.service.user.SocialSignupAuthenticationService;
@@ -40,6 +43,7 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -48,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({LoginController.class, SocialSignupController.class})
+@WebMvcTest({LoginController.class, SocialSignupController.class, SocialLinkController.class})
 @Import(SecurityConfig.class)
 @ImportAutoConfiguration(OAuth2ClientAutoConfiguration.class)
 @TestPropertySource(properties = {
@@ -61,12 +65,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.security.oauth2.client.registration.kakao.authorization-grant-type=authorization_code",
         "spring.security.oauth2.client.registration.kakao.redirect-uri={baseUrl}/login/oauth2/code/{registrationId}",
         "spring.security.oauth2.client.registration.kakao.scope=openid",
-        "spring.security.oauth2.client.registration.kakao.provider=kakao",
-        "spring.security.oauth2.client.provider.kakao.authorization-uri=https://kauth.kakao.com/oauth/authorize",
-        "spring.security.oauth2.client.provider.kakao.token-uri=https://kauth.kakao.com/oauth/token",
-        "spring.security.oauth2.client.provider.kakao.jwk-set-uri=https://kauth.kakao.com/.well-known/jwks.json",
-        "spring.security.oauth2.client.provider.kakao.user-info-uri=https://kapi.kakao.com/v1/oidc/userinfo",
-        "spring.security.oauth2.client.provider.kakao.user-name-attribute=sub",
+        // 운영 issuer를 상속하면 등록 정보 준비 중 실제 OIDC discovery가 실행된다.
+        "spring.security.oauth2.client.registration.kakao.provider=kakao-fixture",
+        "spring.security.oauth2.client.provider.kakao-fixture.authorization-uri=https://kauth.kakao.com/oauth/authorize",
+        "spring.security.oauth2.client.provider.kakao-fixture.token-uri=https://kauth.kakao.com/oauth/token",
+        "spring.security.oauth2.client.provider.kakao-fixture.jwk-set-uri=https://kauth.kakao.com/.well-known/jwks.json",
+        "spring.security.oauth2.client.provider.kakao-fixture.user-info-uri=https://kapi.kakao.com/v1/oidc/userinfo",
+        "spring.security.oauth2.client.provider.kakao-fixture.user-name-attribute=sub",
         "spring.security.oauth2.client.registration.naver.client-id=test-naver-client",
         "spring.security.oauth2.client.registration.naver.client-secret=test-naver-secret",
         "spring.security.oauth2.client.registration.naver.client-authentication-method=client_secret_post",
@@ -106,6 +111,29 @@ class GoogleOAuthSecurityTest {
     private SocialEmailAccountResolver socialEmailAccountResolver;
     @MockitoBean
     private SocialLoginLinkService socialLoginLinkService;
+    @MockitoBean
+    private SocialAccountService socialAccountService;
+
+    @Test
+    void existingMemberLinkConfirmationAndCancellationRequireCsrf() throws Exception {
+        Instant now = Instant.now();
+        var pending = new PendingSocialLink("link-flow", SocialProvider.GOOGLE, "google-sub",
+                "member@example.com", 17L, now, now.plusSeconds(600));
+        var session = new MockHttpSession();
+        session.setAttribute(PendingSocialLink.SESSION_ATTRIBUTE, pending);
+
+        mockMvc.perform(post("/social-link").session(session).param("flowId", pending.flowId()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/social-link/cancel").session(session))
+                .andExpect(status().isForbidden());
+        assertThat(session.getAttribute(PendingSocialLink.SESSION_ATTRIBUTE)).isSameAs(pending);
+        verifyNoInteractions(socialAccountService, socialSignupAuthenticationService);
+
+        mockMvc.perform(post("/social-link/cancel").session(session).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?socialLinkCancelled=true"));
+        assertThat(session.getAttribute(PendingSocialLink.SESSION_ATTRIBUTE)).isNull();
+    }
 
     @Test
     void googleAuthorizationEntryUsesSpringSecurityStateNonceAndDefaultCallback()

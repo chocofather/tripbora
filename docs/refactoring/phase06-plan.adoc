@@ -4,7 +4,7 @@
 
 link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase05-completion.adoc[Phase 05 완료 보고서] · link:phase05-baseline-failures.adoc[기준선 실패 원장]
 
-사용자가 승인한 구현 범위는 B0–B2, 공개 코스의 C1–C3, 관리자 리뷰 사진의 R1, 마이페이지 표시 조회의 R2다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
+사용자가 승인한 구현 범위는 B0–B2, 공개 코스의 C1–C3, 관리자 리뷰 사진의 R1, 계정 조회 경계의 R2–R3다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
 
 [[phase06-b0-b2]]
 == B0–B2 실행 기록
@@ -71,6 +71,17 @@ link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_
 * *검증 범위.* Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Gradle 8.13에서 §2의 DB 연결 불가 설정과 Flyway·스케줄 비활성화를 적용했다. 표시용 조회 위임을 검증하는 집중 테스트를 실행 범위로 삼았다. 실제 DB 드라이버에서의 읽기 전용 트랜잭션과 실제 브라우저에서의 표시 확인은 미검증 항목이다.
 * *집중 검증.* `--offline --no-daemon compileJava test`에 14개 클래스 필터를 적용했다. 컴파일이 통과했고, 136건 중 135건이 통과했다. 나머지 1건은 S6에 기록된 `MyPageControllerTest.profileFormShowsCurrentValuesAndIncludesCsrf()`이며 테스트 이름, 예외 유형, 첫 프로젝트 프레임이 원장과 일치했다. C3 동일 대상 135건의 상태가 유지됐고 추가한 읽기 전용 트랜잭션 테스트 1건이 통과했다. 로컬·소셜 전용 계정의 모델과 화면, 익명의 계정 서비스 미호출, 별도 관리자 웹 슬라이스와 Spring 전체 컨텍스트 기동을 확인했다. XML은 `build/phase06-r2-after/test-results/test`에 있다.
 * *계약과 경계.* REST 233개 연산, HTTP 매핑 735개, STOMP 매핑 9개가 기준선과 일치했다. 신규 모듈 경계 위반과 신규 집중 회귀는 각각 0건이다. 영속성 접근 예외는 55행에서 54행으로 줄었고 `git diff --check`를 통과했다.
+
+[[phase06-r3]]
+== R3 OAuth 연결 확인의 계정 판정
+
+* *선행과 의존성.* R2 완료 후 기준 커밋 `66c07f3a`에서 `SocialLinkController` → `UserMapper.findById` 직접 참조를 제거했다. R2와 같은 조회 위임 방식으로 연결 업무를 이미 담당하던 `SocialAccountService`에 판정을 둔다. 서비스는 같은 Mapper에 대상 ID를 전달해 회원 ID·역할 유무, `ACTIVE`·`RESTRICTED`, 기존 이메일과 인증 이메일의 일치를 판정하고 boolean을 반환한다. link:../../src/main/java/com/tripbora/service/user/SocialAccountService.java[소셜 계정 서비스]
+* *보안 경계.* 대상 판정 조건과 POST 흐름을 기준 커밋과 대조했다. 컨트롤러가 세션에서 Google 연결 문맥을 읽고 만료와 `flowId`를 검증한 뒤 서비스를 호출한다. 연결 저장, 중복 소유권 처리, pending 세션 정리와 리다이렉트, 세션 ID 교체와 인증 컨텍스트 저장, CSRF 규칙을 보존했다. 대상 조회 실패는 기존대로 저장 시도 전에 전파된다. 연결·해제의 쓰기 경계와 SQL은 그대로 사용하며, 비밀번호 로그인 뒤 연결을 완료하는 `SocialLoginLinkService`의 `ACTIVE` 및 삭제 시각 조건도 유지한다.
+* *검증 환경.* Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Gradle 8.13에서 §2의 DB 연결 불가 설정과 Flyway·스케줄 비활성화를 적용했다. Kakao 웹 테스트는 앱 issuer를 상속하지 않는 명시적 등록 정보로 인가 리다이렉트의 URL을 검사한다. 공급자 해제 요청은 기존 모의 HTTP 응답으로 검증하고, 검증 JVM의 외부 HTTP(S) 프록시는 접속을 받지 않는 루프백 포트로 설정했다. 첫 집중 실행에서 다른 웹 슬라이스의 Kakao discovery도 이 설정에 의해 차단됐다. 검증 JVM 전체에 명시적 등록 정보를 적용한 뒤 집중 테스트를 재실행했다.
+* *집중 검증.* `--offline --no-daemon compileJava test`에서 컴파일과 22개 클래스 286건이 통과했다. C3·R2의 같은 대상 281건과 R3 추가 5건을 확인했다. 로그인 주체와 세션 ID 갱신, 허용·거절 계정 상태, 이메일 불일치, 만료·flowId, 중복 연결, 조회·저장·인증 실패 시 분기, 확인·취소의 CSRF와 pending 정리, 기존 연결 해제 및 마이페이지·회원 API를 검증했다. 집중 XML은 `build/phase06-r3-after/focused`에 있다.
+* *계약과 경계.* REST 233개 연산, HTTP 매핑 735개, STOMP 매핑 9개가 기준선과 일치했다. 신규 모듈 경계 위반은 0건이며 영속성 접근 예외는 54행에서 53행으로 줄었다. 매핑과 실패 원장은 기존 내용을 사용했고 `git diff --check`를 통과했다.
+* *전체 회귀 1회.* `--offline --no-daemon test`에서 Java 8,792건 중 8,653건 통과, 고정 실패 135건, 기존 Wikimedia 간헐 실패 1건, 건너뜀 3건이다. C3의 8,778건에 R1 8건, R2 1건, R3 5건을 더한 식별자와 일치했다. Gradle 종료 코드 1은 기존 실패에 해당한다. `compare-phase06-tests.ps1`은 실패·건너뜀 원장 비교를 통과했고 신규 실패와 기존 실패 서명의 변경은 0건이다. 전체 XML은 `build/phase06-r3-after/test-results/test`에 있다.
+* *미검증.* 실제 공급자의 인가 코드·토큰·사용자 정보 교환과 연동 해제, 실제 브라우저의 OAuth 왕복과 세션 동작, 실제 DB에서의 연결·해제 및 동시 요청 결과를 미검증으로 기록한다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -262,7 +273,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | MyPageModelAttributes의 로컬 비밀번호 여부만 기존 서비스로 연결
 | MyPageAccountServiceTest, MyPageAccountControllerTest와 S6. 소셜 전용·로컬·익명 및 readOnly 개시 영향
 
-| R3
+| link:#phase06-r3[R3]
 | R2
 | 높음
 | SocialLinkController의 연결 대상 판정만 identity로 이동

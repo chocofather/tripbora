@@ -1,9 +1,9 @@
 package com.tripbora.course.application;
 
+import com.tripbora.course.persistence.CourseCatalogMapper;
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseCatalogPage;
 import com.tripbora.dto.CourseCatalogRegionDto;
-import com.tripbora.repository.course.CourseCatalogMapper;
 import com.tripbora.service.course.CourseCardDisplayLabels;
 import com.tripbora.service.course.CourseThemeService;
 import com.tripbora.service.destination.DestinationImageService;

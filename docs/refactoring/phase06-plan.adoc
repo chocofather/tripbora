@@ -4,7 +4,7 @@
 
 link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase05-completion.adoc[Phase 05 완료 보고서] · link:phase05-baseline-failures.adoc[기준선 실패 원장]
 
-사용자가 승인한 구현 범위는 B0–B2와 공개 코스 목록의 C1이다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
+사용자가 승인한 구현 범위는 B0–B2와 공개 코스 목록의 C1–C2다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
 
 [[phase06-b0-b2]]
 == B0–B2 실행 기록
@@ -29,6 +29,15 @@ link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_
 * *조회 동등성.* 트랜잭션 선언과 조회 메서드 본문을 기준 커밋과 대조했다. Spring 전체 컨텍스트 테스트에서 서비스 주입과 기존 Mapper XML 로딩을 확인했다. Mapper 계약과 서비스·MVC 렌더링·REST 테스트에서 공개 범위 필터, 정렬·페이지 보정, 빈 결과, 다국어·테마·지역 표시, 대체 이미지와 변형금지 플래그를 확인했다. 공개 상세·관리자 API의 응답과 권한 검증도 통과했다.
 * *전체 회귀.* 8,777건 중 8,639건 통과, 고정 실패 135건, 건너뜀 3건이다. 기존 Wikimedia 간헐 실패는 이번 실행에서 관측되지 않았다. Gradle 종료 코드 1은 고정 실패에 해당하며, 기존 `compare-phase06-tests.ps1`은 고정 실패·건너뜀의 원장 대조를 통과했다. 신규 회귀는 0건이다. B2 XML과 전체 테스트 식별자를 추가 대조했다. 실행마다 달라지는 `SocialSignupServiceTest`의 파라미터 표시명 16개는 `createdAt`과 `expiresAt` 시각만 정규화해 같은 케이스로 확인했다. 전체 8,777건의 식별자가 일치했고 결과 상태가 달라진 케이스는 기존 Wikimedia 간헐 실패 1건의 통과였다.
 * *미검증.* 실제 DB의 조회 결과는 승인된 격리 DEV에서 `/courses`와 `/api/v1/courses`의 대표 필터·정렬·페이지를 대조한다. 실제 브라우저의 화면·세션·STOMP 연결은 Phase 08의 연동 검증에 포함한다.
+
+[[phase06-c2]]
+== C2 공개 코스 목록 Mapper 실행 기록
+
+* *의존성 차이.* 기준 커밋 `17c9136e`에서 `course.application.CourseCatalogService`는 `repository.course.CourseCatalogMapper`를 사용했다. C2는 이 Mapper를 `course.persistence`로 옮겨 목록의 애플리케이션과 영속성 코드를 `course` 아래에 둔다. 웹 진입점은 C1의 목록 서비스를 통해 조회한다. link:../../src/main/java/com/tripbora/course/persistence/CourseCatalogMapper.java[CourseCatalogMapper.java]
+* *MyBatis 등록.* 기존 `com.tripbora.repository` 스캔에 `com.tripbora.course.persistence`를 추가하고, 같은 `SqlSessionFactory`가 읽는 link:../../src/main/resources/mapper/CourseCatalogMapper.xml[CourseCatalogMapper.xml]의 namespace를 맞췄다. XML 파일 위치와 statement ID 4개, 파라미터, 결과 타입, SQL 본문은 기준 커밋과 일치한다. `CourseMapper.CourseRepresentativeImage`와 `CourseMapper.CourseRegionPaths`는 기존 namespace에서 재사용한다.
+* *집중 검증.* `--offline --no-daemon compileJava test`에 C1과 같은 16개 클래스 필터를 적용했다. 변경 전 111건, 변경 후 112건이 모두 통과했다. 추가한 Mapper 등록 테스트에서 기존 XML 전체 로딩, `courseCatalogMapper` 빈 1개, 새 namespace의 statement 4개, 중복 및 이전 namespace statement 0개를 확인했다. 기존 Mapper 계약 테스트는 교차 include와 공개 필터, 정렬·페이지 SQL을 검증했고, Spring 전체 컨텍스트에서 목록 서비스 주입을 확인했다.
+* *계약과 경계.* OpenAPI 233개 연산, 기존 MVC를 포함한 HTTP 매핑 표현 735개, STOMP 매핑 9개가 B0–B2 기준선과 일치했다. B2의 기존 모듈 경계 예외와 일치했고 신규 위반은 0건이다. 집중 검증의 신규 실패는 0건이며 XML은 `build/phase06-c2-before/test-results/test`, `build/phase06-c2-after/test-results/test`에 있다.
+* *검증 범위.* Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Gradle 8.13에서 §2의 DB 연결 불가 설정을 사용했다. 전체 회귀는 C3 완료 시 C2와 함께 실행한다. 이번 변경에서 인증·보안 설정과 `@Transactional(readOnly = true)` 조회 경계는 그대로다. 실제 DB 응답과 브라우저·세션·STOMP 실연동은 C1의 미검증 항목을 따른다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -185,7 +194,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | `CourseCatalogService.browse`와 필요한 내부 조회 타입만 `course.application`에 둔다. MVC·REST import, 상수 소비자를 함께 조정한다. Mapper 경로 유지
 | CourseCatalogServiceTest, PublicCourseCatalogApiTest, CourseCatalogControllerTest, CourseCatalogRenderingTest. 빈 결과·끝 페이지·언어·테마·대체 이미지·변형금지 비교
 
-| C2
+| link:#phase06-c2[C2]
 | C1
 | 중간
 | `CourseCatalogMapper` 하나만 `course.persistence`로 이동할 때 scan·namespace·XML 참조를 한 단위로 갱신

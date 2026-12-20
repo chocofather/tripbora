@@ -1,11 +1,11 @@
 package com.tripbora.service.course;
 
 import com.tripbora.course.application.CourseCatalogService;
+import com.tripbora.course.persistence.CourseCatalogMapper;
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseCatalogCountryDto;
 import com.tripbora.dto.CourseCatalogRegionDto;
 import com.tripbora.dto.CourseThemeDto;
-import com.tripbora.repository.course.CourseCatalogMapper;
 import com.tripbora.service.destination.DestinationImageService;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;

@@ -1,4 +1,4 @@
-package com.tripbora.repository.course;
+package com.tripbora.course.persistence;
 
 import com.tripbora.dto.CourseCardDto;
 import com.tripbora.dto.CourseCatalogCountryDto;
@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
+/** 공개 코스 목록의 페이지와 카드 메타데이터를 조회한다. */
 @Mapper
 public interface CourseCatalogMapper {
     int countCourses(@Param("kind") String kind, @Param("countryId") Long countryId,

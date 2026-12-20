@@ -1,17 +1,40 @@
 package com.tripbora.repository;
 
+import com.tripbora.config.MyBatisConfig;
+import com.tripbora.course.persistence.CourseCatalogMapper;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.session.Configuration;
+import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
+import javax.sql.DataSource;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 class CourseCatalogMapperContractTest {
+    @Test
+    void productionScanRegistersOneCatalogMapperWithAllXmlStatements() {
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.registerBean(DataSource.class, () -> mock(DataSource.class));
+            context.register(MyBatisConfig.class);
+            context.refresh();
+
+            assertThat(context.getBeansOfType(CourseCatalogMapper.class)).containsOnlyKeys("courseCatalogMapper");
+            var statements = context.getBean(SqlSessionFactory.class).getConfiguration().getMappedStatementNames();
+            String namespace = CourseCatalogMapper.class.getName() + ".";
+            assertThat(statements.stream().filter(name -> name.startsWith(namespace)))
+                    .containsExactlyInAnyOrder(namespace + "countCourses", namespace + "findCourses",
+                            namespace + "findCountriesByCourseIds", namespace + "findRegionsByCourseIds");
+            assertThat(statements).noneMatch(name -> name.startsWith("com.tripbora.repository.course.CourseCatalogMapper."));
+        }
+    }
+
     @Test
     void countAndPageShareVisibilityAndIndependentMembershipFilters() throws Exception {
         for (String id : List.of("countCourses", "findCourses")) {
@@ -74,7 +97,7 @@ class CourseCatalogMapperContractTest {
     }
 
     private String sql(String id, Map<String, Object> overrides) throws Exception {
-        return statementSql("com.tripbora.repository.course.CourseCatalogMapper." + id, overrides);
+        return statementSql(CourseCatalogMapper.class.getName() + "." + id, overrides);
     }
 
     @Test

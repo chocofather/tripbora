@@ -11,7 +11,7 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import javax.sql.DataSource;
 
 @Configuration
-@MapperScan("com.tripbora.repository")
+@MapperScan({"com.tripbora.repository", "com.tripbora.course.persistence"})
 public class MyBatisConfig {
 
     @Bean

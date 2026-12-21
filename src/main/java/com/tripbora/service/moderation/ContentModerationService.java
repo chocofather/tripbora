@@ -2,13 +2,12 @@ package com.tripbora.service.moderation;
 
 import com.tripbora.dto.ContentModerationForm;
 import com.tripbora.dto.ModeratedContentDto;
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.ContentModeration;
 import com.tripbora.model.ModerationStatus;
 import com.tripbora.model.ModerationTargetType;
-import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.repository.moderation.ContentModerationMapper;
-import com.tripbora.repository.user.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,7 +32,7 @@ public class ContentModerationService {
     private static final int MAX_REASON_LENGTH = 500;
 
     private final ContentModerationMapper contentModerationMapper;
-    private final UserMapper userMapper;
+    private final CommunityActorLookup actors;
 
     @Transactional(readOnly = true)
     public ContentModeration getActiveModeration(ModerationTargetType targetType, Long targetId) {
@@ -136,8 +135,8 @@ public class ContentModerationService {
         if (adminId == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자만 조치할 수 있습니다.");
         }
-        User admin = userMapper.findById(adminId);
-        if (admin == null || admin.getUserRole() != UserRole.ADMIN) {
+        var admin = actors.findAccess(adminId);
+        if (admin == null || admin.role() != UserRole.ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자만 조치할 수 있습니다.");
         }
     }

@@ -4,7 +4,6 @@ import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.AdminDestinationDataStatusCounts;
 import com.tripbora.dto.AdminDestinationListItemDto;
 import com.tripbora.dto.DestinationDetailDto;
-import com.tripbora.dto.DestinationDto;
 import com.tripbora.dto.DestinationForm;
 import com.tripbora.dto.DestinationTranslationForm;
 import com.tripbora.model.BookmarkTargetType;
@@ -581,115 +580,11 @@ public class DestinationService {
         return targetIds.size();
     }
 
-    public List<DestinationDto> convertToDtoWithBookmark(List<Destination> destinations, Long userId) {
-        return convertToDtoWithBookmark(destinations, userId, null, Map.of());
-    }
-
-    public List<DestinationDto> convertToLocalizedDtoWithBookmark(
-            List<Destination> destinations,
-            Long userId,
-            SupportedLanguage requestedLanguage,
-            Map<Long, String> localizedRegionNames) {
-        List<Destination> available = destinations == null ? List.of() : destinations;
-        List<Long> destinationIds = available.stream()
-                .map(Destination::getId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-        List<DestinationTranslation> translations = destinationIds.isEmpty()
-                ? List.of()
-                : destinationMapper.findTranslationsByDestinationIds(destinationIds);
-        Map<Long, List<DestinationTranslation>> translationsByDestinationId =
-                orderedTranslations(translations).stream()
-                        .filter(translation -> translation.getDestinationId() != null)
-                        .collect(Collectors.groupingBy(
-                                DestinationTranslation::getDestinationId,
-                                LinkedHashMap::new,
-                                Collectors.toList()));
-
-        return convertToDtoWithBookmark(available, userId,
-                requestedLanguage == null ? SupportedLanguage.KOREAN : requestedLanguage,
-                localizedRegionNames == null ? Map.of() : localizedRegionNames,
-                translationsByDestinationId);
-    }
-
     public Map<Long, DestinationTranslation> resolveLocalizedContentByDestinationIds(
             Collection<Long> destinationIds,
             SupportedLanguage requestedLanguage) {
         return destinationLocalizationService.resolveLocalizedContentByDestinationIds(
                 destinationIds, requestedLanguage);
-    }
-
-    private List<DestinationDto> convertToDtoWithBookmark(
-            List<Destination> destinations,
-            Long userId,
-            SupportedLanguage requestedLanguage,
-            Map<Long, String> localizedRegionNames) {
-        return convertToDtoWithBookmark(destinations, userId, requestedLanguage,
-                localizedRegionNames, Map.of());
-    }
-
-    private List<DestinationDto> convertToDtoWithBookmark(
-            List<Destination> destinations,
-            Long userId,
-            SupportedLanguage requestedLanguage,
-            Map<Long, String> localizedRegionNames,
-            Map<Long, List<DestinationTranslation>> translationsByDestinationId) {
-        List<Destination> available = destinations == null ? List.of() : destinations;
-        // 현재 페이지에 표시하는 여행지만 북마크 상태와 댓글 수를 읽는다.
-        List<Long> ids = available.stream()
-                .map(Destination::getId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-        Set<Long> bookmarkedIds = (userId != null && !ids.isEmpty())
-                ? bookmarkMapper.findBookmarkedTargetIds(userId, "DESTINATION", ids)
-                : Collections.emptySet();
-
-        // 여행지별 댓글 수를 한 번에 조회
-        Map<Long, Integer> commentCountMap = destinationCommentService.countCommentsByDestinationIds(ids);
-
-        return available.stream()
-                .map(dest -> {
-                    List<DestinationTranslation> translations =
-                            translationsByDestinationId.getOrDefault(dest.getId(), List.of());
-                    DestinationTranslation requested = requestedLanguage == null
-                            ? null
-                            : translationFor(translations, requestedLanguage.getLanguageTag());
-                    DestinationTranslation korean = requestedLanguage == null
-                            ? null
-                            : translationFor(translations,
-                            SupportedLanguage.KOREAN.getLanguageTag());
-                    DestinationDto dto = new DestinationDto();
-                    dto.setId(dest.getId());
-                    dto.setName(requestedLanguage == null
-                            ? dest.getName()
-                            : localizedField(DestinationTranslation::getName,
-                            requested, korean, translations, dest.getName()));
-                    dto.setThumbnailPath(dest.getThumbnailPath());
-                    dto.setCardPositionX(dest.getCardPositionX());
-                    dto.setCardPositionY(dest.getCardPositionY());
-                    dto.setRegionName(localizedRegionNames.getOrDefault(
-                            dest.getRegionId(), dest.getRegionName()));
-                    dto.setShortDescription(requestedLanguage == null
-                            ? dest.getShortDescription()
-                            : localizedField(DestinationTranslation::getShortDescription,
-                            requested, korean, translations, dest.getShortDescription()));
-                    dto.setBookmarked(bookmarkedIds.contains(dest.getId()));
-
-                    dto.setCommentCount(commentCountMap.getOrDefault(dest.getId(), 0));
-                    return dto;
-                })
-                .collect(Collectors.toList());
-    }
-
-    private String localizedField(Function<DestinationTranslation, String> field,
-                                  DestinationTranslation requested,
-                                  DestinationTranslation korean,
-                                  List<DestinationTranslation> ordered,
-                                  String baseValue) {
-        String localized = localizedField(field, requested, korean, ordered);
-        return localized == null ? baseValue : localized;
     }
 
     /**

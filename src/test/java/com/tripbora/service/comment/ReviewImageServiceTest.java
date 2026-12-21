@@ -1,5 +1,6 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationComment;
 import com.tripbora.model.DestinationCommentImage;
@@ -187,7 +188,7 @@ class ReviewImageServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ReviewImageService(images, comments, users, files);
+        service = new ReviewImageService(images, comments, new CommunityActorLookup(users), files);
         comment = new DestinationComment();
         comment.setId(20L);
         comment.setUserId(7L);
@@ -353,6 +354,23 @@ class ReviewImageServiceTest {
         TransactionSynchronizationManager.getSynchronizations()
                 .forEach(callback -> callback.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
         verify(files, never()).deleteCommentFile(anyString());
+    }
+
+    @Test
+    void restrictedAdministratorCannotReviewOrLockPhoto() {
+        User admin = new User();
+        admin.setUserRole(UserRole.ADMIN);
+        admin.setStatus(UserStatus.RESTRICTED);
+        when(users.findById(99L)).thenReturn(admin);
+
+        assertThatThrownBy(() -> service.review(30L, 99L, "APPROVE", null))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error -> {
+                    assertThat(error.getStatusCode().value()).isEqualTo(403);
+                    assertThat(error.getReason()).isEqualTo("관리자만 심사할 수 있습니다.");
+                });
+        verify(users).findById(99L);
+        verifyNoMoreInteractions(users);
+        verifyNoInteractions(images, comments, files);
     }
 
     @Test

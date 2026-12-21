@@ -2,10 +2,10 @@ package com.tripbora.service.comment;
 
 import com.tripbora.dto.ReviewImageDto;
 import com.tripbora.dto.ReviewImageAdminDto;
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.*;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
-import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.service.policy.GalleryConsentService;
 import com.tripbora.service.translation.LocalContentLanguageDetector;
@@ -30,7 +30,7 @@ public class ReviewImageService {
     private static final Set<String> STATUSES = Set.of("NONE", "PENDING", "APPROVED", "REJECTED", "REVOKED");
     private final DestinationCommentImageMapper images;
     private final DestinationCommentMapper comments;
-    private final UserMapper users;
+    private final CommunityActorLookup actors;
     private final FileUploadService files;
     private GalleryConsentService galleryConsentService;
 
@@ -204,8 +204,8 @@ public class ReviewImageService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void review(Long imageId, Long adminId, String action, String reason) {
-        User admin = adminId == null ? null : users.findById(adminId);
-        if (admin == null || admin.getUserRole() != UserRole.ADMIN || admin.getStatus() != UserStatus.ACTIVE)
+        var admin = adminId == null ? null : actors.findAccess(adminId);
+        if (admin == null || admin.role() != UserRole.ADMIN || admin.status() != UserStatus.ACTIVE)
             throw error(HttpStatus.FORBIDDEN, "관리자만 심사할 수 있습니다.");
         DestinationCommentImage located = images.findById(imageId);
         if (located == null) throw error(HttpStatus.NOT_FOUND, "사진을 찾을 수 없습니다.");

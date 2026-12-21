@@ -1,4 +1,4 @@
-package com.tripbora.controller.destination;
+package com.tripbora.web.destination;
 
 import java.util.ArrayList;
 import java.util.List;

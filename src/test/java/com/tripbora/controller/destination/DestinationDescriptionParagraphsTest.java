@@ -9,6 +9,8 @@ import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationService;
+import com.tripbora.web.destination.DestinationCardQuery;
+import com.tripbora.web.destination.DestinationController;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,7 @@ class DestinationDescriptionParagraphsTest {
 
     @Mock
     private DestinationService destinationService;
+    @Mock private DestinationCardQuery cardQuery;
     @Mock
     private DestinationImageService destinationImageService;
     @Mock
@@ -51,7 +54,7 @@ class DestinationDescriptionParagraphsTest {
         controller = new DestinationController(destinationService, destinationImageService,
                 countryCategoryService, destinationCommentService, referenceNameLocalizationService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty());
+                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty(), cardQuery);
 
         CountryCategory region = new CountryCategory();
         region.setId(10L);
@@ -60,7 +63,7 @@ class DestinationDescriptionParagraphsTest {
         when(countryCategoryService.getById(10L)).thenReturn(region);
         when(countryCategoryService.getDomesticRootIds()).thenReturn(List.of(10L));
         when(destinationService.getSimilarDestinations(7L, 4)).thenReturn(List.of());
-        when(destinationService.convertToDtoWithBookmark(List.of(), null)).thenReturn(List.of());
+        when(cardQuery.convertToDtoWithBookmark(List.of(), null)).thenReturn(List.of());
     }
 
     @AfterEach

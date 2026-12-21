@@ -1,4 +1,4 @@
-package com.tripbora.controller.destination;
+package com.tripbora.web.destination;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.DestinationDetailDto;
@@ -15,7 +15,6 @@ import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationService;
-import com.tripbora.service.destination.DestinationGalleryService;
 import com.tripbora.service.file.DestinationCardThumbnailService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -60,6 +59,7 @@ public class DestinationController {
     private final ReferenceNameLocalizationService referenceNameLocalizationService;
     private final DestinationCardThumbnailService cardThumbnailService;
     private final DestinationGalleryService destinationGalleryService;
+    private final DestinationCardQuery cardQuery;
 
     // 공통 리스트: type=domestic or overseas, region(도시, 국가 등) id
     @GetMapping("/destinations")
@@ -361,7 +361,7 @@ public class DestinationController {
         model.addAttribute("commentCount", commentCount);
 
         List<Destination> similarEntities = destinationService.getSimilarDestinations(id, 4);
-        List<DestinationDto> similarDtos = destinationService.convertToDtoWithBookmark(similarEntities, userId);
+        List<DestinationDto> similarDtos = cardQuery.convertToDtoWithBookmark(similarEntities, userId);
         destinationImageService.markNoDerivatives(similarDtos, DestinationDto::getThumbnailPath,
                 DestinationDto::setImageNoDerivatives);
         model.addAttribute("similarDestinations", similarDtos);
@@ -741,7 +741,7 @@ public class DestinationController {
 
     private DestinationCards cards() {
         return new DestinationCards(destinationService, countryCategoryService, referenceNameLocalizationService,
-                destinationImageService, cardThumbnailService);
+                destinationImageService, cardThumbnailService, cardQuery);
     }
 
     private static void addPagination(Model model, int page, int totalPages, Long regionId) {

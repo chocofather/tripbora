@@ -1,4 +1,4 @@
-package com.tripbora.controller.destination;
+package com.tripbora.web.destination;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.DestinationDto;
@@ -27,6 +27,7 @@ final class DestinationCards {
     private final ReferenceNameLocalizationService referenceNameLocalizationService;
     private final DestinationImageService destinationImageService;
     private final DestinationCardThumbnailService cardThumbnailService;
+    private final DestinationCardQuery cardQuery;
 
     record Localization(List<DestinationDto> destinations, Map<Long, String> regionDisplayNames,
                         String selectedRegionName) {}
@@ -105,7 +106,7 @@ final class DestinationCards {
                 : localizedDisplayName(localizedRegionNames,
                 selectedRegionId, selectedRegionBaseName);
         List<DestinationDto> localizedDestinations =
-                destinationService.convertToLocalizedDtoWithBookmark(
+                cardQuery.convertToLocalizedDtoWithBookmark(
                         destinations, userId, requestedLanguage, localizedRegionNames);
         prefixTopRegions(localizedDestinations, destinations, domesticProvinces, localizedRegionNames);
         prefixTopRegions(localizedDestinations, destinations, overseasCountries, localizedRegionNames);

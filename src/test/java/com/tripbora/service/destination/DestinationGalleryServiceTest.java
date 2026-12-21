@@ -1,10 +1,17 @@
 package com.tripbora.service.destination;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.dto.*;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
+import com.tripbora.repository.comment.DestinationCommentMapper;
 import com.tripbora.repository.destination.DestinationMapper;
+import com.tripbora.repository.user.UserMapper;
+import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.translation.LocalContentLanguageDetector;
+import com.tripbora.service.user.WithdrawnMemberName;
+import com.tripbora.web.destination.DestinationGalleryService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
@@ -34,7 +41,11 @@ class DestinationGalleryServiceTest {
 
     @BeforeEach void setup() {
         destinations = mock(DestinationMapper.class); reviews = mock(DestinationCommentImageMapper.class);
-        files = mock(FileUploadService.class); service = new DestinationGalleryService(destinations, reviews, files);
+        files = mock(FileUploadService.class);
+        var reviewService = new DestinationCommentService(destinations, mock(DestinationCommentMapper.class), reviews,
+                new CommunityActorLookup(mock(UserMapper.class)), files,
+                mock(LocalContentLanguageDetector.class), mock(WithdrawnMemberName.class));
+        service = new DestinationGalleryService(new DestinationImageService(destinations, files), reviewService, files);
         when(destinations.isPublicDestination(10L)).thenReturn(true);
         when(files.commentFileExists(anyString())).thenAnswer(call -> ((String) call.getArgument(0)).contains("ok"));
         when(files.destinationFileExists(anyString())).thenAnswer(call -> ((String) call.getArgument(0)).contains("ok"));
@@ -74,6 +85,25 @@ class DestinationGalleryServiceTest {
         photo.setGalleryPriority(id % 4 == 0 ? 1 : null); return photo;
     }
     private List<String> keys(DestinationGalleryPage page) { return page.items().stream().map(DestinationGalleryImage::getGalleryKey).toList(); }
+
+    @Test
+    void mixedPageReadsEachSourceOnceAndChecksOnlyTheCursorBoundaries() {
+        admin.add(administrator(1L, "https://images.example/1"));
+        traveler.add(photo(2L, true));
+
+        var page = service.page(10L, "ALL", null);
+
+        assertThat(keys(page)).containsExactly("admin:1", "review:2");
+        assertThat(page.nextCursor()).isNull();
+        assertThat(page.previousCursor()).isNull();
+        var queries = inOrder(destinations, reviews);
+        queries.verify(destinations).isPublicDestination(10L);
+        queries.verify(destinations).findGalleryCandidates(10L, null, false, 31);
+        queries.verify(reviews).findGalleryCandidates(10L, null, false, 31);
+        queries.verify(reviews).hasGalleryCandidates(eq(10L), argThat(anchor -> anchor.getImageId().equals(2L)), eq(false));
+        queries.verify(destinations).hasGalleryCandidates(eq(10L), argThat(anchor -> anchor.getImageId().equals(1L)), eq(true));
+        verifyNoMoreInteractions(destinations, reviews);
+    }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({"0,0","1,0","0,1","30,0","31,0","30,1","100,100"})

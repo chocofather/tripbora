@@ -9,7 +9,7 @@ link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_
 [[phase06-b0-b2]]
 == B0–B2 실행 기록
 
-* *B0 기준선.* 작업 시작 커밋 `ea9d03d7`에서 Gradle 8.13 `--offline --no-daemon compileJava test`를 실행했다. Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, KST, Git `core.autocrlf=true` 환경이다. DB 연결 불가 설정, Flyway와 스케줄 비활성화를 적용했다. 8,772건 중 8,633건 통과, 고정 실패 135건, 기존 Wikimedia 테스트의 간헐 실패 1건, 건너뜀 3건이다. 고정 실패는 Phase 05 원장과 일치했고, 별도 관측한 Retry-After 차이는 변경 전 코드에서 발생했다. link:phase06-java-failures.tsv[135건과 skip 3건의 원장] · link:../../dev/refactor/compare-phase06-tests.ps1[XML 비교 스크립트]
+* *B0 기준선.* 작업 시작 커밋 `ea9d03d7`에서 Gradle 8.13 `--offline --no-daemon compileJava test`를 실행했다. Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, KST, Git `core.autocrlf=true` 환경이다. DB 연결 불가 설정, Flyway와 스케줄 비활성화를 적용했다. 8,772건 중 8,633건 통과, 고정 실패 135건, 기존 Wikimedia 테스트의 간헐 실패 1건, 건너뜀 3건이다. 고정 실패는 Phase 05 원장과 일치했고, 별도 관측한 Retry-After 차이는 변경 전 코드에서 발생했다. link:phase06-java-failures.tsv[실패 원장] · link:../../dev/refactor/compare-phase06-tests.ps1[XML 비교 스크립트]
 * *B1 계약.* OpenAPI 전체 내용과 233개 연산을 고정했다. 프로덕션 Controller의 Spring HTTP 패턴 735개(v1 표현 244개, 기존 491개)와 STOMP 9개를 기록했다. 경로 정규식, 메서드, 파라미터, 헤더, consumes/produces, 요청 본문 필수 여부, 응답 유형과 선언 상태를 대조한다. 기존 MockMvc의 세션·역할·CSRF·오류·응답 검사와 MVC 리다이렉트·STOMP 주체 테스트를 재사용한다. link:../../src/test/java/com/tripbora/controller/OpenApiMappingContractTest.java[계약 테스트] · link:../../src/test/resources/phase06/spring-mappings.tsv[매핑 기준선]
 * *B2 모듈 경계.* 컴파일된 타입 경계에서 방향 위반 153행, 영속성 접근 56행, 웹 어댑터 접근 21행, 순환에 속한 모듈 방향 93행을 기존 예외로 기록했다. 행 하나는 규칙별 기록이므로 같은 타입 쌍이 두 규칙에 잡힐 수 있다. 분석 문서의 49개는 서비스 필드에 한정한 별도 집계다. 정당한 조회·같은 도메인 영속성은 통과하고, 외부 Mapper와 내부 구현 접근·새 순환 방향은 실패하는 것을 테스트했다. link:../../src/test/java/com/tripbora/architecture/ModuleBoundaryTest.java[모듈 테스트] · link:../../src/test/resources/phase06/module-boundaries.tsv[기존 예외]
 * *집중 검증.* 컴파일과 8개 클래스 55건이 통과했다. 대상은 OpenAPI·모듈 경계, 공개 코스 REST·MVC, 관리자 가져오기·운영, 프록시 리다이렉트, STOMP 인증 주체다. Node v24.19.0에서 Commons 선택기 7건 중 2건 통과, 기존 fixture 오류 5건을 재현했다.
@@ -192,7 +192,48 @@ C3 완료를 선행 조건으로 확인했다. 중간 위험인 기존 구현의
 * `c435ca40`에서 재현한 두 테스트의 이름을 유지하고 `DestinationListCategoryFilterTest`를 보완했다. 레거시 다중값에서 선택한 카테고리가 유효하고 필터 총건수가 0이면 1쪽으로 보정하고 오프셋 0으로 조회하는지 확인한다. 필터 총건수가 13건이면 범위를 넘긴 3쪽 요청을 마지막 2쪽으로 보정하고 오프셋 12로 조회하는지 별도로 확인한다. 두 테스트 모두 실제 페이지 계산에 쓰이는 `countDestinationsByRegionIds`의 응답을 명시한다.
 * 한국어·영어에서 `default`, `latest`, `views`, `bookmarks` 각각의 활성 상태와 `aria-pressed`를 확인한다. `paginationWindows`와 `listRegionId`를 제공한 Thymeleaf fixture에서 데스크톱·모바일의 숫자·처음·이전·다음·마지막 링크가 `/destinations`와 `type`, `region`, `category`, `sort`, `size`, 대상 `page`를 유지하는지 확인한다. 빈 결과에서도 선택 카테고리와 안내 문구를 유지한다.
 * Windows·JDK 17에서 오프라인 Gradle로 `compileJava`와 집중 Java 100건을 통과했다. `DestinationListCategoryFilterTest` 12건과 공개·관리자 여행지 카탈로그 API 각 7건이 포함된다. `OpenApiMappingContractTest`에서 REST 233개, HTTP 매핑 735개, STOMP 매핑 9개를 대조했고 `ModuleBoundaryTest`에서 기존 예외 273건과 신규 위반 0건을 확인했다. 프록시 리다이렉트와 STOMP 인증 주체 테스트도 통과했다. 관련 JavaScript 14건이 통과했으며 AJAX 검증에서 `/destinations/list-fragment` 요청의 쿼리 유지와 주소창 동기화를 확인했다. XML은 `build/phase06-r9-s6-verified/test-results/test`에 있다. 실제 DB와 브라우저 세션을 잇는 검증은 이번 범위 밖이다.
-* 전후 XML과 실패 원장을 대조해 `oneCategoryIsSelectedEvenWhenAnOldMultiValueAddressIsUsed()`와 `theFragmentKeepsTheSelectionInPagingLinksAndShowsAnEmptyState()`가 동일한 테스트 키로 실패에서 통과로 바뀐 것을 확인했다. `phase06-java-failures.tsv`의 두 항목은 전체 Java 재실행과 별도 승인 후 갱신할 대상이다. R9의 S6 선행 조건을 충족했으며 R9 구현은 별도 착수 승인 대상이다.
+* 전후 XML과 실패 원장을 대조해 `oneCategoryIsSelectedEvenWhenAnOldMultiValueAddressIsUsed()`와 `theFragmentKeepsTheSelectionInPagingLinksAndShowsAnEmptyState()`가 동일한 테스트 키로 실패에서 통과로 바뀐 것을 확인했다. R9의 S6 선행 조건을 충족했다. 두 항목의 원장 반영은 link:#phase06-s6-ledger-update[누적 검증 후 원장 갱신]에 기록했다.
+
+[[phase06-r9]]
+== R9 여행지 목록 카드와 갤러리 조회 조합 · 2026-12-21
+
+* *범위.* 기준 커밋 `7535b7c4`의 깨끗한 작업 트리에서 R1·R6 및 S6 선행 조건을 확인하고 높은 위험의 R9를 진행했다. 카탈로그는 여행지·번역·관리자 이미지, 커뮤니티는 북마크·댓글 수·리뷰 이미지를 소유한다. MVC·REST 및 갤러리 HTTP 진입점과 보조 타입은 두 소유자의 조회를 조합하는 `web.destination`에 둔다.
+* *목록과 유사 여행지 카드.* 이전에는 `DestinationService`가 목록 번역, 북마크 Mapper, 댓글 수 서비스를 호출해 카드를 만들었다. 이후 MVC·REST가 `DestinationCardQuery`를 공유하고 기존 `DestinationLocalizationService`, `DestinationBookmarkService`, `DestinationCommentService`에서 값들을 얻는다. 대상 ID를 현재 화면의 순서대로 중복 제거해 목록 번역·회원 북마크·댓글 수를 각각 한 번씩 조회한다. 익명은 북마크 SQL을 실행하지 않고, 빈 목록은 세 SQL 모두 실행하지 않는다. 유사 여행지 카드는 원문과 기존 이미지 판정을 사용한다. 삭제 시 북마크 제거와 댓글 파일 수집·커밋 후 정리는 X1·X2의 경계에 남는다.
+* *갤러리.* 이전에는 `DestinationGalleryService`가 카탈로그와 커뮤니티의 Mapper를 직접 호출했다. 이후 같은 키셋 조합이 `DestinationImageService`에서 공개 여부와 관리자 사진 후보·존재 여부를 읽고, `DestinationCommentService`에서 리뷰 사진 후보·존재 여부를 읽는다. 양쪽 모두 기존 SQL과 인자를 사용한다. 조회 순서, 한 쪽 30개·후보 탐색 상한 300개, 다음·이전 커서, 승인·동의·라이선스·파일 조건을 유지한다. 기존 오프셋 기반 리뷰 갤러리와 삭제용 사진 URL 조회는 각자의 경계를 유지한다.
+* *계약과 경계.* 기존 HTTP 매핑과 접근 규칙, 공개·관리자 API 오류 처리 대상, UI 리소스, Mapper XML 및 트랜잭션 선언을 유지했다. 모듈 검사는 여행지 조회 조합으로 향하는 카탈로그의 역참조를 금지한다. 리뷰 이미지 Mapper의 도메인 외부 직접 참조 1개를 제거했고, 그에 따른 방향·영속성 위반과 웹·카탈로그 순환 두 방향을 포함해 예외 7행을 제거했다. 기존 경계 예외는 273건에서 266건으로 줄었고 신규 위반은 0건이다. 삭제 경로 때문에 `DestinationService`의 `BookmarkMapper`와 `DestinationCommentService` 참조는 남아 있다.
+* *전후 검증.* Windows·JDK 17에서 DB 연결 불가 설정, Flyway·스케줄 비활성화, 외부 공급자 차단을 적용했다. 오프라인 `compileJava`와 집중 Java가 통과했다. 294건 중 292건 통과에서 296건 중 294건 통과로 늘었다. 공통 테스트의 결과는 일치했고 심볼릭 링크 검사 2건은 두 실행에서 모두 건너뛰었다. S6 12건, `DestinationCatalogApiTest` 7건, 공개 여부·카드 배치 조회 순서·갤러리 커서·이미지 조건 검증을 포함한다. REST 233개, HTTP 735개, STOMP 9개 매핑과 모듈 경계 검사를 통과했고 관련 JavaScript 14건 및 `git diff --check`도 통과했다. 전후 XML은 `build/phase06-r9-before/test-results/test`, `build/phase06-r9-after/test-results/test`에 있다.
+* *남은 검증.* 실제 DB와 브라우저 세션을 연결한 검증은 미실행이다. 전체 Java 회귀와 실패 원장 비교는 R10 완료 후 누적 검증으로 남긴다.
+
+[[phase06-r10]]
+== R10 댓글·리뷰·콘텐츠 조치의 행위자 조회 · 2026-12-21
+
+* *범위.* 기준 커밋 `7535b7c4`의 작업 트리에 있던 R9 변경을 포함해 기준선을 잡았다. R1·R5 선행 조건을 확인하고 높은 위험으로 분류된 R10의 행위자 조회만 변경했다.
+* *호출 흐름.* `DestinationCommentService`, `ReviewImageService`, `ReviewGalleryPriorityService`, `ReviewPhotoWorkflowService`, `ContentModerationService`에서 `UserMapper.findById`를 직접 호출하던 경로를 identity의 `CommunityActorLookup`에 연결했다. 조회는 기존 statement를 그대로 사용한다. 역할·상태를 읽는 호출자와 댓글 저장 뒤 작성자 표시 정보를 읽는 호출자의 계약을 나눠 계정 엔티티의 인증정보·연락처를 커뮤니티로 전달하지 않는다.
+* *권한·트랜잭션.* 댓글의 관리자 표시와 삭제 및 콘텐츠 조치는 기존 `ADMIN` 역할 조건을 사용한다. 리뷰 사진 심사·일괄 심사·우선순위는 `ADMIN`과 `ACTIVE`를 모두 확인한다. 각 호출자의 익명·미존재 처리, 작성자·대상 확인, 오류 상태·문구, 입력 검증 순서를 보존했다. 댓글 목록의 회원 조회는 요청당 한 번이며 익명은 조회하지 않는다. 댓글 작성자 정보는 저장 뒤 한 번 읽는다. 일괄 심사 시작 시의 행위자 조회와 개별 심사의 재확인 횟수를 유지한다. 변경 전후 트랜잭션 선언, `READ_COMMITTED`, 잠금·쓰기 호출 순서와 Mapper XML의 일치를 확인했다.
+* *전후 검증.* Windows·JDK 17에서 DB 연결 불가 설정, Flyway·스케줄 비활성화, 외부 공급자 차단을 적용했다. `compileJava`가 통과했고 집중 Java는 전 439건 중 437건 통과에서 후 441건 중 439건 통과로 늘었다. 제한된 관리자의 개별·일괄 심사 요청이 403을 반환하고 사진 조회·잠금·변경을 호출하지 않는 두 테스트가 추가됐다. 공통 테스트의 결과가 모두 일치한다. `ContentModerationMapperContractTest.moderatedRepliesAreNotFilteredOutWhenTheTreeIsBuilt()`의 기존 LF 단언과 Windows CRLF 리소스 간 불일치 1건, 심볼릭 링크 검사 건너뜀 1건은 실패 원장과 일치했다. 전후 XML은 `build/phase06-r10-before/test-results/test`, `build/phase06-r10-after/test-results/test`에 있다.
+* *계약과 경계.* REST 233개, HTTP 735개, STOMP 9개 매핑, 프록시 리다이렉트와 STOMP 인증 주체, S6와 R9 관련 집중 검사, `git diff --check`가 통과했다. `ModuleBoundaryTest`에서 직접 Mapper 접근 예외 5건이 해소돼 R9 이후 266건에서 261건으로 줄었고 신규 위반은 0건이다. 실제 DB·브라우저 세션은 미검증이며, 전체 Java 회귀와 실패 원장 비교는 R9–R10 누적 검증에 남긴다.
+
+[[phase06-r9-r10-cumulative]]
+== R9–R10 누적 검증 · 2026-12-21
+
+* `7535b7c4` 위의 미커밋 작업 트리를 검증했다. 시작 시 수정 42개, 삭제 11개, 미추적 13개, 스테이징 0개였다. R9의 웹 목록·갤러리 조합과 R10의 identity 행위자 조회 5곳을 계획과 대조했다. 이동한 컨트롤러 3곳의 매핑·인증 주체 선언과 갤러리 후보 선택·커서 본문을 대조했다. 변경 전후 Mapper XML, UI 리소스, OpenAPI·매핑 기준 파일과 실패 원장을 비교했다. 검증 작업에서 수정한 추적 파일은 이 계획과 ROADMAP이다.
+* Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Gradle 8.13, `core.autocrlf=true`에서 `--offline --no-daemon compileJava test`를 실행했다. DB 접속 불가 설정과 Flyway·스케줄 비활성화, 외부 프록시 차단, 격리 파일 경로를 사용했다. `compileJava`는 통과했다. 전체 Java 8,812건 중 8,675건 통과, 실패 134건, 건너뜀 3건이다. Gradle 종료 코드는 1이다. B0 XML 8,772건 대비 40건, R6–R8 XML 8,803건 대비 9건이 추가됐다. 이동한 테스트 클래스 2개를 이름으로 대응하고 `SocialSignupServiceTest`의 파라미터 표시명에서 시각만 정규화했다. 두 비교 모두 누락 0건이고 신규 9건(S6 5건, R9 2건, R10 2건)은 모두 통과했다.
+* S6의 두 `DestinationListCategoryFilterTest` 항목은 B0·R6–R8에서 실패했고 이번 전체 회귀에서 같은 키로 통과했다. 기존 Windows LF/CRLF 실패인 `ContentModerationMapperContractTest.moderatedRepliesAreNotFilteredOutWhenTheTreeIsBuilt()`는 R6–R8과 실패 메시지가 일치했다. 두 댓글 스크립트에 대해 메모리에서 줄바꿈만 LF로 바꾸면 기존 문자열 단언이 성립했다. 닉네임 추천과 Wikimedia의 기존 간헐 실패는 이번 전체 회귀에서 재현되지 않았다. 기존 Windows 심볼릭 링크 검사 3건은 건너뛰었다.
+* 실패 134건은 고정 실패 133건과 link:#phase06-destination-export-time-flake[여행지 내보내기의 시각 의존 간헐 실패] 1건이다. 전체 XML과 최초 비교 로그는 `build/phase06-r9-r10-cumulative`에 있다.
+* `OpenApiMappingContractTest`에서 REST 233개(공개 115개, 관리자 118개), HTTP 매핑 735개, STOMP 매핑 9개를 확인했다. `ModuleBoundaryTest`의 예외는 R6–R8의 273건에서 R9 7건과 R10 5건을 제거한 261건이다. 신규 위반은 0건이다.
+* R9–R10은 자동 검증에서 구현에 기인한 신규 회귀가 없어 커밋 가능하다. 실제 DB 잠금·rollback, 브라우저 세션, 파일 저장소의 운영 동작은 이번 검증 범위 밖이다. X1은 최상 위험으로 R9 선행 검증을 충족했고, 현재 코드의 삭제·코스 순번 테스트 8건과 파일 정리 테스트 9건이 통과했다. P3·P4·F2 완료 근거가 없어 X1 착수는 보류한다. 세 선행 작업과 별도 착수 승인 후, 순번 복구 실패 시 DB·파일 보존을 격리 DEV에서도 확인해야 한다.
+
+[[phase06-s6-ledger-update]]
+=== S6 고정 실패 원장 갱신
+
+전체 회귀에서 같은 키로 통과한 `DestinationListCategoryFilterTest.oneCategoryIsSelectedEvenWhenAnOldMultiValueAddressIsUsed()`와 `DestinationListCategoryFilterTest.theFragmentKeepsTheSelectionInPagingLinksAndShowsAnEmptyState()` 두 행을 승인에 따라 link:phase06-java-failures.tsv[고정 실패 원장]에서 제거했다. 고정 실패는 135건에서 133건으로 줄었으며 건너뜀은 3건이다.
+
+기존 R9–R10 전체 XML 8,812건으로 `compare-phase06-tests.ps1`을 재실행했다. 고정 실패 133건의 키·예외 유형·첫 프로젝트 프레임과 건너뜀 3건이 원장과 일치했다. 비교 스크립트는 원장 밖의 여행지 내보내기 실패 한 건을 보고하고 종료 코드 1을 반환했다. 재대조 로그는 `build/phase06-r9-r10-cumulative/baseline-after-s6-update.log`에 있다.
+
+[[phase06-destination-export-time-flake]]
+=== 여행지 내보내기 시각 의존 간헐 실패
+
+`DestinationImportMasterExportServiceTest.exportsNamesCodesAndFieldLimitsWithoutDatabaseIds()`는 직렬화한 JSON에서 금지한 문자열 `:55`가 `generatedAt`의 초와 겹칠 때 실패했다. 캡처한 응답에서 시각만 메모리에서 바꾸면 단언이 성립했다. R6–R8과 테스트·내보내기 서비스·resolver 바이너리의 해시가 일치했고, 같은 빌드의 단독 재실행은 통과했다. 단독 실행 XML은 `build/phase06-r9-r10-cumulative/export-test-replay/test-results`에 있다. 이 사례는 간헐 실패로 별도 추적한다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -220,9 +261,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/compa
 
 기준선 실패가 있으면 Gradle은 종료 코드 1을 반환한다. XML이 생성된 전체 테스트 실행에 비교 스크립트를 사용한다. 출력 위치를 바꿨다면 `-ResultsDirectory`에 해당 XML 디렉터리를 지정한다.
 
-=== Java 135건의 조사 단위
+=== B0 고정 실패 135건의 조사 단위
 
-아래는 원장 기준 상호 배타적인 배정이다. 증상별 교차 집계는 AssertionError 118, AssertionFailedError 5, ArgumentsAreDifferent 1, StringIndexOutOfBoundsException 1, NoSuchFileException 2, FileSystemException 8이다. 예외명만으로 제품 결함 여부를 판정하지 않는다.
+아래는 B0 당시 원장 기준 상호 배타적인 배정이다. 증상별 교차 집계는 AssertionError 118, AssertionFailedError 5, ArgumentsAreDifferent 1, StringIndexOutOfBoundsException 1, NoSuchFileException 2, FileSystemException 8이다. 예외명만으로 제품 결함 여부를 판정하지 않는다. 현재 원장은 link:#phase06-s6-ledger-update[S6 갱신]을 반영해 고정 실패 133건을 관리한다.
 
 [cols="2,4,5",options="header"]
 |===
@@ -420,13 +461,13 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | 콘텐츠 원문 reader와 연결 backfill을 콘텐츠 종류별로 소유자에 귀속
 | CourseTranslationSourceReaderTest 등 원문별 5개 테스트, registry 누락·중복, 비공개 원문·캐시 키·쿼터·실패 복구. backfill 실행 금지
 
-| R9
+| link:#phase06-r9[R9]
 | R1,R6
 | 높음
 | 목록의 북마크·댓글 수 합성과 갤러리 리뷰 조회를 각각 상위 조합으로 분리
 | DestinationCatalogApiTest와 S6. 익명·회원·비공개·커서·페이지 및 배치 호출 수 유지
 
-| R10
+| link:#phase06-r10[R10]
 | R5,R1
 | 높음
 | 댓글·리뷰·콘텐츠 조치의 행위자 조회를 호출자별로 identity 계약에 연결한다.

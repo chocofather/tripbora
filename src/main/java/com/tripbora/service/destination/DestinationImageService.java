@@ -1,5 +1,6 @@
 package com.tripbora.service.destination;
 
+import com.tripbora.dto.DestinationGalleryPosition;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationImageLicenseType;
 import com.tripbora.repository.destination.DestinationMapper;
@@ -250,6 +251,20 @@ public class DestinationImageService {
         saveImages(destId, files, mainIdx, slideIdx,
                 sourceNames, photographers, licenseTypes, licenseDetails, sourceUrls,
                 commonSourceUrls, workPageUrls);
+    }
+
+    /** 공개 갤러리는 관리자 로그인 여부와 관계없이 공개 여행지만 조회한다. */
+    public boolean isPublicGalleryDestination(Long destinationId) {
+        return destinationMapper.isPublicDestination(destinationId);
+    }
+
+    public List<DestinationImage> findGalleryCandidates(
+            Long destinationId, DestinationGalleryPosition anchor, boolean reverse, int limit) {
+        return destinationMapper.findGalleryCandidates(destinationId, anchor, reverse, limit);
+    }
+
+    public boolean hasGalleryCandidates(Long destinationId, DestinationGalleryPosition anchor, boolean reverse) {
+        return destinationMapper.hasGalleryCandidates(destinationId, anchor, reverse);
     }
 
     public List<DestinationImage> getImages(Long destId) {

@@ -1,6 +1,6 @@
 package com.tripbora.config;
 
-import com.tripbora.controller.destination.PublicDestinationCatalogController;
+import com.tripbora.web.destination.PublicDestinationCatalogController;
 import com.tripbora.controller.event.PublicEventApiController;
 import com.tripbora.controller.travelinfo.PublicTravelInfoApiController;
 import com.tripbora.course.api.PublicCourseCatalogController;

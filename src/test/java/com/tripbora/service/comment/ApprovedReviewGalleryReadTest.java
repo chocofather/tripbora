@@ -1,5 +1,6 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.dto.ReviewGalleryPhoto;
 import com.tripbora.repository.comment.*;
 import com.tripbora.repository.destination.DestinationMapper;
@@ -24,7 +25,7 @@ class ApprovedReviewGalleryReadTest {
         images=mock(DestinationCommentImageMapper.class);
         files=new FileUploadService(root.toString());
         service=new DestinationCommentService(mock(DestinationMapper.class),mock(DestinationCommentMapper.class),images,
-                mock(UserMapper.class),files,new LocalContentLanguageDetector(),TestWithdrawnMemberName.real());
+                new CommunityActorLookup(mock(UserMapper.class)),files,new LocalContentLanguageDetector(),TestWithdrawnMemberName.real());
     }
     private ReviewGalleryPhoto photo(long id,String name) {
         var p=new ReviewGalleryPhoto();p.setId(id);p.setCommentId(20L);p.setDestinationId(10L);p.setImageUrl("/uploads/comments/"+name);return p;

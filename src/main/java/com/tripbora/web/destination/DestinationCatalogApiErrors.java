@@ -1,9 +1,8 @@
-package com.tripbora.config;
+package com.tripbora.web.destination;
 
 import com.tripbora.controller.admin.AdminDestinationCatalogController;
 import com.tripbora.controller.admin.AdminDestinationMediaController;
 import com.tripbora.controller.admin.AdminDestinationReferenceController;
-import com.tripbora.controller.destination.PublicDestinationCatalogController;
 import com.tripbora.service.amenity.AmenityValidationException;
 import com.tripbora.service.category.CategoryInUseException;
 import com.tripbora.service.category.CategoryValidationException;

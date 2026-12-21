@@ -1,19 +1,20 @@
 package com.tripbora.service.destination;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.DestinationDto;
 import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationTranslation;
 import com.tripbora.repository.bookmark.BookmarkMapper;
+import com.tripbora.repository.comment.DestinationCommentImageMapper;
+import com.tripbora.repository.comment.DestinationCommentMapper;
 import com.tripbora.repository.destination.DestinationMapper;
-import com.tripbora.service.amenity.AmenityService;
+import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.comment.DestinationCommentService;
-import com.tripbora.service.course.CourseService;
-import com.tripbora.service.info.AccommodationInfoService;
-import com.tripbora.service.info.ActivityInfoService;
-import com.tripbora.service.info.AttractionInfoService;
-import com.tripbora.service.info.RestaurantInfoService;
-import com.tripbora.service.info.ShopInfoService;
+import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.translation.LocalContentLanguageDetector;
+import com.tripbora.service.user.WithdrawnMemberName;
+import com.tripbora.web.destination.DestinationCardQuery;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +26,8 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -34,26 +37,19 @@ import static org.mockito.Mockito.when;
 class DestinationServiceLocalizedListTest {
 
     @Mock private DestinationMapper destinationMapper;
-    @Mock private DestinationImageService destinationImageService;
     @Mock private BookmarkMapper bookmarkMapper;
-    @Mock private AmenityService amenityService;
-    @Mock private DestinationCommentService destinationCommentService;
-    @Mock private CourseService courseService;
-    @Mock private AccommodationInfoService accommodationInfoService;
-    @Mock private AttractionInfoService attractionInfoService;
-    @Mock private RestaurantInfoService restaurantInfoService;
-    @Mock private ActivityInfoService activityInfoService;
-    @Mock private ShopInfoService shopInfoService;
+    @Mock private DestinationCommentMapper commentMapper;
 
-    private DestinationService service;
+    private DestinationLocalizationService localization;
+    private DestinationCardQuery service;
 
     @BeforeEach
     void setUp() {
-        service = new DestinationService(destinationMapper, destinationImageService, bookmarkMapper,
-                amenityService, destinationCommentService, courseService,
-                accommodationInfoService, attractionInfoService, restaurantInfoService,
-                activityInfoService, shopInfoService,
-                new DestinationLocalizationService(destinationMapper));
+        localization = new DestinationLocalizationService(destinationMapper);
+        var comments = new DestinationCommentService(destinationMapper, commentMapper,
+                mock(DestinationCommentImageMapper.class), new CommunityActorLookup(mock(UserMapper.class)),
+                mock(FileUploadService.class), mock(LocalContentLanguageDetector.class), mock(WithdrawnMemberName.class));
+        service = new DestinationCardQuery(localization, new DestinationBookmarkService(bookmarkMapper), comments);
     }
 
     @Test
@@ -70,8 +66,8 @@ class DestinationServiceLocalizedListTest {
         when(bookmarkMapper.findBookmarkedTargetIds(
                 9L, "DESTINATION", List.of(15L, 16L)))
                 .thenReturn(Set.of(15L));
-        when(destinationCommentService.countCommentsByDestinationIds(List.of(15L, 16L)))
-                .thenReturn(Map.of(15L, 4));
+        when(commentMapper.countByDestinationIds(List.of(15L, 16L)))
+                .thenReturn(List.of(Map.of("destination_id", 15L, "cnt", 4L)));
 
         List<DestinationDto> cards = service.convertToLocalizedDtoWithBookmark(
                 List.of(palace, village), 9L, SupportedLanguage.ENGLISH,
@@ -89,10 +85,13 @@ class DestinationServiceLocalizedListTest {
         assertThat(cards.get(1).getCardPositionX()).isEqualTo(50);
         assertThat(cards.get(1).getCardPositionY()).isEqualTo(50);
         assertThat(cards.get(0).getCommentCount()).isEqualTo(4);
-        verify(destinationMapper, times(1))
-                .findTranslationsByDestinationIds(List.of(15L, 16L));
-        verify(bookmarkMapper).findBookmarkedTargetIds(
-                9L, "DESTINATION", List.of(15L, 16L));
+        assertThat(cards.get(1).isBookmarked()).isFalse();
+        assertThat(cards.get(1).getCommentCount()).isZero();
+        var order = inOrder(destinationMapper, bookmarkMapper, commentMapper);
+        order.verify(destinationMapper).findTranslationsByDestinationIds(List.of(15L, 16L));
+        order.verify(bookmarkMapper).findBookmarkedTargetIds(9L, "DESTINATION", List.of(15L, 16L));
+        order.verify(commentMapper).countByDestinationIds(List.of(15L, 16L));
+        order.verifyNoMoreInteractions();
     }
 
     @Test
@@ -100,7 +99,7 @@ class DestinationServiceLocalizedListTest {
         assertThat(service.convertToLocalizedDtoWithBookmark(
                 List.of(), 9L, SupportedLanguage.KOREAN, Map.of())).isEmpty();
 
-        verifyNoInteractions(bookmarkMapper);
+        verifyNoInteractions(destinationMapper, bookmarkMapper, commentMapper);
     }
 
     @Test
@@ -110,9 +109,6 @@ class DestinationServiceLocalizedListTest {
                 .thenReturn(List.of(
                         translation(9L, 15L, "ja", "日本語名", null),
                         translation(5L, 15L, "en", "English name", "English summary")));
-        when(destinationCommentService.countCommentsByDestinationIds(List.of(15L)))
-                .thenReturn(Map.of());
-
         DestinationDto card = service.convertToLocalizedDtoWithBookmark(
                 List.of(palace), null, SupportedLanguage.CHINESE_TRADITIONAL,
                 Map.of()).get(0);
@@ -120,6 +116,23 @@ class DestinationServiceLocalizedListTest {
         assertThat(card.getName()).isEqualTo("English name");
         assertThat(card.getShortDescription()).isEqualTo("English summary");
         assertThat(card.getRegionName()).isEqualTo("종로구");
+        verifyNoInteractions(bookmarkMapper);
+    }
+
+    @Test
+    void anonymousSimilarCardsKeepBaseFieldsAndBatchOnlyComments() {
+        Destination palace = destination(15L, 235L, "기존 이름", "기존 소개");
+        Destination village = destination(16L, 236L, "마을", "마을 소개");
+        when(commentMapper.countByDestinationIds(List.of(15L, 16L)))
+                .thenReturn(List.of(Map.of("destination_id", 15L, "cnt", 4L)));
+
+        var cards = service.convertToDtoWithBookmark(List.of(palace, village, palace), null);
+
+        assertThat(cards).extracting(DestinationDto::getName).containsExactly("기존 이름", "마을", "기존 이름");
+        assertThat(cards).extracting(DestinationDto::getCommentCount).containsExactly(4, 0, 4);
+        assertThat(cards).noneMatch(DestinationDto::isBookmarked);
+        verify(commentMapper, times(1)).countByDestinationIds(List.of(15L, 16L));
+        verifyNoInteractions(destinationMapper, bookmarkMapper);
     }
 
     @Test
@@ -131,7 +144,7 @@ class DestinationServiceLocalizedListTest {
                         translation(3L, 16L, "ko", "창덕궁", "창덕궁 소개")));
 
         Map<Long, DestinationTranslation> localized =
-                service.resolveLocalizedContentByDestinationIds(
+                localization.resolveLocalizedContentByDestinationIds(
                         List.of(15L, 16L), SupportedLanguage.ENGLISH);
 
         assertThat(localized.get(15L).getName()).isEqualTo("Gyeongbokgung Palace");

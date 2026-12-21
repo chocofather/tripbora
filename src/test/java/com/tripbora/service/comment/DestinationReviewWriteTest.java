@@ -1,5 +1,6 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.*;
 import com.tripbora.repository.comment.*;
 import com.tripbora.repository.destination.DestinationMapper;
@@ -36,9 +37,9 @@ class DestinationReviewWriteTest {
         when(comments.findById(20L)).thenReturn(legacy);
         when(images.lockComment(20L)).thenReturn(legacy);
         when(comments.findBlockingReviewId(anyLong(), anyLong(), any())).thenReturn(null);
-        service = new DestinationCommentService(mock(DestinationMapper.class), comments, images, users, files,
+        service = new DestinationCommentService(mock(DestinationMapper.class), comments, images, new CommunityActorLookup(users), files,
                 new LocalContentLanguageDetector(), TestWithdrawnMemberName.real());
-        photoService = new ReviewImageService(images, comments, users, files);
+        photoService = new ReviewImageService(images, comments, new CommunityActorLookup(users), files);
     }
 
     @ParameterizedTest @ValueSource(ints = {0, 6, -1, 256})
@@ -104,8 +105,13 @@ class DestinationReviewWriteTest {
     }
 
     @Test void replyHasNoRatingAndRequiresPublicRootOfSameDestination() {
-        service.create(10L, 7L, "답글", List.of(), 20L, null);
-        verify(comments).insert(argThat(c -> c.getRating() == null && c.getParentCommentId().equals(20L)));
+        var reply = service.create(10L, 7L, "답글", List.of(), 20L, null);
+        assertThat(reply.getWriter().getId()).isEqualTo(7L);
+        assertThat(reply.isAdmin()).isFalse();
+        var savedReply = inOrder(comments, users);
+        savedReply.verify(comments).insert(argThat(c -> c.getRating() == null && c.getParentCommentId().equals(20L)));
+        savedReply.verify(users).findById(7L);
+        verifyNoMoreInteractions(users);
         assertThatThrownBy(() -> service.create(10L, 7L, "답글", List.of(), 20L, 3)).hasMessageContaining("400");
         legacy.setDestinationId(11L);
         assertThatThrownBy(() -> service.create(10L, 7L, "답글", List.of(), 20L, null)).hasMessageContaining("400");
@@ -249,7 +255,7 @@ class DestinationReviewWriteTest {
         User owner = new User(); owner.setId(7L); owner.setUserRole(UserRole.USER);
         when(users.findById(7L)).thenReturn(owner);
         var service = new DestinationCommentService(mock(DestinationMapper.class), comments,
-                mock(DestinationCommentImageMapper.class), users, mock(FileUploadService.class),
+                mock(DestinationCommentImageMapper.class), new CommunityActorLookup(users), mock(FileUploadService.class),
                 new LocalContentLanguageDetector(), TestWithdrawnMemberName.real());
         assertThatThrownBy(() -> service.create(10L, 7L, "방문 경험", List.of(), null))
                 .isInstanceOf(ResponseStatusException.class)

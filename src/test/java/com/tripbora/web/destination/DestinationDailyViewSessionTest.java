@@ -1,4 +1,4 @@
-package com.tripbora.controller.destination;
+package com.tripbora.web.destination;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;

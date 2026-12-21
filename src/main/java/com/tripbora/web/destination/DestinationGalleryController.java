@@ -1,7 +1,6 @@
-package com.tripbora.controller.destination;
+package com.tripbora.web.destination;
 
 import com.tripbora.dto.DestinationGalleryPage;
-import com.tripbora.service.destination.DestinationGalleryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;

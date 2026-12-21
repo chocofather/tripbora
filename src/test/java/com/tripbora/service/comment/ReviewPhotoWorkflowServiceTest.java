@@ -1,10 +1,12 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.dto.*;
 import com.tripbora.model.*;
 import com.tripbora.repository.comment.*;
 import com.tripbora.repository.user.UserMapper;
 import org.junit.jupiter.api.*;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -147,7 +149,7 @@ class ReviewPhotoWorkflowServiceTest {
     final DestinationCommentImageMapper images=mock(DestinationCommentImageMapper.class);
     final ReviewImageService reviews=mock(ReviewImageService.class);
     final UserMapper users=mock(UserMapper.class);
-    final ReviewPhotoWorkflowService service=new ReviewPhotoWorkflowService(analysis,images,reviews,users);
+    final ReviewPhotoWorkflowService service=new ReviewPhotoWorkflowService(analysis,images,reviews,new CommunityActorLookup(users));
 
     @BeforeEach void admin() {
         var admin=new User(); admin.setUserRole(UserRole.ADMIN); admin.setStatus(UserStatus.ACTIVE);
@@ -242,6 +244,23 @@ class ReviewPhotoWorkflowServiceTest {
         when(users.findById(9L)).thenReturn(null);
         assertThatThrownBy(()->service.decide(10L,1L,"exact",List.of(),Map.of(1L,"NONE"),9L)).hasMessageContaining("관리자");
         verifyNoInteractions(reviews);
+    }
+
+    @Test
+    void restrictedAdministratorCannotStartBatchOrLockPhotos() {
+        var admin = new User();
+        admin.setUserRole(UserRole.ADMIN);
+        admin.setStatus(UserStatus.RESTRICTED);
+        when(users.findById(9L)).thenReturn(admin);
+
+        assertThatThrownBy(() -> service.batchModerate(10L, "APPROVE", Map.of(1L, "PENDING"), 9L))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error -> {
+                    assertThat(error.getStatusCode().value()).isEqualTo(403);
+                    assertThat(error.getReason()).isEqualTo("관리자만 심사할 수 있습니다.");
+                });
+        verify(users).findById(9L);
+        verifyNoMoreInteractions(users);
+        verifyNoInteractions(analysis, images, reviews);
     }
 
     @Test void aLonePhotoCannotMasqueradeAsAComparisonGroup() {

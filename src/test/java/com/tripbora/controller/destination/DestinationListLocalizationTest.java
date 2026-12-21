@@ -10,6 +10,8 @@ import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationService;
 import jakarta.servlet.http.HttpServletRequest;
+import com.tripbora.web.destination.DestinationCardQuery;
+import com.tripbora.web.destination.DestinationController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,7 @@ import static org.mockito.Mockito.when;
 class DestinationListLocalizationTest {
 
     @Mock private DestinationService destinationService;
+    @Mock private DestinationCardQuery cardQuery;
     @Mock private DestinationImageService destinationImageService;
     @Mock private CountryCategoryService countryCategoryService;
     @Mock private DestinationCommentService destinationCommentService;
@@ -56,7 +59,7 @@ class DestinationListLocalizationTest {
                 countryCategoryService, destinationCommentService,
                 referenceNameLocalizationService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty());
+                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty(), cardQuery);
         seoul = region(38L, "서울", 3, 7L);
         jongno = region(235L, "종로구", 4, 38L);
         destination = new Destination();
@@ -81,7 +84,7 @@ class DestinationListLocalizationTest {
         when(referenceNameLocalizationService.localizeCountryCategoryNames(
                 anyMap(), eq(SupportedLanguage.ENGLISH)))
                 .thenReturn(Map.of(38L, "Seoul", 235L, "Jongno-gu"));
-        when(destinationService.convertToLocalizedDtoWithBookmark(
+        when(cardQuery.convertToLocalizedDtoWithBookmark(
                 eq(List.of(destination)), eq(null), eq(SupportedLanguage.ENGLISH), anyMap()))
                 .thenReturn(List.of(localizedCard));
     }
@@ -103,7 +106,7 @@ class DestinationListLocalizationTest {
         assertThat(model.getAttribute("regionDisplayNames"))
                 .isEqualTo(Map.of(38L, "Seoul", 235L, "Jongno-gu"));
         assertThat(model.getAttribute("destinations")).isEqualTo(List.of(localizedCard));
-        verify(destinationService).convertToLocalizedDtoWithBookmark(
+        verify(cardQuery).convertToLocalizedDtoWithBookmark(
                 eq(List.of(destination)), eq(null), eq(SupportedLanguage.ENGLISH), anyMap());
     }
 
@@ -196,7 +199,7 @@ class DestinationListLocalizationTest {
         when(destinationService.getDestinationsByRegionIdsPaged(
                 List.of(7L, 38L, 235L), List.of(), 0, 12, "default"))
                 .thenReturn(destinations);
-        when(destinationService.convertToLocalizedDtoWithBookmark(
+        when(cardQuery.convertToLocalizedDtoWithBookmark(
                 eq(destinations), eq(null), eq(SupportedLanguage.ENGLISH), anyMap()))
                 .thenReturn(List.of(localizedCard, countryCard, sameNameCityCard, provinceCard));
         when(referenceNameLocalizationService.localizeCountryCategoryNames(

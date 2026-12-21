@@ -11,6 +11,8 @@ import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tripbora.web.destination.DestinationCardQuery;
+import com.tripbora.web.destination.DestinationController;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,7 @@ class DestinationDetailRegionLinkTest {
 
     @Mock
     private DestinationService destinationService;
+    @Mock private DestinationCardQuery cardQuery;
     @Mock
     private DestinationImageService destinationImageService;
     @Mock
@@ -63,7 +66,7 @@ class DestinationDetailRegionLinkTest {
         controller = new DestinationController(destinationService, destinationImageService,
                 countryCategoryService, destinationCommentService, referenceNameLocalizationService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty());
+                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty(), cardQuery);
         when(countryCategoryService.getDomesticRootIds()).thenReturn(List.of(KOREA_ROOT_ID));
     }
 
@@ -250,7 +253,7 @@ class DestinationDetailRegionLinkTest {
         when(destinationService.getPublicDestinationDetailWithInfo(eq(7L), any(SupportedLanguage.class)))
                 .thenReturn(dto);
         when(destinationService.getSimilarDestinations(7L, 4)).thenReturn(List.of());
-        when(destinationService.convertToDtoWithBookmark(List.of(), null)).thenReturn(List.of());
+        when(cardQuery.convertToDtoWithBookmark(List.of(), null)).thenReturn(List.of());
 
         Model model = new ExtendedModelMap();
         model.addAttribute("seoSiteBaseUrl", "https://travel.example");

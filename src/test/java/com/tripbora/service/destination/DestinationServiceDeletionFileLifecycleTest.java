@@ -1,5 +1,6 @@
 package com.tripbora.service.destination;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.BookmarkTargetType;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.repository.bookmark.BookmarkMapper;
@@ -87,7 +88,7 @@ class DestinationServiceDeletionFileLifecycleTest {
                 destinationMapper,
                 destinationCommentMapper,
                 destinationCommentImageMapper,
-                userMapper,
+                new CommunityActorLookup(userMapper),
                 fileUploadService,
                 new LocalContentLanguageDetector(),
                 TestWithdrawnMemberName.real());

@@ -8,6 +8,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
+import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -20,6 +22,13 @@ public class DestinationBookmarkService {
     // 찜 여부 확인
     public boolean isBookmarked(Long userId, Long destinationId) {
         return bookmarkMapper.findByUserAndTarget(userId, TARGET_TYPE, destinationId) != null;
+    }
+
+    /** 화면에 표시하는 여행지들에 대한 회원의 북마크를 한 번에 조회한다. */
+    public Set<Long> findBookmarkedDestinationIds(Long userId, List<Long> destinationIds) {
+        return userId == null || destinationIds.isEmpty()
+                ? Set.of()
+                : bookmarkMapper.findBookmarkedTargetIds(userId, TARGET_TYPE, destinationIds);
     }
 
     // 찜 토글 (찜 → 찜취소 / 없으면 추가)

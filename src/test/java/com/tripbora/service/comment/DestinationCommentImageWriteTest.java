@@ -1,5 +1,6 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.DestinationComment;
 import com.tripbora.model.DestinationCommentImage;
 import com.tripbora.model.User;
@@ -99,7 +100,7 @@ class DestinationCommentImageWriteTest {
     @BeforeEach
     void setUp() {
         service = new DestinationCommentService(
-                destinationMapper, commentMapper, commentImageMapper, userMapper,
+                destinationMapper, commentMapper, commentImageMapper, new CommunityActorLookup(userMapper),
                 new FileUploadService(uploadDir.toString()), new LocalContentLanguageDetector(),
                 TestWithdrawnMemberName.real());
         ReflectionTestUtils.setField(service, "uploadPath", uploadDir.toString());

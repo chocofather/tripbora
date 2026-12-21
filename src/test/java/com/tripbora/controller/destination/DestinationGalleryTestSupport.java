@@ -1,7 +1,7 @@
 package com.tripbora.controller.destination;
 
 import com.tripbora.dto.DestinationGalleryPage;
-import com.tripbora.service.destination.DestinationGalleryService;
+import com.tripbora.web.destination.DestinationGalleryService;
 import java.util.List;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;

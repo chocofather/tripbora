@@ -1,11 +1,11 @@
-package com.tripbora.service.destination;
+package com.tripbora.web.destination;
 
 import com.tripbora.dto.DestinationGalleryImage;
 import com.tripbora.dto.DestinationGalleryPage;
 import com.tripbora.dto.DestinationGalleryPosition;
 import com.tripbora.dto.DestinationGalleryReviewCandidate;
-import com.tripbora.repository.comment.DestinationCommentImageMapper;
-import com.tripbora.repository.destination.DestinationMapper;
+import com.tripbora.service.comment.DestinationCommentService;
+import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.file.FileUploadService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -30,8 +30,8 @@ import java.util.List;
 public class DestinationGalleryService {
     public static final int PAGE_SIZE = 30;
     public static final int MAX_CANDIDATES = 300;
-    private final DestinationMapper destinations;
-    private final DestinationCommentImageMapper reviews;
+    private final DestinationImageService destinations;
+    private final DestinationCommentService reviews;
     private final FileUploadService files;
 
     public DestinationGalleryPage page(Long destinationId, String filterValue, String encodedCursor) {
@@ -39,7 +39,7 @@ public class DestinationGalleryService {
         try { filter = filterValue == null ? Filter.ALL : Filter.valueOf(filterValue); }
         catch (IllegalArgumentException exception) { throw invalidCursor(); }
         Cursor cursor = encodedCursor == null ? null : decode(encodedCursor, destinationId, filter);
-        if (destinationId == null || destinationId <= 0 || !destinations.isPublicDestination(destinationId)) {
+        if (destinationId == null || destinationId <= 0 || !destinations.isPublicGalleryDestination(destinationId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         boolean reverse = cursor != null && cursor.reverse;

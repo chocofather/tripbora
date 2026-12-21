@@ -1,5 +1,6 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.dto.CommentDto;
 import com.tripbora.dto.CommentImageDto;
 import com.tripbora.dto.PageResult;
@@ -64,7 +65,7 @@ class DestinationCommentImageReadTest {
     @BeforeEach
     void setUp() {
         service = new DestinationCommentService(
-                destinationMapper, commentMapper, commentImageMapper, userMapper, fileUploadService,
+                destinationMapper, commentMapper, commentImageMapper, new CommunityActorLookup(userMapper), fileUploadService,
                 new LocalContentLanguageDetector(), TestWithdrawnMemberName.real());
     }
 

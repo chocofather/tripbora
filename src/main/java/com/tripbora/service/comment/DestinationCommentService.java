@@ -5,17 +5,20 @@ import com.tripbora.service.policy.GalleryConsentService;
 import com.tripbora.dto.CommentDto;
 import com.tripbora.dto.CommentImageDto;
 import com.tripbora.dto.CommentLocationDto;
+import com.tripbora.dto.DestinationGalleryPosition;
+import com.tripbora.dto.DestinationGalleryReviewCandidate;
 import com.tripbora.dto.PageResult;
 import com.tripbora.dto.WriterDto;
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.DestinationComment;
 import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationCommentImage;
 import com.tripbora.model.User;
+import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
 import com.tripbora.repository.destination.DestinationMapper;
-import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.service.destination.DestinationNotFoundException;
 import com.tripbora.config.i18n.SupportedLanguage;
@@ -52,7 +55,7 @@ public class DestinationCommentService {
     private final DestinationMapper destinationMapper; // 또는 별도 CommentMapper
     private final DestinationCommentMapper destinationCommentMapper;
     private final DestinationCommentImageMapper destinationCommentImageMapper;
-    private final UserMapper userMapper;
+    private final CommunityActorLookup actors;
     private final FileUploadService fileUploadService;
     private final LocalContentLanguageDetector languageDetector;
     private final WithdrawnMemberName withdrawnMemberName;
@@ -126,8 +129,8 @@ public class DestinationCommentService {
         if (comment == null || comment.getDeleted()) return false;
 
         // 사용자 정보 조회
-        User user = userMapper.findById(userId);
-        boolean isAdmin = user != null && user.getRole().equals("ADMIN");
+        var actor = actors.findAccess(userId);
+        boolean isAdmin = actor != null && actor.role().equals(UserRole.ADMIN);
 
         // 본인이거나 관리자일 때만 삭제 가능
         if (!comment.getUserId().equals(userId) && !isAdmin) {
@@ -255,8 +258,8 @@ public class DestinationCommentService {
         // 4) 저장 후, 방금 등록된 댓글의 전체 정보(+작성자, etc)로 CommentDto 생성
         //    (writer 등은 엔티티가 아니라 DTO로 만들어서 리턴해야 프론트에서 바로 append 가능)
         // -- writer(작성자) 정보 넣기 위해 user 테이블도 조회
-        User user = userMapper.findById(userId);
-        WriterDto writerDto = writerDto(user);
+        var author = actors.findCommentAuthor(userId);
+        WriterDto writerDto = writerDto(author.id(), author.nickname(), author.profileImage(), author.status());
         writerDto.setIsWriter(false); // 방금 작성한 건 본인이니까, 필요시 true도 가능
 
         CommentDto dto = new CommentDto();
@@ -272,13 +275,23 @@ public class DestinationCommentService {
         dto.setRating(comment.getRating());
         dto.setWriter(writerDto);
         dto.setMyComment(true);
-        dto.setAdmin(user.getRole().equals("ADMIN"));
+        dto.setAdmin(author.role().equals(UserRole.ADMIN));
         dto.setIsLoggedIn(true);
         dto.setLikedByMe(false);
 
         return dto;
     }
 
+
+    /** 공개 판정과 커서 조건을 매 요청에 적용하는 리뷰 사진 후보를 배치로 읽는다. */
+    public List<DestinationGalleryReviewCandidate> findGalleryCandidates(
+            Long destinationId, DestinationGalleryPosition anchor, boolean reverse, int limit) {
+        return destinationCommentImageMapper.findGalleryCandidates(destinationId, anchor, reverse, limit);
+    }
+
+    public boolean hasGalleryCandidates(Long destinationId, DestinationGalleryPosition anchor, boolean reverse) {
+        return destinationCommentImageMapper.hasGalleryCandidates(destinationId, anchor, reverse);
+    }
 
     @Transactional(readOnly = true)
     public List<com.tripbora.dto.ReviewGalleryPhoto> getApprovedGalleryPhotos(Long destinationId) {
@@ -602,8 +615,8 @@ public class DestinationCommentService {
         if (currentUserId == null) {
             return false;
         }
-        User user = userMapper.findById(currentUserId);
-        return user != null && "ADMIN".equals(user.getRole());
+        var actor = actors.findAccess(currentUserId);
+        return actor != null && actor.role() == UserRole.ADMIN;
     }
 
     /**
@@ -612,12 +625,16 @@ public class DestinationCommentService {
      * (프로필 이미지는 최종 파기에서 NULL 이 되므로 화면의 기본 이미지 처리가 그대로 쓰인다)
      */
     private WriterDto writerDto(User writer) {
+        return writerDto(writer.getId(), writer.getNickname(), writer.getProfileImage(), writer.getStatus());
+    }
+
+    private WriterDto writerDto(Long id, String nickname, String profileImage, UserStatus status) {
         WriterDto writerDto = new WriterDto();
-        writerDto.setId(writer.getId());
-        boolean withdrawn = writer.getStatus() == UserStatus.DEACTIVATED;
+        writerDto.setId(id);
+        boolean withdrawn = status == UserStatus.DEACTIVATED;
         writerDto.setWithdrawn(withdrawn);
-        writerDto.setNickname(withdrawnMemberName.orNickname(writer.getNickname(), withdrawn));
-        writerDto.setProfileImage(writer.getProfileImage());
+        writerDto.setNickname(withdrawnMemberName.orNickname(nickname, withdrawn));
+        writerDto.setProfileImage(profileImage);
         return writerDto;
     }
 

@@ -1,5 +1,6 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.*;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
@@ -57,7 +58,7 @@ class ReviewGalleryPriorityServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ReviewGalleryPriorityService(images, comments, users, priorities, consent);
+        service = new ReviewGalleryPriorityService(images, comments, new CommunityActorLookup(users), priorities, consent);
         admin = new User();
         admin.setId(99L);
         admin.setStatus(UserStatus.ACTIVE);

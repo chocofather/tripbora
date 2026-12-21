@@ -1,10 +1,12 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.dto.CommentDto;
 import com.tripbora.dto.PageResult;
 import com.tripbora.model.DestinationComment;
 import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
+import com.tripbora.model.UserStatus;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
 import com.tripbora.repository.destination.DestinationMapper;
@@ -56,7 +58,7 @@ class DestinationCommentAdminFlagLookupTest {
     @BeforeEach
     void setUp() {
         service = new DestinationCommentService(
-                destinationMapper, commentMapper, commentImageMapper, userMapper, fileUploadService,
+                destinationMapper, commentMapper, commentImageMapper, new CommunityActorLookup(userMapper), fileUploadService,
                 new LocalContentLanguageDetector(), TestWithdrawnMemberName.real());
     }
 
@@ -92,7 +94,9 @@ class DestinationCommentAdminFlagLookupTest {
     @Test
     void adminViewerGetsTheAdminFlagOnEveryComment() {
         givenPageOf(3, 3);
-        when(userMapper.findById(VIEWER_ID)).thenReturn(viewer(UserRole.ADMIN));
+        User admin = viewer(UserRole.ADMIN);
+        admin.setStatus(UserStatus.RESTRICTED);
+        when(userMapper.findById(VIEWER_ID)).thenReturn(admin);
 
         PageResult<CommentDto> result =
                 service.getCommentsPaged(DESTINATION_ID, VIEWER_ID, 0, 20, "latest");

@@ -7,7 +7,6 @@ cycle	catalog	ingestion
 cycle	catalog	reference
 cycle	catalog	shared
 cycle	catalog	translation
-cycle	catalog	web
 cycle	community	catalog
 cycle	community	course
 cycle	community	files
@@ -79,7 +78,6 @@ cycle	travelplan	course
 cycle	travelplan	files
 cycle	travelplan	shared
 cycle	travelplan	web
-cycle	web	catalog
 cycle	web	diary
 cycle	web	discovery
 cycle	web	files
@@ -106,13 +104,10 @@ direction	controller.course.api.MemberCourseController	service.bookmark.MyPageBo
 direction	controller.course.api.MemberCourseController	service.comment.MyPageCommentService
 direction	controller.course.api.MemberCourseController	web.CourseUrls
 direction	controller.destination.DestinationBookmarkController	service.destination.DestinationBookmarkService
-direction	controller.destination.DestinationCatalogResponse	config.WebConfig
 direction	controller.destination.DestinationCommentController	service.comment.CommentImageLimitException
 direction	controller.destination.DestinationCommentController	service.comment.CommentLikeService
 direction	controller.destination.DestinationCommentController	service.comment.DestinationCommentService
 direction	controller.destination.DestinationCommentController	service.comment.DestinationReviewPolicy
-direction	controller.destination.DestinationController	service.comment.DestinationCommentService
-direction	controller.destination.PublicDestinationCatalogController	service.comment.DestinationCommentService
 direction	controller.diary.DiaryController	config.DiaryPinLockedAdvice
 direction	controller.diary.api.DiaryApiErrors	controller.admin.api.AdminDiaryApiController
 direction	controller.diary.api.DiaryView	config.WebConfig
@@ -161,7 +156,6 @@ direction	service.bookmark.MyPageBookmarkService	service.category.ReferenceNameL
 direction	service.destination.DestinationCommonsImageManagementService	service.wikidata.CommonsPhotoImportService
 direction	service.destination.DestinationCommonsImageManagementService	service.wikidata.CommonsPhotoImportService$Selection
 direction	service.destination.DestinationCommonsImageManagementService	service.wikidata.CommonsPhotoSelectionException
-direction	service.destination.DestinationGalleryService	repository.comment.DestinationCommentImageMapper
 direction	service.destination.DestinationKtoImageManagementService	dto.kto.KtoSelectedPhotoRequest
 direction	service.destination.DestinationKtoImageManagementService	service.kto.KtoPhotoImportPersistenceService
 direction	service.destination.DestinationKtoImageManagementService	service.kto.KtoPhotoImportService
@@ -232,11 +226,6 @@ persistence	service.bookmark.ContentBookmarkService	repository.course.CourseMapp
 persistence	service.bookmark.ContentBookmarkService	repository.travelinfo.TravelInfoMapper
 persistence	service.comment.CommentLikeService	repository.destination.DestinationMapper
 persistence	service.comment.DestinationCommentService	repository.destination.DestinationMapper
-persistence	service.comment.DestinationCommentService	repository.user.UserMapper
-persistence	service.comment.ReviewGalleryPriorityService	repository.user.UserMapper
-persistence	service.comment.ReviewImageService	repository.user.UserMapper
-persistence	service.comment.ReviewPhotoWorkflowService	repository.user.UserMapper
-persistence	service.destination.DestinationGalleryService	repository.comment.DestinationCommentImageMapper
 persistence	service.destination.DestinationService	repository.bookmark.BookmarkMapper
 persistence	service.destinationimport.DestinationFieldProtectionService	repository.destination.DestinationFieldProtectionMapper
 persistence	service.destinationimport.DestinationUpdateStore	repository.destination.DestinationJsonUpdateMapper
@@ -247,7 +236,6 @@ persistence	service.diary.DiaryCoverLibraryRegistrationServiceImpl	repository.us
 persistence	service.kto.AdminKtoFestivalSearchService	repository.travelinfo.FestivalInfoMapper
 persistence	service.kto.KtoFestivalBulkPreparationService	repository.category.InfoCategoryMapper
 persistence	service.kto.KtoFestivalBulkPreparationService	repository.travelinfo.FestivalInfoMapper
-persistence	service.moderation.ContentModerationService	repository.user.UserMapper
 persistence	service.policy.GalleryConsentService	repository.comment.DestinationCommentImageMapper
 persistence	service.policy.PolicyConsentService	repository.comment.DestinationCommentImageMapper
 persistence	service.travelinfo.FestivalAdminService	repository.bookmark.BookmarkMapper

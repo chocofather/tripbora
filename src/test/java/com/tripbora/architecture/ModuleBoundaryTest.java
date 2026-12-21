@@ -62,7 +62,7 @@ class ModuleBoundaryTest {
             "security.CourseMemberApiSecurity", "web.ApiProblem", "web.ApiRequest",
             "web.PublicContentResponse", "web.StrictApiJson",
             "seo.SeoModel", "seo.SeoStructuredData", "seo.SeoTextUtils", "service.post.PostContentSanitizer");
-    private static final Set<String> ENTRY_POINTS = Set.of("web", "operations", "backfill");
+    private static final Set<String> ENTRY_POINTS = Set.of("web", "destination-read-web", "operations", "backfill");
 
     @Test
     void existingExceptionsAreTrackedAndNewViolationsAreRejected() throws Exception {
@@ -80,7 +80,9 @@ class ModuleBoundaryTest {
                 new Edge("service.course.CourseReader", "service.destination.DestinationImageService"),
                 new Edge("service.diary.DiaryReader", "repository.diary.DiaryMapper"),
                 new Edge("controller.admin.AdminReader", "service.user.UserService"),
-                new Edge("travelplan.application.ImportCourse", "course.contract.CourseReader"));
+                new Edge("travelplan.application.ImportCourse", "course.contract.CourseReader"),
+                new Edge("web.destination.DestinationCardQuery", "service.destination.DestinationLocalizationService"),
+                new Edge("web.destination.DestinationCardQuery", "service.comment.DestinationCommentService"));
         assertThat(violations(legitimate)).isEmpty();
     }
 
@@ -95,12 +97,14 @@ class ModuleBoundaryTest {
         current.add(new Edge("controller.course.PublicController", "repository.course.CourseMapper"));
         current.add(new Edge("course.application.CourseReader", "catalog.application.CatalogReader"));
         current.add(new Edge("service.diary.DiaryWriter", "controller.post.PostController"));
+        current.add(new Edge("service.destination.DestinationService", "web.destination.DestinationCardQuery"));
         assertThat(difference(violations(current), violations(old))).contains(
                 "cycle\tcourse\tcatalog",
                 "persistence\tservice.course.CourseReader\trepository.destination.DestinationMapper",
                 "persistence\tcontroller.course.PublicController\trepository.course.CourseMapper",
                 "internal\tcourse.application.CourseReader\tcatalog.application.CatalogReader",
-                "web-adapter\tservice.diary.DiaryWriter\tcontroller.post.PostController");
+                "web-adapter\tservice.diary.DiaryWriter\tcontroller.post.PostController",
+                "direction\tservice.destination.DestinationService\tweb.destination.DestinationCardQuery");
     }
 
     @Test
@@ -222,7 +226,9 @@ class ModuleBoundaryTest {
         return switch (parts[0]) {
             case "controller" -> parts.length == 3 ? featureOwner(parts[1]) : "web";
             case "service", "repository" -> parts.length == 3 ? featureOwner(parts[1]) : null;
-            case "api", "config", "security", "seo", "web" -> "web";
+            // 조회 조합은 카탈로그와 커뮤니티 위에 두고, 공통 웹 인프라와 별도 방향으로 검사한다.
+            case "web" -> type.startsWith("web.destination.") ? "destination-read-web" : "web";
+            case "api", "config", "security", "seo" -> "web";
             case "operations", "backfill" -> parts[0];
             case "dto" -> parts.length == 3 ? LEGACY_FEATURES.get(parts[1]) : null;
             default -> DOMAIN_DEPENDENCIES.containsKey(parts[0]) ? parts[0] : null;
@@ -244,7 +250,8 @@ class ModuleBoundaryTest {
     }
 
     private static boolean isWebAdapter(String type) {
-        return type.startsWith("controller.") || type.matches("[^.]+\\.(api|web)\\..+");
+        return type.startsWith("controller.") || type.matches("[^.]+\\.(api|web)\\..+")
+                || (type.startsWith("web.destination.") && type.endsWith("Controller"));
     }
 
     record Edge(String source, String target) {

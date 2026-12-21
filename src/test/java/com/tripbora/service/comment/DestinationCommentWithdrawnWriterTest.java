@@ -1,5 +1,6 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.dto.CommentDto;
 import com.tripbora.dto.PageResult;
 import com.tripbora.model.DestinationComment;
@@ -54,7 +55,7 @@ class DestinationCommentWithdrawnWriterTest {
     @BeforeEach
     void setUp() {
         service = new DestinationCommentService(
-                destinationMapper, commentMapper, commentImageMapper, userMapper, fileUploadService,
+                destinationMapper, commentMapper, commentImageMapper, new CommunityActorLookup(userMapper), fileUploadService,
                 new LocalContentLanguageDetector(), TestWithdrawnMemberName.real());
     }
 

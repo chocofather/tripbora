@@ -1,4 +1,4 @@
-package com.tripbora.controller.destination;
+package com.tripbora.web;
 
 import com.tripbora.config.WebConfig;
 import com.tripbora.dto.AmenityDto;
@@ -18,11 +18,11 @@ import java.util.List;
 public final class DestinationCatalogResponse {
     private DestinationCatalogResponse() {}
 
-    static String id(Number id) {
+    public static String id(Number id) {
         return id == null ? null : id.toString();
     }
 
-    static String imageUrl(String value) {
+    public static String imageUrl(String value) {
         if (value == null) return null;
         try {
             URI uri = URI.create(value);
@@ -44,13 +44,13 @@ public final class DestinationCatalogResponse {
         }
     }
 
-    record Page(List<Card> items, int page, int size, int totalPages, int totalCount,
+    public record Page(List<Card> items, int page, int size, int totalPages, int totalCount,
                 String type, String regionId, String categoryId, String sort) {}
 
-    record Card(String id, String name, String shortDescription, String regionName, String imageUrl,
+    public record Card(String id, String name, String shortDescription, String regionName, String imageUrl,
                 String cardImageUrl, String cardImageSrcset, double cardImageCoverScale, int cardPositionX,
                 int cardPositionY, boolean noDerivatives, boolean bookmarked, int commentCount, String url) {
-        static Card from(DestinationDto dto) {
+        public static Card from(DestinationDto dto) {
             return new Card(DestinationCatalogResponse.id(dto.getId()), dto.getName(), dto.getShortDescription(), dto.getRegionName(),
                     DestinationCatalogResponse.imageUrl(dto.getThumbnailPath()),
                     DestinationCatalogResponse.imageUrl(dto.getCardImageUrl()), dto.getCardImageSrcset(),
@@ -60,20 +60,20 @@ public final class DestinationCatalogResponse {
         }
     }
 
-    record Region(String id, String parentId, String name, String code, Integer depth, String iconUrl) {}
-    record Category(String id, String name, Integer count) {}
-    record Filters(List<Region> regions, List<Category> categories) {}
-    record MapLocation(BigDecimal latitude, BigDecimal longitude, String googlePlaceId,
+    public record Region(String id, String parentId, String name, String code, Integer depth, String iconUrl) {}
+    public record Category(String id, String name, Integer count) {}
+    public record Filters(List<Region> regions, List<Category> categories) {}
+    public record MapLocation(BigDecimal latitude, BigDecimal longitude, String googlePlaceId,
                        String countryCode, String googleMapsUrl) {}
-    record Detail(String id, String name, String shortDescription, String description, DestinationType type,
+    public record Detail(String id, String name, String shortDescription, String description, DestinationType type,
                   DestinationSeason season, String thumbnailUrl, List<Region> regionPath, List<Category> categories,
                   String mainCategoryId, MapLocation map, Details typeDetails, WikipediaSource wikipediaSource,
                   List<Image> representativeImages, String galleryUrl, int commentCount, String commentsUrl, List<Card> similar,
                   String url) {}
 
-    record WikipediaSource(String title, String url, String revisionId, String language, String variant,
+    public record WikipediaSource(String title, String url, String revisionId, String language, String variant,
                            String licenseName, String licenseUrl, String attribution, boolean modified) {
-        static WikipediaSource from(DestinationTranslationSource source) {
+        public static WikipediaSource from(DestinationTranslationSource source) {
             return source == null ? null : new WikipediaSource(source.getSourceTitle(), source.getSourceUrl(),
                     id(source.getSourceRevisionId()), source.getSourceLanguage(), source.getSourceVariant(),
                     source.getLicenseName(), source.getLicenseUrl(), source.getAttributionText(),
@@ -81,13 +81,13 @@ public final class DestinationCatalogResponse {
         }
     }
 
-    record Gallery(List<Image> items, String nextCursor, String previousCursor) {}
+    public record Gallery(List<Image> items, String nextCursor, String previousCursor) {}
 
-    record Image(String id, String key, String url, boolean main, boolean slide, Integer orderIndex,
+    public record Image(String id, String key, String url, boolean main, boolean slide, Integer orderIndex,
                  int cardPositionX, int cardPositionY, boolean noDerivatives, String provider,
                  String sourceTitle, String photographer, String licenseType, String licenseLabel, String licenseDetail,
                  String licenseUrl, String attribution, String attributionUrl, String reviewId, String reviewUrl) {
-        static Image from(DestinationImage image) {
+        public static Image from(DestinationImage image) {
             DestinationGalleryImage gallery = image instanceof DestinationGalleryImage item ? item : null;
             return new Image(DestinationCatalogResponse.id(image.getId()), gallery == null ? null : gallery.getGalleryKey(),
                     imageUrl(image.getImageUrl()), Boolean.TRUE.equals(image.getIsMain()), Boolean.TRUE.equals(image.getIsSlide()),

@@ -1,11 +1,11 @@
 package com.tripbora.service.comment;
 
 import com.tripbora.dto.*;
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.ReviewPhotoAnalysisMapper;
-import com.tripbora.repository.user.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,7 +23,7 @@ public class ReviewPhotoWorkflowService {
     private final ReviewPhotoAnalysisMapper analysis;
     private final DestinationCommentImageMapper images;
     private final ReviewImageService reviews;
-    private final UserMapper users;
+    private final CommunityActorLookup actors;
 
     public record View(Map<String,Long> counts,List<ReviewImageAdminDto> photos,List<Group> groups,boolean hasNext) {}
     public record Group(Long anchorId,String kind,String key,long total,long pending,long approved,long reviewable,List<ReviewPhotoMatch> photos) {}
@@ -197,8 +197,8 @@ public class ReviewPhotoWorkflowService {
     }
     private void requireDestination(Long destinationId) { if(destinationId==null || destinationId<=0) bad("여행지를 확인해 주세요."); }
     private void requireAdmin(Long adminId) {
-        var admin=adminId==null?null:users.findById(adminId);
-        if(admin==null || admin.getUserRole()!=UserRole.ADMIN || admin.getStatus()!=UserStatus.ACTIVE)
+        var admin=adminId==null?null:actors.findAccess(adminId);
+        if(admin==null || admin.role()!=UserRole.ADMIN || admin.status()!=UserStatus.ACTIVE)
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,"관리자만 심사할 수 있습니다.");
     }
     private void bad(String message) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,message); }

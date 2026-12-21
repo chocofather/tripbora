@@ -1,5 +1,6 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationComment;
 import com.tripbora.model.DestinationCommentImage;
@@ -9,7 +10,6 @@ import com.tripbora.model.UserStatus;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
 import com.tripbora.repository.comment.ReviewGalleryPriorityMapper;
-import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.policy.GalleryConsentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,15 +26,15 @@ import java.util.Objects;
 public class ReviewGalleryPriorityService {
     private final DestinationCommentImageMapper images;
     private final DestinationCommentMapper comments;
-    private final UserMapper users;
+    private final CommunityActorLookup actors;
     private final ReviewGalleryPriorityMapper priorities;
     private final GalleryConsentService galleryConsentService;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void setPriority(Long destinationId, Long imageId, Long adminId, Integer priority,
                             long expectedVersion) {
-        User admin = adminId == null ? null : users.findById(adminId);
-        if (admin == null || admin.getUserRole() != UserRole.ADMIN || admin.getStatus() != UserStatus.ACTIVE)
+        var admin = adminId == null ? null : actors.findAccess(adminId);
+        if (admin == null || admin.role() != UserRole.ADMIN || admin.status() != UserStatus.ACTIVE)
             throw error(HttpStatus.FORBIDDEN, "관리자만 갤러리 우선순위를 변경할 수 있습니다.");
         if (destinationId == null || imageId == null || expectedVersion < 0
                 || (priority != null && (priority < 1 || priority > 30)))

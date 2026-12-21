@@ -1,5 +1,6 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.*;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
@@ -38,7 +39,7 @@ class ReviewImageEditTest {
     List<DestinationCommentImage> stored;
 
     @BeforeEach void setup() {
-        service = new ReviewImageService(images, comments, users, files);
+        service = new ReviewImageService(images, comments, new CommunityActorLookup(users), files);
         service.setGalleryConsentService(uploadTerms);
         var license = new com.tripbora.service.policy.GalleryConsentService.UploadLicenseGrant(700L,
                 java.time.LocalDateTime.parse("2026-11-06T10:00:00.123456"));

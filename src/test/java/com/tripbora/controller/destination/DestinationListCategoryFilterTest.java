@@ -13,6 +13,8 @@ import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.session.Configuration;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
+import com.tripbora.web.destination.DestinationCardQuery;
+import com.tripbora.web.destination.DestinationController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,6 +65,7 @@ class DestinationListCategoryFilterTest {
     private static final List<Long> SEOUL_REGION_IDS = List.of(38L, 235L);
 
     @Mock private DestinationService destinationService;
+    @Mock private DestinationCardQuery cardQuery;
     @Mock private DestinationImageService destinationImageService;
     @Mock private CountryCategoryService countryCategoryService;
     @Mock private DestinationCommentService destinationCommentService;
@@ -77,13 +80,13 @@ class DestinationListCategoryFilterTest {
         controller = new DestinationController(destinationService, destinationImageService,
                 countryCategoryService, destinationCommentService, referenceNameLocalizationService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty());
+                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty(), cardQuery);
         when(countryCategoryService.getById(38L)).thenReturn(region(38L, "서울", 3, 7L));
         when(countryCategoryService.getSubregions(38L, 4)).thenReturn(List.of());
         when(countryCategoryService.getAllRegionIdsUnder(38L)).thenReturn(SEOUL_REGION_IDS);
         when(destinationService.getDestinationsByRegionIdsPaged(anyList(), anyList(), anyInt(), anyInt(), anyString()))
                 .thenReturn(List.of());
-        when(destinationService.convertToLocalizedDtoWithBookmark(anyList(), any(), any(), any()))
+        when(cardQuery.convertToLocalizedDtoWithBookmark(anyList(), any(), any(), any()))
                 .thenReturn(List.of());
         when(referenceNameLocalizationService.localizeCountryCategoryNames(any(), any())).thenReturn(Map.of());
         // 서울 범위: 고궁(5) 2곳, 랜드마크(3) 3곳, 사진명소(8) 1곳. 12 는 있는 카테고리지만 서울에는 없다.

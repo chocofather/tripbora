@@ -11,6 +11,9 @@ import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationService;
+import com.tripbora.web.destination.DestinationCardQuery;
+import com.tripbora.web.destination.DestinationController;
+import com.tripbora.web.destination.DestinationGalleryService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,24 +56,25 @@ class DestinationAttractionGuideRenderingTest {
     }
 
     @Mock private DestinationService destinationService;
+    @Mock private DestinationCardQuery cardQuery;
     @Mock private DestinationImageService destinationImageService;
     @Mock private CountryCategoryService countryCategoryService;
     @Mock private DestinationCommentService destinationCommentService;
     @Mock private ReferenceNameLocalizationService referenceNameLocalizationService;
 
     private DestinationController controller;
-    private com.tripbora.service.destination.DestinationGalleryService galleryService;
+    private DestinationGalleryService galleryService;
     private List<com.tripbora.dto.ReviewGalleryPhoto> reviewPhotos=List.of();
     private String nextCursor;
 
     @BeforeEach
     void setUp() {
         LocaleContextHolder.setLocale(SupportedLanguage.ENGLISH.getLocale());
-        galleryService=org.mockito.Mockito.mock(com.tripbora.service.destination.DestinationGalleryService.class);
+        galleryService=org.mockito.Mockito.mock(DestinationGalleryService.class);
         controller = new DestinationController(destinationService, destinationImageService,
                 countryCategoryService, destinationCommentService, referenceNameLocalizationService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)),galleryService);
+                        org.mockito.Mockito.mock(DestinationImageService.class)), galleryService, cardQuery);
         CountryCategory region = new CountryCategory();
         region.setId(101L);
         region.setRegionName("종로구");
@@ -78,7 +82,7 @@ class DestinationAttractionGuideRenderingTest {
         when(countryCategoryService.getById(101L)).thenReturn(region);
         when(countryCategoryService.getDomesticRootIds()).thenReturn(List.of(101L));
         when(destinationService.getSimilarDestinations(15L, 4)).thenReturn(List.of());
-        when(destinationService.convertToDtoWithBookmark(List.of(), null)).thenReturn(List.of());
+        when(cardQuery.convertToDtoWithBookmark(List.of(), null)).thenReturn(List.of());
     }
 
     @AfterEach

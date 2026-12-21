@@ -8,6 +8,8 @@ import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationService;
 import jakarta.servlet.http.HttpServletRequest;
+import com.tripbora.web.destination.DestinationCardQuery;
+import com.tripbora.web.destination.DestinationController;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +48,7 @@ import static org.mockito.Mockito.when;
 class DestinationSubregionSelectionTest {
 
     @Mock private DestinationService destinationService;
+    @Mock private DestinationCardQuery cardQuery;
     @Mock private DestinationImageService destinationImageService;
     @Mock private CountryCategoryService countryCategoryService;
     @Mock private DestinationCommentService destinationCommentService;
@@ -71,7 +74,7 @@ class DestinationSubregionSelectionTest {
                 countryCategoryService, destinationCommentService,
                 referenceNameLocalizationService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty());
+                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty(), cardQuery);
 
         when(countryCategoryService.getById(38L)).thenReturn(seoul);
         when(countryCategoryService.getById(235L)).thenReturn(jongno);
@@ -95,7 +98,7 @@ class DestinationSubregionSelectionTest {
                 org.mockito.ArgumentMatchers.anyInt(), anyString()))
                 .thenReturn(List.of());
         when(destinationService.countDestinationsByRegionIds(anyList(), anyList())).thenReturn(0);
-        when(destinationService.convertToLocalizedDtoWithBookmark(
+        when(cardQuery.convertToLocalizedDtoWithBookmark(
                 anyList(), eq(null), org.mockito.ArgumentMatchers.any(), anyMap()))
                 .thenReturn(List.of());
         when(referenceNameLocalizationService.localizeCountryCategoryNames(

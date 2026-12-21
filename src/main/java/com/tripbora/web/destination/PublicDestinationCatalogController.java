@@ -1,4 +1,4 @@
-package com.tripbora.controller.destination;
+package com.tripbora.web.destination;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.model.CountryCategory;
@@ -7,7 +7,6 @@ import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.comment.DestinationCommentService;
-import com.tripbora.service.destination.DestinationGalleryService;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.file.DestinationCardThumbnailService;
@@ -27,7 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-import static com.tripbora.controller.destination.DestinationCatalogResponse.*;
+import static com.tripbora.web.DestinationCatalogResponse.*;
 
 /** 여행지 공개 조회의 v1 경계. 비공개 미리보기는 기존 관리자 화면에서 처리한다. */
 @RestController
@@ -46,6 +45,7 @@ public class PublicDestinationCatalogController {
     private final DestinationImageService images;
     private final DestinationCardThumbnailService thumbnails;
     private final DestinationCommentService comments;
+    private final DestinationCardQuery cardQuery;
 
     @GetMapping(PATH)
     public ResponseEntity<Page> list(@RequestParam(defaultValue = "domestic") String type,
@@ -56,7 +56,7 @@ public class PublicDestinationCatalogController {
                                      @RequestParam(defaultValue = "12") int size,
                                      @AuthenticationPrincipal CustomUserDetails user, Locale locale) {
         List<Long> regionIds = scope(type, region);
-        var cards = new DestinationCards(destinations, regions, names, images, thumbnails);
+        var cards = new DestinationCards(destinations, regions, names, images, thumbnails, cardQuery);
         Long categoryId = cards.selectedCategory(category, regionIds);
         List<Long> categoryIds = categoryId == null ? List.of() : List.of(categoryId);
         sort = DestinationPagination.sort(sort);
@@ -122,7 +122,7 @@ public class PublicDestinationCatalogController {
         var source = destinations.findDisplayedWikipediaSource(id, language, destination.getDescription());
         var representativeImages = dto.getImages() == null ? List.<Image>of()
                 : dto.getImages().stream().map(Image::from).toList();
-        var similar = destinations.convertToDtoWithBookmark(destinations.getSimilarDestinations(id, 4), userId(user));
+        var similar = cardQuery.convertToDtoWithBookmark(destinations.getSimilarDestinations(id, 4), userId(user));
         images.markNoDerivatives(similar, com.tripbora.dto.DestinationDto::getThumbnailPath,
                 com.tripbora.dto.DestinationDto::setImageNoDerivatives);
         String detailUrl = "/destinations/" + id;

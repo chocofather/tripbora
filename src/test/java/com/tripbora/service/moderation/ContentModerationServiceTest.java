@@ -1,5 +1,6 @@
 package com.tripbora.service.moderation;
 
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.dto.ContentModerationForm;
 import com.tripbora.model.ContentModeration;
 import com.tripbora.model.ModerationStatus;
@@ -41,7 +42,7 @@ class ContentModerationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ContentModerationService(contentModerationMapper, userMapper);
+        service = new ContentModerationService(contentModerationMapper, new CommunityActorLookup(userMapper));
     }
 
     /* === 숨김 === */

@@ -1,6 +1,6 @@
 package com.tripbora.controller.admin;
 
-import com.tripbora.controller.destination.DestinationCatalogResponse;
+import com.tripbora.web.DestinationCatalogResponse;
 import com.tripbora.dto.*;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationTranslationSource;

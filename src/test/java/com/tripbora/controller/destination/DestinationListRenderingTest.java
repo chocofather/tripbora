@@ -7,6 +7,9 @@ import com.tripbora.service.category.*;
 import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.destination.*;
 import com.tripbora.service.file.DestinationCardThumbnailService;
+import com.tripbora.web.destination.DestinationCardQuery;
+import com.tripbora.web.destination.DestinationController;
+import com.tripbora.web.destination.DestinationGalleryService;
 import org.jsoup.Jsoup;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -33,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DestinationListRenderingTest {
     @Autowired MockMvc mvc;
     @MockitoBean DestinationService destinations;
+    @MockitoBean DestinationCardQuery cardQuery;
     @MockitoBean DestinationGalleryService gallery;
     @MockitoBean DestinationImageService images;
     @MockitoBean CountryCategoryService countries;

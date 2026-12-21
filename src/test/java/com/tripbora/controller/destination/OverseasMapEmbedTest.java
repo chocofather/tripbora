@@ -9,6 +9,8 @@ import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationService;
+import com.tripbora.web.destination.DestinationCardQuery;
+import com.tripbora.web.destination.DestinationController;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,6 +42,7 @@ class OverseasMapEmbedTest {
 
     @Mock
     private DestinationService destinationService;
+    @Mock private DestinationCardQuery cardQuery;
     @Mock
     private DestinationImageService destinationImageService;
     @Mock
@@ -59,7 +62,7 @@ class OverseasMapEmbedTest {
         controller = new DestinationController(destinationService, destinationImageService,
                 countryCategoryService, destinationCommentService, referenceNameLocalizationService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty());
+                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty(), cardQuery);
         when(countryCategoryService.getDomesticRootIds()).thenReturn(List.of(1L));
     }
 
@@ -179,7 +182,7 @@ class OverseasMapEmbedTest {
                 .doesNotContain("AIza")
                 .doesNotContain("maps.googleapis.com")
                 .doesNotContain("google.maps");
-        assertThat(readFile("src/main/java/com/tripbora/controller/destination/"
+        assertThat(readFile("src/main/java/com/tripbora/web/destination/"
                 + "DestinationController.java"))
                 .doesNotContain("AIza")
                 .contains("${GOOGLE_MAPS_API_KEY:}");
@@ -222,7 +225,7 @@ class OverseasMapEmbedTest {
         when(destinationService.getPublicDestinationDetailWithInfo(eq(7L), any(SupportedLanguage.class)))
                 .thenReturn(dto);
         when(destinationService.getSimilarDestinations(7L, 4)).thenReturn(List.of());
-        when(destinationService.convertToDtoWithBookmark(List.of(), null)).thenReturn(List.of());
+        when(cardQuery.convertToDtoWithBookmark(List.of(), null)).thenReturn(List.of());
 
         Model model = new ExtendedModelMap();
         controller.destinationDetail(7L, null, new org.springframework.mock.web.MockHttpSession(), model);

@@ -183,8 +183,16 @@ C3 완료를 선행 조건으로 확인했다. 중간 위험인 기존 구현의
 * *닉네임 추천 간헐 실패.* `UserApiControllerNicknameTest.anotherNumberOfTheSameWordsIsStillAllowed`는 이번에 통과했다. R5 전체 회귀의 실패가 R4 격리 실행에서도 재현된 기록을 미해결 항목으로 유지한다. 관련 코드·테스트와 기준선 원장은 그대로다.
 * *Wikimedia 간헐 실패.* `CommonsPhotoImportServiceTest.rateLimitedDownloadCleansTheOtherFileAndIsReportedAsATemporaryLimit`는 이번에 통과했다. B0 XML의 Retry-After 시간 차이와 R4·R5 XML의 다운로드 정리 단언 실패는 기존 간헐 증상으로 유지한다.
 * *계약과 경계.* `OpenApiMappingContractTest`와 `ModuleBoundaryTest`가 통과했다. REST 233개, HTTP 매핑 735개, STOMP 매핑 9개가 기준과 일치한다. 기존 모듈 경계 예외는 273건이고 신규 위반은 0건이다. `git diff --check`를 통과했다.
-* *커밋 및 R9 판정.* R6–R8은 확인된 신규 회귀가 없어 커밋 가능하다. R9의 선행 R1·R6과 `DestinationCatalogApiTest` 7건, 갤러리 서비스·페이지 Mapper 검증은 충족했다. R9 구현 착수는 S6의 여행지 MVC 필터 테스트 2건이 가리는 검증을 보완할 때까지 보류한다. 기존 실패는 페이지 오프셋(기대 12, 실제 0)과 정렬 버튼 수(기대 3, 북마크순 포함 실제 4)에서 발생했다. 필터·페이지 링크가 함께 보존된다는 증거를 확보한 뒤 높은 위험의 R9 구현을 별도 승인 범위에서 진행한다.
+* *커밋 및 R9 판정.* R6–R8은 확인된 신규 회귀가 없어 커밋 가능하다. R9의 선행 R1·R6과 `DestinationCatalogApiTest` 7건, 갤러리 서비스·페이지 Mapper 검증은 충족했다. 누적 검증 시점에는 S6의 여행지 MVC 필터 테스트 2건이 가리는 검증을 보완할 때까지 R9 착수를 보류했다. 기존 실패는 페이지 오프셋(기대 12, 실제 0)과 정렬 버튼 수(기대 3, 북마크순 포함 실제 4)에서 발생했다. link:#phase06-r9-s6[후속 S6 보완 결과]
 * *미검증.* 실제 브라우저 화면, 실제 DB 조회·잠금, 외부 API와 운영 데이터, Docker 및 실제 backfill 실행은 이번 누적 검증 범위 밖이다.
+
+[[phase06-r9-s6]]
+== R9 착수 전 S6 검증 보완 · 2026-12-21
+
+* `c435ca40`에서 재현한 두 테스트의 이름을 유지하고 `DestinationListCategoryFilterTest`를 보완했다. 레거시 다중값에서 선택한 카테고리가 유효하고 필터 총건수가 0이면 1쪽으로 보정하고 오프셋 0으로 조회하는지 확인한다. 필터 총건수가 13건이면 범위를 넘긴 3쪽 요청을 마지막 2쪽으로 보정하고 오프셋 12로 조회하는지 별도로 확인한다. 두 테스트 모두 실제 페이지 계산에 쓰이는 `countDestinationsByRegionIds`의 응답을 명시한다.
+* 한국어·영어에서 `default`, `latest`, `views`, `bookmarks` 각각의 활성 상태와 `aria-pressed`를 확인한다. `paginationWindows`와 `listRegionId`를 제공한 Thymeleaf fixture에서 데스크톱·모바일의 숫자·처음·이전·다음·마지막 링크가 `/destinations`와 `type`, `region`, `category`, `sort`, `size`, 대상 `page`를 유지하는지 확인한다. 빈 결과에서도 선택 카테고리와 안내 문구를 유지한다.
+* Windows·JDK 17에서 오프라인 Gradle로 `compileJava`와 집중 Java 100건을 통과했다. `DestinationListCategoryFilterTest` 12건과 공개·관리자 여행지 카탈로그 API 각 7건이 포함된다. `OpenApiMappingContractTest`에서 REST 233개, HTTP 매핑 735개, STOMP 매핑 9개를 대조했고 `ModuleBoundaryTest`에서 기존 예외 273건과 신규 위반 0건을 확인했다. 프록시 리다이렉트와 STOMP 인증 주체 테스트도 통과했다. 관련 JavaScript 14건이 통과했으며 AJAX 검증에서 `/destinations/list-fragment` 요청의 쿼리 유지와 주소창 동기화를 확인했다. XML은 `build/phase06-r9-s6-verified/test-results/test`에 있다. 실제 DB와 브라우저 세션을 잇는 검증은 이번 범위 밖이다.
+* 전후 XML과 실패 원장을 대조해 `oneCategoryIsSelectedEvenWhenAnOldMultiValueAddressIsUsed()`와 `theFragmentKeepsTheSelectionInPagingLinksAndShowsAnEmptyState()`가 동일한 테스트 키로 실패에서 통과로 바뀐 것을 확인했다. `phase06-java-failures.tsv`의 두 항목은 전체 Java 재실행과 별도 승인 후 갱신할 대상이다. R9의 S6 선행 조건을 충족했으며 R9 구현은 별도 착수 승인 대상이다.
 
 == 1. 고정 조건과 작업 방식
 

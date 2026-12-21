@@ -17,6 +17,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -129,15 +131,34 @@ class DestinationListCategoryFilterTest {
         // 잘못된 값은 버리고 첫 번째 올바른 값 하나만 쓴다. 야경(12)은 서울에 0곳이어도 있는 카테고리라 고른다.
         when(destinationService.getCategoryFilterCounts(SEOUL_REGION_IDS, List.of(12L)))
                 .thenReturn(Map.of(3L, 3, 5L, 2, 8L, 1, 12L, 0));
+        when(destinationService.countDestinationsByRegionIds(SEOUL_REGION_IDS, List.of(12L))).thenReturn(0);
         Model model = new ExtendedModelMap();
 
         controller.destinationListFragment("domestic", 38L, 2, 12, "views", "abc,12,5", null, model);
 
-        verify(destinationService).getDestinationsByRegionIdsPaged(SEOUL_REGION_IDS, List.of(12L), 12, 12, "views");
+        verify(destinationService).getDestinationsByRegionIdsPaged(SEOUL_REGION_IDS, List.of(12L), 0, 12, "views");
         verify(destinationService).countDestinationsByRegionIds(SEOUL_REGION_IDS, List.of(12L));
         assertThat(model.getAttribute("selectedCategoryId")).isEqualTo(12L);
+        assertThat(model.getAttribute("currentPage")).isEqualTo(1);
+        assertThat(model.getAttribute("totalPages")).isEqualTo(0);
         assertThat(model.containsAttribute("categoryFilterOptions")).isFalse();
         verify(referenceNameLocalizationService).localizeCategories(List.of(12L), SupportedLanguage.KOREAN);
+    }
+
+    @Test
+    void filteredPageBeyondTheEndUsesTheLastPageOffset() {
+        when(destinationService.getCategoryFilterCounts(SEOUL_REGION_IDS, List.of(5L)))
+                .thenReturn(Map.of(5L, 13));
+        when(destinationService.countDestinationsByRegionIds(SEOUL_REGION_IDS, List.of(5L))).thenReturn(13);
+        Model model = new ExtendedModelMap();
+
+        controller.destinationListFragment("domestic", 38L, 3, 12, "views", "5", null, model);
+
+        verify(destinationService).countDestinationsByRegionIds(SEOUL_REGION_IDS, List.of(5L));
+        verify(destinationService).getDestinationsByRegionIdsPaged(SEOUL_REGION_IDS, List.of(5L), 12, 12, "views");
+        assertThat(model.getAttribute("selectedCategoryId")).isEqualTo(5L);
+        assertThat(model.getAttribute("currentPage")).isEqualTo(2);
+        assertThat(model.getAttribute("totalPages")).isEqualTo(2);
     }
 
     @Test
@@ -181,14 +202,19 @@ class DestinationListCategoryFilterTest {
 
     @Test
     void theFragmentKeepsTheSelectionInPagingLinksAndShowsAnEmptyState() {
+        DestinationDto destination = new DestinationDto();
+        destination.setId(1L);
+        destination.setName("경복궁");
         Map<String, Object> variables = new HashMap<>();
-        variables.put("destinations", List.<DestinationDto>of());
+        variables.put("destinations", List.of(destination));
         variables.put("regionDisplayNames", Map.of());
         variables.put("selectedCityId", 38L);
         variables.put("selectedCityName", "서울");
+        variables.put("listRegionId", 38L);
         variables.put("totalPages", 3);
         variables.put("currentPage", 2);
         variables.put("pageSize", 12);
+        variables.put("paginationWindows", List.of(List.of(1, 2, 3), List.of(1, 2, 3)));
         variables.put("sort", "views");
         variables.put("type", "domestic");
         variables.put("selectedCategoryId", 5L);
@@ -203,11 +229,25 @@ class DestinationListCategoryFilterTest {
         assertThat(heading.selectFirst("#page-title").text()).isEqualTo("종로구 여행지");
         assertThat(page.select("[data-category-filter], [data-category-filter-toggle], [data-category-filter-panel]"))
                 .isEmpty();
-        assertThat(page.select(".list-sort-buttons .sort-btn")).hasSize(3);
-        // 쪽 이동에도 지역·정렬·카테고리가 그대로 실린다.
-        assertThat(page.select(".pagination a.page-number").first().attr("href"))
-                .isEqualTo("/destinations/fragment?type=domestic&region=38&page=1&size=12&sort=views&category=5");
-        assertThat(page.selectFirst(".destination-list-empty").text())
+        assertSortButtons(page, "views");
+        String firstPage = "/destinations?type=domestic&region=38&page=1&size=12&sort=views&category=5";
+        String lastPage = "/destinations?type=domestic&region=38&page=3&size=12&sort=views&category=5";
+        assertThat(page.select(".pagination")).hasSize(2).allSatisfy(pagination -> {
+            assertThat(pagination.select("[aria-current=page]").eachText()).containsExactly("2");
+            assertThat(pagination.select("a.page-number").eachAttr("href")).containsExactly(firstPage, lastPage);
+            assertThat(pagination.select("a.page-nav").eachAttr("href"))
+                    .containsExactly(firstPage, firstPage, lastPage, lastPage);
+        });
+
+        Map<String, Object> emptyVariables = new HashMap<>(variables);
+        emptyVariables.put("destinations", List.of());
+        emptyVariables.put("currentPage", 1);
+        emptyVariables.put("totalPages", 0);
+        emptyVariables.put("paginationWindows", List.of(List.of(), List.of()));
+        Document empty = renderList(emptyVariables, Locale.KOREAN);
+        assertThat(empty.selectFirst("#destination-list").attr("data-category")).isEqualTo("5");
+        assertThat(empty.select(".pagination a")).isEmpty();
+        assertThat(empty.selectFirst(".destination-list-empty").text())
                 .isEqualTo("조건에 맞는 여행지가 없습니다.");
 
         // 기본 목록과 다른 언어에서도 드롭다운 없이 정렬과 목록을 유지한다.
@@ -217,8 +257,17 @@ class DestinationListCategoryFilterTest {
         assertThat(none.selectFirst("#destination-list").hasAttr("data-category")).isFalse();
         Document english = renderList(variables, Locale.ENGLISH);
         assertThat(english.select("[data-category-filter]")).isEmpty();
-        assertThat(english.select(".list-sort-buttons .sort-btn")).hasSize(3);
+        assertSortButtons(english, "views");
         assertThat(renderList(variables, Locale.JAPANESE).select("[data-category-filter]")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"default", "latest", "views", "bookmarks"})
+    void eachSortCanBeSelectedInKoreanAndEnglish(String sort) {
+        Map<String, Object> variables = Map.of("destinations", List.of(), "totalPages", 0, "sort", sort);
+
+        assertSortButtons(renderList(variables, Locale.KOREAN), sort);
+        assertSortButtons(renderList(variables, Locale.ENGLISH), sort);
     }
 
     @Test
@@ -292,6 +341,14 @@ class DestinationListCategoryFilterTest {
         assertThat(page.select(".region-selector > .arrow.prev[hidden], .region-selector > .arrow.next[hidden]"))
                 .hasSize(2);
         assertThat(page.select(".subregion-arrow.prev[hidden], .subregion-arrow.next[hidden]")).hasSize(2);
+    }
+
+    private static void assertSortButtons(Document document, String selectedSort) {
+        var buttons = document.select(".list-sort-buttons .sort-btn");
+        assertThat(buttons.eachAttr("data-sort")).containsExactly("default", "latest", "views", "bookmarks");
+        assertThat(buttons.select(".active").eachAttr("data-sort")).containsExactly(selectedSort);
+        assertThat(buttons).allSatisfy(button -> assertThat(button.attr("aria-pressed"))
+                .isEqualTo(Boolean.toString(selectedSort.equals(button.attr("data-sort")))));
     }
 
     private static Document renderList(Map<String, Object> variables, Locale locale) {

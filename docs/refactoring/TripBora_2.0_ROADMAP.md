@@ -370,7 +370,7 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] R8에서 원문 reader·언어 backfill 5종을 콘텐츠 소유자에 귀속해 도메인 외부 직접 Mapper 참조 10개를 내부화했다. 집중 132건과 계약·모듈 경계 검증을 통과했고 R6–R8 신규 경계 위반은 0건이다. [R8 의존성 및 검증 결과](phase06-plan.adoc#phase06-r8)
 - [x] R6–R8 누적 Java 8,803건에서 고정 실패 135건, 건너뜀 3건이 원장과 일치했다. 신규 회귀는 0건이다. REST 233개, HTTP 735개, STOMP 9개와 기존 모듈 경계 예외 273건을 확인했다. R6–R8은 커밋 가능하다. [누적 검증 결과](phase06-plan.adoc#phase06-r6-r8-cumulative)
 - [ ] R5 전체 회귀에서 발견되고 R4에서도 재현된 닉네임 추천 간헐 실패를 미해결 검증 항목으로 유지한다. 이번 누적 실행에서는 닉네임 추천과 Wikimedia 간헐 실패가 모두 재현되지 않았다. [누적 검증의 간헐 실패 추적](phase06-plan.adoc#phase06-r6-r8-cumulative)
-- [ ] R9 구현 착수 전 S6의 기존 여행지 MVC 필터·페이지 링크 검증 공백을 보완한다. R1·R6 선행 작업과 `DestinationCatalogApiTest`는 확인했다. [R9 착수 판정](phase06-plan.adoc#phase06-r6-r8-cumulative)
+- [x] R9 착수 전 S6의 여행지 MVC 필터·페이지 링크 검증을 보완했다. 기존 실패 2건이 통과했고 집중 Java 100건과 관련 JavaScript 14건을 확인했다. 실패 원장 갱신은 전체 Java 재실행과 별도 승인 후 진행한다. R9 구현은 별도 착수 승인 대상이다. [S6 보완 및 R9 착수 판정](phase06-plan.adoc#phase06-r9-s6)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인

@@ -272,6 +272,16 @@ public class TravelInfoService {
                 detail.getStructuredContent(), requested.getStructuredText()));
     }
 
+    /** 호출자의 북마크 쓰기 트랜잭션에서 공개 카테고리의 여행정보를 잠근다. */
+    public void requireBookmarkableTravelInfoForUpdate(Long infoId) {
+        Long publicInfoId = infoId == null
+                ? null
+                : travelInfoMapper.findPublicBookmarkTargetForUpdate(infoId);
+        if (!Objects.equals(infoId, publicInfoId)) {
+            throw notFound();
+        }
+    }
+
     @Transactional(readOnly = true)
     public void populatePublicListBookmarks(List<TravelInfoListItemDto> travelInfoList,
                                             Long currentUserId) {

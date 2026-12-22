@@ -15,6 +15,9 @@ public interface PostService {
     /** 게시글을 조회하며 집계는 기존 상세 화면에 맡긴다. */
     PostDetailDto readPostDetail(Long postId, Long currentUserId);
 
+    /** 호출자의 북마크 쓰기 트랜잭션에서 활성 질문·팁 게시글을 잠근다. */
+    void requireBookmarkablePostForUpdate(Long postId);
+
     PostEditDto getPostForEdit(Long postId, Long userId);
 
     void updatePost(Long postId, Long userId, PostUpdateRequest request);

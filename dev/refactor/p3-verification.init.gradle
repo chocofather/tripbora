@@ -1,0 +1,30 @@
+gradle.beforeProject { project ->
+    if (project == project.rootProject) {
+        project.layout.buildDirectory.set(project.layout.projectDirectory.dir('build/phase06-p3-dev'))
+    }
+}
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def main = project.sourceSets.main
+    def runner = project.tasks.register('compileP3Verification', JavaCompile) {
+        source project.file('dev/refactor/p3/P3Verification.java')
+        classpath = main.runtimeClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('p3-verification/classes'))
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        dependsOn project.tasks.named('classes')
+    }
+    project.tasks.register('prepareP3Verification', Sync) {
+        dependsOn runner
+        from(runner.flatMap { it.destinationDirectory }) { into 'runner' }
+        from(main.output.classesDirs) { into 'app' }
+        from(main.resources) {
+            include 'mapper/BookmarkMapper.xml', 'mapper/PostMapper.xml',
+                    'mapper/CourseMapper.xml', 'mapper/TravelInfoMapper.xml'
+            into 'app'
+        }
+        from(project.configurations.runtimeClasspath) { into 'lib' }
+        into project.layout.buildDirectory.dir('p3-verification/bundle')
+    }
+}

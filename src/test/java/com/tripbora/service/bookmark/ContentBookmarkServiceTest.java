@@ -6,19 +6,26 @@ import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.course.CourseMapper;
 import com.tripbora.repository.post.PostMapper;
 import com.tripbora.repository.travelinfo.TravelInfoMapper;
+import com.tripbora.service.course.CourseServiceImpl;
+import com.tripbora.service.post.PostServiceImpl;
+import com.tripbora.service.travelinfo.TravelInfoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,12 +40,19 @@ class ContentBookmarkServiceTest {
     @Mock
     private TravelInfoMapper travelInfoMapper;
 
+    @InjectMocks
+    private PostServiceImpl postService;
+    @InjectMocks
+    private CourseServiceImpl courseService;
+    @InjectMocks
+    private TravelInfoService travelInfoService;
+
     private ContentBookmarkService service;
 
     @BeforeEach
     void setUp() {
         service = new ContentBookmarkService(
-                bookmarkMapper, postMapper, courseMapper, travelInfoMapper);
+                bookmarkMapper, postService, courseService, travelInfoService);
     }
 
     @Test
@@ -48,8 +62,10 @@ class ContentBookmarkServiceTest {
 
         service.bookmarkPost(10L, 7L);
 
-        verify(postMapper).findActivePostForUpdate(10L);
-        verify(bookmarkMapper).insertIgnore(7L, "POST", 10L);
+        var order = inOrder(postMapper, bookmarkMapper);
+        order.verify(postMapper).findActivePostForUpdate(10L);
+        order.verify(bookmarkMapper).insertIgnore(7L, "POST", 10L);
+        verifyNoMoreInteractions(postMapper, bookmarkMapper);
     }
 
     @Test
@@ -68,8 +84,10 @@ class ContentBookmarkServiceTest {
 
         service.unbookmarkPost(10L, 7L);
 
-        verify(postMapper).findActivePostForUpdate(10L);
-        verify(bookmarkMapper).delete(7L, "POST", 10L);
+        var order = inOrder(postMapper, bookmarkMapper);
+        order.verify(postMapper).findActivePostForUpdate(10L);
+        order.verify(bookmarkMapper).delete(7L, "POST", 10L);
+        verifyNoMoreInteractions(postMapper, bookmarkMapper);
     }
 
     @Test
@@ -88,8 +106,10 @@ class ContentBookmarkServiceTest {
 
         service.bookmarkCourse(20L, 7L);
 
-        verify(courseMapper).findActiveCourseForUpdate(20L);
-        verify(bookmarkMapper).insertIgnore(7L, "COURSE", 20L);
+        var order = inOrder(courseMapper, bookmarkMapper);
+        order.verify(courseMapper).findActiveCourseForUpdate(20L);
+        order.verify(bookmarkMapper).insertIgnore(7L, "COURSE", 20L);
+        verifyNoMoreInteractions(courseMapper, bookmarkMapper);
     }
 
     @Test
@@ -108,8 +128,10 @@ class ContentBookmarkServiceTest {
 
         service.unbookmarkCourse(20L, 7L);
 
-        verify(courseMapper).findActiveCourseForUpdate(20L);
-        verify(bookmarkMapper).delete(7L, "COURSE", 20L);
+        var order = inOrder(courseMapper, bookmarkMapper);
+        order.verify(courseMapper).findActiveCourseForUpdate(20L);
+        order.verify(bookmarkMapper).delete(7L, "COURSE", 20L);
+        verifyNoMoreInteractions(courseMapper, bookmarkMapper);
     }
 
     @Test
@@ -128,8 +150,10 @@ class ContentBookmarkServiceTest {
             course.setStatus(status);
             when(courseMapper.findActiveCourseForUpdate(20L)).thenReturn(course);
             assertNotFound(() -> service.bookmarkCourse(20L, 7L));
+            assertNotFound(() -> service.unbookmarkCourse(20L, 7L));
         }
         verify(bookmarkMapper, never()).insertIgnore(any(), any(), any());
+        verify(bookmarkMapper, never()).delete(any(), any(), any());
     }
 
     @Test
@@ -139,9 +163,11 @@ class ContentBookmarkServiceTest {
 
         service.bookmarkTravelInfo(30L, 7L);
 
-        verify(travelInfoMapper).findPublicBookmarkTargetForUpdate(30L);
+        var order = inOrder(travelInfoMapper, bookmarkMapper);
+        order.verify(travelInfoMapper).findPublicBookmarkTargetForUpdate(30L);
+        order.verify(bookmarkMapper).insertIgnore(7L, "TRAVEL_INFO", 30L);
         verify(travelInfoMapper, never()).incrementPublicViews(any());
-        verify(bookmarkMapper).insertIgnore(7L, "TRAVEL_INFO", 30L);
+        verifyNoMoreInteractions(travelInfoMapper, bookmarkMapper);
     }
 
     @Test
@@ -150,8 +176,10 @@ class ContentBookmarkServiceTest {
 
         service.unbookmarkTravelInfo(30L, 7L);
 
-        verify(travelInfoMapper).findPublicBookmarkTargetForUpdate(30L);
-        verify(bookmarkMapper).delete(7L, "TRAVEL_INFO", 30L);
+        var order = inOrder(travelInfoMapper, bookmarkMapper);
+        order.verify(travelInfoMapper).findPublicBookmarkTargetForUpdate(30L);
+        order.verify(bookmarkMapper).delete(7L, "TRAVEL_INFO", 30L);
+        verifyNoMoreInteractions(travelInfoMapper, bookmarkMapper);
     }
 
     @Test
@@ -161,6 +189,20 @@ class ContentBookmarkServiceTest {
 
         verify(bookmarkMapper, never()).insertIgnore(any(), any(), any());
         verify(bookmarkMapper, never()).delete(any(), any(), any());
+    }
+
+    @Test
+    void propagatesBookmarkWriteFailureAfterLockingTarget() {
+        var failure = new DataAccessResourceFailureException("bookmark write failed");
+        when(postMapper.findActivePostForUpdate(10L)).thenReturn(new UserPost());
+        when(bookmarkMapper.insertIgnore(7L, "POST", 10L)).thenThrow(failure);
+
+        assertThatThrownBy(() -> service.bookmarkPost(10L, 7L)).isSameAs(failure);
+
+        var order = inOrder(postMapper, bookmarkMapper);
+        order.verify(postMapper).findActivePostForUpdate(10L);
+        order.verify(bookmarkMapper).insertIgnore(7L, "POST", 10L);
+        verifyNoMoreInteractions(postMapper, bookmarkMapper);
     }
 
     private void assertNotFound(Runnable action) {

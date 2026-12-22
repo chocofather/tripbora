@@ -235,6 +235,29 @@ C3 완료를 선행 조건으로 확인했다. 중간 위험인 기존 구현의
 
 `DestinationImportMasterExportServiceTest.exportsNamesCodesAndFieldLimitsWithoutDatabaseIds()`는 직렬화한 JSON에서 금지한 문자열 `:55`가 `generatedAt`의 초와 겹칠 때 실패했다. 캡처한 응답에서 시각만 메모리에서 바꾸면 단언이 성립했다. R6–R8과 테스트·내보내기 서비스·resolver 바이너리의 해시가 일치했고, 같은 빌드의 단독 재실행은 통과했다. 단독 실행 XML은 `build/phase06-r9-r10-cumulative/export-test-replay/test-results`에 있다. 이 사례는 간헐 실패로 별도 추적한다.
 
+[[phase06-p3]]
+== P3 콘텐츠 북마크 대상 잠금 소유권
+
+* *범위.* 시작 커밋은 `b43c3bc9`이고 작업 트리는 깨끗했다. 선행 작업 R9와 C3의 검증을 확인했다. P3는 높은 위험으로 분류하며 게시글·코스·여행정보의 대상 잠금 조회를 각각 기존 소유 서비스로 옮겼다. 여행지 북마크 쓰기 소유권은 별도 범위다.
+* *변경 전후 호출.* 이전에는 `ContentBookmarkService`가 세 대상 Mapper를 직접 호출했다. 변경 후 `ContentBookmarkController → ContentBookmarkService → PostService / CourseService / TravelInfoService → 기존 대상 Mapper` 순으로 호출한 뒤 같은 `BookmarkMapper.insertIgnore/delete`를 실행한다. 유효한 대상에서 잠금 조회 1회와 북마크 쓰기 1회를 유지한다. 활성 질문·팁, 게시·미삭제 코스, 공개 카테고리 여행정보에 대한 기존 판정과 404, 로그인·CSRF, 정상 응답 204를 보존했다. 잠금 조회는 각 도메인의 상세 조회나 조회수 갱신을 거치지 않는다.
+* *트랜잭션.* 기존 여섯 쓰기 메서드의 기본 `@Transactional` 경계 안에서 동일한 `SELECT … FOR UPDATE`와 북마크 쓰기가 실행된다. 소유 서비스의 잠금 메서드는 호출자의 트랜잭션을 사용한다. 쓰기 예외를 그대로 전파하며 기존 런타임 예외 롤백 정책을 따른다. 단위 테스트는 대상 Mapper 선행 호출과 추가 조회·조회수 갱신 부재, 비공개·미존재 처리, 쓰기 예외 전파 및 트랜잭션 선언을 확인한다.
+* *변경 전후 검증.* Windows NT 10.0.26300, Microsoft OpenJDK 17.0.20.1, Gradle 8.13에서 출력 디렉터리를 분리해 `--offline --no-daemon compileJava test`와 동일한 집중 필터를 적용했다. DB 접속 불가 설정, Flyway·스케줄 비활성화, R3의 외부 연결 차단과 Kakao fixture를 사용했다. 첫 기준선 시도의 중복 클래스와 공급자 discovery 초기화 문제는 격리 출력 및 fixture 적용으로 해소했다. `compileJava`는 전후 통과했고, 집중 테스트는 198건 중 196건 통과에서 199건 중 197건 통과로 늘었다. 기존 `TravelInfoMapperContractTest` 실패 2건은 전후에 예외 유형과 첫 프로젝트 프레임이 일치한다. 각각 홈 히어로 SQL의 줄바꿈 단언과 `info_images` 스키마 레퍼런스의 컬럼 표기 단언이다. 원장은 기존 항목을 유지한다. 기존 테스트 누락과 신규 실패는 0건이며 쓰기 실패 전파를 확인하는 신규 테스트 1건이 통과했다. XML은 `build/phase06-p3/{baseline,after}/test-results/test`에 있다.
+* *계약과 경계.* REST 233개, HTTP 매핑 735개, STOMP 매핑 9개를 확인했다. 다른 도메인 Mapper를 직접 참조하던 경계 예외 2건을 제거해 261건에서 259건으로 줄었다. 신규 위반은 0건이다. `git diff --check`를 통과했다.
+
+[[phase06-p3-dev]]
+=== P3 격리 DEV 통합 검증 · 완료
+
+사용자가 로컬 Docker Desktop에서 link:../../dev/refactor/p3/run.ps1[P3 실행 스크립트]로 기준 커밋과 P3 적용본을 검증했다. 스크립트는 내부 네트워크, 포트 게시 부재와 합성 데이터 전용 임시 저장소를 확인한 뒤 일회용 MySQL 9.2.0을 시작한다. 기존 8181 개발 복제본과 파일 경로는 검증 범위 밖이다. 두 실행 번들의 빌드에는 link:../../dev/refactor/p3-verification.init.gradle[오프라인 Gradle 초기화 스크립트]를 사용했다.
+
+. *동일 대상의 중복 요청.* 같은 회원·대상에 북마크 추가 두 건과 삭제 두 건을 각각 겹쳐 실행한다. 추가 후 한 행, 삭제 후 0행, 기존 204 응답과 조회수 불변을 확인한다. 정상 경로에서 대상 잠금 조회 1회와 북마크 쓰기 1회가 같은 트랜잭션에 들어가는지 확인한다.
+. *대상 삭제·숨김과 경합.* 북마크 추가 또는 삭제가 잠금을 잡은 상태에서 다른 세션의 게시글·코스 삭제, 코스 숨김, 여행정보 삭제 또는 카테고리 숨김을 시작해 대기와 잠금 해제 시점을 기록한다. 반대 순서에서 삭제·숨김을 먼저 커밋한 뒤 같은 북마크 요청이 기존 404를 반환하고 쓰기가 실행되지 않는지 확인한다. 잠금 범위와 최종 북마크 상태는 각 대상의 기존 삭제 정책에 맞춰 기준 커밋과 비교한다.
+. *실제 롤백.* 테스트 전용 실패 주입으로 북마크 추가·삭제 SQL이 실행된 뒤 커밋 전에 런타임 예외를 발생시킨다. 북마크 상태가 요청 전과 같고, 종료 후 대기하던 세션이 진행하며, 재시도가 정상 처리되는지 확인한다.
+
+* *준비 결과.* 로컬 Docker Desktop Linux 엔진과 MySQL 9.2.0·Java 17 JRE 이미지를 확인했다. 기준 커밋과 P3 작업 트리의 검증 번들을 오프라인으로 빌드했고, 두 번들에서 대상 Mapper XML과 북마크 쓰기 매핑을 DB 연결 없이 로드했다. PowerShell 실행 스크립트 구문도 통과했다.
+* *통합 결과.* 실행 ID `562b9b042eca`의 `build/phase06-p3-dev/results/562b9b042eca/baseline.log`와 `candidate.log`를 대조했다. 두 로그에 격리 확인, MySQL 9.2.0, 고유 시나리오 `P3_OK` 32건과 `P3_PASS 32 scenarios`가 각각 기록됐다. 동시 요청 6건, 삭제·숨김 경합 20건, 실제 롤백 6건으로 구성되며 시나리오 목록과 순서가 모두 일치했다. `P3_COMPARE PASS`는 콘솔 출력이므로 저장된 로그에 비교 조건을 다시 적용해 같은 판정을 확인했다.
+* *정리 확인.* 로컬 Docker Desktop에서 실행 레이블 `tripbora.p3.run=562b9b042eca`와 이름 `tripbora-p3-562b9b042eca`로 조회했다. 두 조건 모두 남은 컨테이너와 네트워크는 0건이다.
+* *완료 판정.* 기존 집중 검증과 격리 MySQL 통합 검증이 P3 기준을 충족해 P3 변경은 커밋 가능하다. X1은 P4·F2 완료와 별도 착수 승인을 기다린다.
+
 == 1. 고정 조건과 작업 방식
 
 * 단일 Spring Boot 3.5.16 앱, Java 17, Gradle, MyBatis XML, MySQL 단일 DB 유지. Gradle 멀티 모듈화·MSA·ORM 전환, 테이블·컬럼·FK·인덱스·migration·SQL 정책 변경, 프론트 전환과 배포는 범위 밖이다.
@@ -597,7 +620,7 @@ B2에서 각 참조에 호출자·대상·소유자·허용 근거·해소 ID를
 
 | bookmark | 3 | ContentBookmarkService의 Post·Course·TravelInfo Mapper → P3
 | comment | 6 | CommentLikeService와 DestinationCommentService의 DestinationMapper 2 → P4, 댓글·리뷰의 UserMapper 4 → R10
-| destination | 3 | DestinationBookmarkService → P3, DestinationGalleryService → R9, DestinationService의 BookmarkMapper → R9·X1·X2
+| destination | 3 | DestinationBookmarkService의 쓰기 소유권 → 별도 범위, DestinationGalleryService → R9, DestinationService의 BookmarkMapper → R9·X1·X2
 | destinationimport | 4 | DestinationFieldProtectionService 1, DestinationUpdateStore 3 → I4에서 보호 필드와 저장소를 각각 검증
 | diary | 2 | 표지 심사·등록의 UserMapper → D1
 | email | 1 | EmailVerificationService의 UserMapper → P1

@@ -222,8 +222,6 @@ direction	service.user.AccountPurgeTransactionService	repository.diary.DiaryMapp
 direction	service.user.SocialSignupAuthenticationService	config.CustomLoginSuccessHandler
 direction	service.user.UserService	security.AccountAbuseGuard
 direction	service.user.UserService	security.AccountAbuseGuard$RecoveryEmailKind
-persistence	service.bookmark.ContentBookmarkService	repository.course.CourseMapper
-persistence	service.bookmark.ContentBookmarkService	repository.travelinfo.TravelInfoMapper
 persistence	service.comment.CommentLikeService	repository.destination.DestinationMapper
 persistence	service.comment.DestinationCommentService	repository.destination.DestinationMapper
 persistence	service.destination.DestinationService	repository.bookmark.BookmarkMapper

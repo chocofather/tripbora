@@ -120,6 +120,14 @@ public class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    public void requireBookmarkableCourseForUpdate(Long courseId) {
+        Course course = courseId == null ? null : courseMapper.findActiveCourseForUpdate(courseId);
+        if (course == null || !"PUBLISHED".equals(course.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "여행 코스를 찾을 수 없습니다.");
+        }
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public CourseDetailDto getCourseForPlan(Long courseId) {
         CourseDetailDto course = courseId == null || courseId <= 0 ? null

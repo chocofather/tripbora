@@ -2,6 +2,7 @@ package com.tripbora.repository;
 
 import com.tripbora.service.bookmark.ContentBookmarkService;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
@@ -53,6 +54,12 @@ class BookmarkMapperContractTest {
                     .getMethod(method, Long.class, Long.class)
                     .getAnnotation(Transactional.class);
             assertThat(transactional).isNotNull();
+            assertThat(transactional.propagation()).isEqualTo(Propagation.REQUIRED);
+            assertThat(transactional.readOnly()).isFalse();
+            assertThat(transactional.rollbackFor()).isEmpty();
+            assertThat(transactional.noRollbackFor()).isEmpty();
+            assertThat(transactional.rollbackForClassName()).isEmpty();
+            assertThat(transactional.noRollbackForClassName()).isEmpty();
         }
 
         assertThat(resourceText("docs/db/tripbora_schema_reference.md"))

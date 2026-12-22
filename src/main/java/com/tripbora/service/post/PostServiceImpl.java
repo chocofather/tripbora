@@ -57,6 +57,13 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
+    public void requireBookmarkablePostForUpdate(Long postId) {
+        if (postId == null || postMapper.findActivePostForUpdate(postId) == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "게시글을 찾을 수 없습니다.");
+        }
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public PostEditDto getPostForEdit(Long postId, Long userId) {
         requireOwnedActivePost(postId, userId);

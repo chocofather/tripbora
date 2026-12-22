@@ -29,6 +29,9 @@ public interface CourseService {
 
     record ViewerState(boolean bookmarked, boolean owned) {}
 
+    /** 호출자의 북마크 쓰기 트랜잭션에서 활성 공개 코스를 잠근다. */
+    void requireBookmarkableCourseForUpdate(Long courseId);
+
     CourseEditDto getCourseForEdit(Long courseId, Long userId,
                                    SupportedLanguage requestedLanguage);
 

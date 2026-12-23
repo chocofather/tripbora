@@ -1,6 +1,6 @@
-package com.tripbora.service.user;
+package com.tripbora.service.policy;
 
-import com.tripbora.repository.user.UserPolicyConsentMapper;
+import com.tripbora.repository.policy.UserPolicyConsentMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

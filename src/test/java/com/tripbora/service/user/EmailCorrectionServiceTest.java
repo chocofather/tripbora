@@ -6,7 +6,6 @@ import com.tripbora.model.SocialProvider;
 import com.tripbora.model.User;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.email.EmailVerificationService;
 import com.tripbora.service.user.EmailCorrectionService.Outcome;
 import com.tripbora.service.user.EmailCorrectionService.Result;
 import com.tripbora.service.user.SocialEmailAccountResolver.EnteredEmail;

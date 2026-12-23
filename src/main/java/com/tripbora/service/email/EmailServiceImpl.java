@@ -2,6 +2,7 @@ package com.tripbora.service.email;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.service.user.EmailPolicy;
+import com.tripbora.service.user.EmailVerificationService;
 import com.tripbora.service.user.UserService;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;

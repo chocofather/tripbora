@@ -1,5 +1,6 @@
 package com.tripbora.service.user;
 
+import com.tripbora.service.policy.PolicyConsentRetentionPolicy;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;

@@ -3,7 +3,7 @@ package com.tripbora.service.policy;
 import com.tripbora.model.*;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.policy.PolicyMapper;
-import com.tripbora.repository.user.UserPolicyConsentMapper;
+import com.tripbora.repository.policy.UserPolicyConsentMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

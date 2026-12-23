@@ -1,4 +1,4 @@
-package com.tripbora.service.user;
+package com.tripbora.service.policy;
 
 import org.junit.jupiter.api.Test;
 

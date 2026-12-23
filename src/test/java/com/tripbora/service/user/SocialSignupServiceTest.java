@@ -9,7 +9,6 @@ import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.SocialAccountMapper;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.email.EmailVerificationService;
 import com.tripbora.service.policy.PolicyConsentDecision;
 import com.tripbora.service.policy.PolicyConsentRecorder;
 import com.tripbora.service.policy.SignupPolicyFixtures;

@@ -4,7 +4,7 @@ import com.tripbora.model.PolicyConsentAction;
 import com.tripbora.model.PolicyConsentSource;
 import com.tripbora.model.PolicyType;
 import com.tripbora.model.UserPolicyConsent;
-import com.tripbora.repository.user.UserPolicyConsentMapper;
+import com.tripbora.repository.policy.UserPolicyConsentMapper;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;

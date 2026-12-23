@@ -8,7 +8,6 @@ import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.AccountAbuseGuard;
 import com.tripbora.service.email.EmailDispatchService;
-import com.tripbora.service.email.EmailVerificationService;
 import com.tripbora.service.policy.PolicyConsentDecision;
 import com.tripbora.service.policy.PolicyConsentRequiredException;
 import com.tripbora.service.policy.PolicySnapshotException;

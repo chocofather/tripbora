@@ -5,7 +5,6 @@ import com.tripbora.model.User;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.InMemoryAccountAbuseGuard;
 import com.tripbora.service.email.EmailDispatchService;
-import com.tripbora.service.email.EmailVerificationService;
 import com.tripbora.service.policy.PolicyConsentRecorder;
 import com.tripbora.service.policy.SignupPolicyService;
 import org.junit.jupiter.api.BeforeEach;

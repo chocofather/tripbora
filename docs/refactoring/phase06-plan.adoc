@@ -235,6 +235,51 @@ C3 완료를 선행 조건으로 확인했다. 중간 위험인 기존 구현의
 
 `DestinationImportMasterExportServiceTest.exportsNamesCodesAndFieldLimitsWithoutDatabaseIds()`는 직렬화한 JSON에서 금지한 문자열 `:55`가 `generatedAt`의 초와 겹칠 때 실패했다. 캡처한 응답에서 시각만 메모리에서 바꾸면 단언이 성립했다. R6–R8과 테스트·내보내기 서비스·resolver 바이너리의 해시가 일치했고, 같은 빌드의 단독 재실행은 통과했다. 단독 실행 XML은 `build/phase06-r9-r10-cumulative/export-test-replay/test-results`에 있다. 이 사례는 간헐 실패로 별도 추적한다.
 
+[[phase06-p1]]
+== P1 동의 증명·계정 이메일 검증의 소유권
+
+* *범위와 상태.* 위험도는 높음이다. link:#phase06-r2[R2] 완료와 D1 부분 완료 커밋 `3ea55871`을 확인하고 깨끗한 작업 트리에서 시작했다. 소유권 분리와 자동 검증, link:#phase06-p1-dev[격리 MySQL 전후 비교]를 마쳐 P1을 최종 완료했다.
+* *동의 증명.* `UserPolicyConsentMapper`와 XML namespace를 policy에 귀속하고 보존기간 판정·스케줄·배치·회원 단위 삭제 트랜잭션도 policy에 배치했다. 일반 가입의 `RegistrationTransactionService`와 소셜 가입의 `SocialSignupService.complete`는 기존 `PolicyConsentRecorder`를 호출한다. 회원 생성과 동의 증명 추가의 트랜잭션, 데이터 조건·SQL, 회원 단위 보존기간 정리와 예외 처리를 유지했다. 사진 접근과 갤러리 동의 조율은 P2 범위다.
+* *이메일 검증.* `EmailVerificationService`를 `service.user`에 두어 identity가 토큰 발급·재발급·활성화·대기 상태를 담당한다. 기존 `UserMapper` SQL과 조건부 갱신, 24시간 유효기간·60초 재발급 대기, 요청 문맥·계정 상태와 응답을 유지했다. 기존 `EmailDispatchService`의 비동기 발송과 템플릿을 재사용한다.
+* *자동 검증.* Windows·Java 17에서 DB 연결 불가 설정과 Flyway·스케줄 비활성화를 적용했다. 공통 집중 테스트 전후 279건이 모두 통과했고 제재·동의 보존기간 비교 3건도 적용본에서 통과했다. `compileJava`, Spring DI, REST 233개·HTTP 735개·STOMP 9개, 모듈 경계 검사가 통과했다. policy Mapper 소유권 특례와 교차 영속성 예외 2건을 제거해 예외가 246건에서 244건으로 줄었다. 신규 위반은 0건이다. XML은 `build/phase06-p1/{baseline,after}/test-results/test`에 있다.
+
+[[phase06-p1-dev]]
+=== P1 격리 MySQL 검증 결과
+
+MySQL 9.2.0에서 기준본과 적용본의 아래 6개 시나리오를 실행하고 결과, 트랜잭션 유무, SQL 호출 순서, SQL과 바인딩 순서의 해시를 비교했다. 일반 가입의 세 번째 증명 행에 합성 FK 오류를 주입해 회원과 선행 증명 행의 롤백을 확인했다. 메일 검증 범위는 러너가 관찰하는 발송 요청과 커밋 이후 토큰의 읽기 가능 여부다.
+
+. 일반 가입 시 동의·거절 증명 3건과 커밋 뒤 인증 메일 발송 요청
+. 세 번째 증명 저장 실패 시 회원·증명 롤백과 발송 미요청
+. 보존기간 경계에서 만료 증명만 삭제하고 대상 외 증명과 회원 행 보존
+. 재발급 대기·토큰 교체·단일 활성화와 동의 증명 보존
+. 만료 토큰에 대한 상태 보존
+. 탈퇴 기록이 있는 계정과 제한 계정의 재발급 거부 및 진행 상태 보호
+
+link:../../dev/refactor/p1-verification.init.gradle[번들 빌드], link:../../dev/refactor/p1/fixture.sql.in[합성 스키마], link:../../dev/refactor/x1/run.ps1[공통 Docker 실행기]를 사용한다. 두 번들은 `build/phase06-p1/bundles/{baseline,candidate}/bundle`에 있다. DB를 연결하지 않는 `--check-bundle`에서 두 Mapper 구성과 서비스 연결이 통과했다. 비교기는 합성 로그의 일치 통과와 SQL 해시 차이 거부를 확인했다. 내부 네트워크, 호스트 미게시 포트, MySQL tmpfs, 읽기 전용 번들·fixture와 실행 라벨 기반 정리를 P2에서도 재사용할 수 있다. P2 사진 테이블과 경합 시나리오는 해당 작업에서 별도로 준비한다.
+
+[source,powershell]
+----
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\dev\refactor\x1\run.ps1 -Phase P1
+----
+
+저장소 루트에서 로컬 Docker Desktop Linux 엔진에 `mysql:9.2.0`과 `eclipse-temurin:17-jre` 이미지가 준비된 상태로 실행한다. `build/phase06-p1/results/<run-id>/{baseline,candidate,compare,cleanup}.log`에서 `P1_COMPARE MATCH 6`, `P1_VERDICT PASS`, `P1_CLEANUP containers=0 networks=0`을 대조한다.
+
+* *실행 결과.* 2026-12-23 사용자 실행 `f0e7895a9b20`의 `build/phase06-p1/results/f0e7895a9b20/`에 있는 `baseline.log`와 `candidate.log`를 대조했다. 양쪽 모두 격리 확인, MySQL 9.2.0 `REPEATABLE-READ`, 고유 시나리오 6건 `integrity=OK`, `P1_RUN COMPLETE 6`이 기록됐다. 시나리오별 결과 행 전체가 일치하며 SQL 호출 순서, 호출별 트랜잭션 유무, SQL과 바인딩 순서의 해시도 같다. `compare.log`의 `P1_COMPARE MATCH 6`, `P1_VERDICT PASS`와 `cleanup.log`의 `P1_CLEANUP containers=0 networks=0`을 확인했다.
+* *가입과 동의 증명.* 정상 가입은 트랜잭션에서 회원 1행과 증명 3행(동의 2건, 거절 1건)을 저장하고 커밋 뒤 메일 발송을 한 번 요청했다. 세 번째 증명 저장이 실패한 가입은 회원·증명 행을 남기지 않았고 메일을 요청하지 않았다. 보존기간 정리는 대상 회원 1명의 증명 2행만 삭제했다. 해당 회원 행, 보존기간이 남은 회원과 탈퇴 유예 회원의 증명, 새로 가입한 회원의 증명 3행은 보존됐다.
+* *이메일 인증.* 대기 시간 안의 재발급은 거부되고 메일도 요청되지 않았다. 대기 시간이 지난 재발급은 토큰을 교체했으며 이전 토큰은 무효, 새 토큰은 한 번만 활성화에 성공했다. 활성화 후 토큰·만료 시각·인증 목적이 비워지고 동의 증명 3행은 유지됐다. 만료 토큰은 갱신 SQL 없이 만료로 판정돼 계정이 `INACTIVE`로 남았다. 탈퇴 기록이 있는 계정과 제한 계정은 재발급이 거부되고 진행 상태가 노출되지 않았다.
+* *반환값의 근거.* P1 추적은 X1·X2와 달리 SQL별 반환 행 수를 기록하지 않는다. 서비스 반환 상태와 저장된 행은 러너가 단언했고, 통과한 시나리오만 `integrity=OK`로 기록된다. 재발급과 활성화의 성공 상태는 서비스가 갱신 1행을 확인한 경우에만 반환된다. 보존기간 배치는 양쪽 로그에 `due=1, purgedUsers=1, purgedRows=2, failed=0`을 남겼다.
+* *번들 일치.* 적용본 번들의 Mapper XML 3개가 현재 소스와, 기준본 번들의 XML 3개가 `3ea55871`과 일치했다. 적용본 번들을 빌드한 뒤 변경된 `src/main` 파일은 없다. `UserPolicyConsentMapper.xml`의 차이는 namespace 한 줄이다.
+* *최종 완료.* 집중 자동 검증, 격리 MySQL의 전후 비교와 임시 자원 정리가 P1 완료 기준을 충족했다. 이번 실행은 합성 데이터의 일반 가입 경로에 한정한다. 소셜 가입은 앞 절의 자동 검증에 근거하며, 실제 SMTP 발송·브라우저 흐름·동시 요청 경합은 검증 범위에 포함하지 않는다.
+* *후속 작업.* P2의 선행 조건 P1·R1이 충족됐다. P2는 사진 접근과 갤러리 동의의 소유권 이관이며 별도 승인 후 착수한다. D1의 남은 선행 조건도 P2이므로 X3 착수는 P2 완료 후 판단한다.
+
+번들을 재빌드할 때는 `git archive`로 `3ea55871`의 `src/main/java`와 `src/main/resources/mapper/`의 `UserMapper.xml`, `PolicyMapper.xml`, `UserPolicyConsentMapper.xml`을 `build/phase06-p1/baseline-source`에 원래 상대 경로로 준비한다. 각 단계의 Gradle 프로젝트 캐시와 번들 출력은 별도 경로를 사용한다.
+
+[source,powershell]
+----
+.\gradlew.bat --offline --no-daemon --project-cache-dir build/phase06-p1/gradle-cache/baseline -I dev/refactor/p1-verification.init.gradle -Pp1Baseline prepareP1Verification
+.\gradlew.bat --offline --no-daemon --project-cache-dir build/phase06-p1/gradle-cache/candidate -I dev/refactor/p1-verification.init.gradle prepareP1Verification
+----
+
 [[phase06-p3]]
 == P3 콘텐츠 북마크 대상 잠금 소유권
 
@@ -713,7 +758,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | 변경·영향 범위
 | 집중 검증과 종료 기준
 
-| P1
+| link:#phase06-p1[P1]
 | R2
 | 높음
 | 동의 증명 Mapper와 계정 이메일 검증을 각각 policy·identity에 귀속

@@ -1,4 +1,4 @@
-package com.tripbora.repository.user;
+package com.tripbora.repository.policy;
 
 import com.tripbora.model.UserPolicyConsent;
 import org.apache.ibatis.annotations.Mapper;

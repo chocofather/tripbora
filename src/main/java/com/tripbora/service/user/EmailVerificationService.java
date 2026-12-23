@@ -1,11 +1,10 @@
-package com.tripbora.service.email;
+package com.tripbora.service.user;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.model.User;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.user.EmailPolicy;
-import com.tripbora.service.user.RegistrationValidationException;
+import com.tripbora.service.email.EmailDispatchService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +20,7 @@ import java.util.UUID;
 @Service
 public class EmailVerificationService {
 
-    static final Duration TOKEN_VALIDITY = Duration.ofHours(24);
+    public static final Duration TOKEN_VALIDITY = Duration.ofHours(24);
     static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
 
     private static final Logger log = LoggerFactory.getLogger(EmailVerificationService.class);

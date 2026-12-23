@@ -1,4 +1,4 @@
-package com.tripbora.service.user;
+package com.tripbora.service.policy;
 
 import java.time.LocalDateTime;
 import java.time.Period;

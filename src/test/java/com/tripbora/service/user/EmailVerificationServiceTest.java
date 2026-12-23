@@ -1,9 +1,10 @@
-package com.tripbora.service.email;
+package com.tripbora.service.user;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.model.User;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.user.UserMapper;
+import com.tripbora.service.email.EmailDispatchService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

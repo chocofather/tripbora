@@ -217,7 +217,6 @@ class ModuleBoundaryTest {
         String topLevel = type.split("\\$", 2)[0];
         if (SHARED_TYPES.contains(topLevel)) return "shared";
         // 기능명이 실제 데이터 소유 책임과 다른 기존 타입을 명시한다.
-        if (topLevel.equals("repository.user.UserPolicyConsentMapper")) return "policy";
         if (topLevel.equals("service.destination.DestinationBookmarkService")
                 || topLevel.startsWith("service.course.CourseComment")
                 || topLevel.startsWith("repository.course.CourseComment")

@@ -8,7 +8,7 @@ import com.tripbora.config.SecurityConfig;
 import com.tripbora.model.SocialProvider;
 import com.tripbora.service.user.EmailCorrectionService;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.email.EmailVerificationService;
+import com.tripbora.service.user.EmailVerificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;

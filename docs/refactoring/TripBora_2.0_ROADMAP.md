@@ -394,7 +394,9 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] X2에서 관리자 MVC·REST의 단건·일괄 삭제를 공통 트랜잭션 서비스로 옮기고 여행지 북마크 삭제를 커뮤니티에 위임했다. 기존 집중 192건과 트랜잭션 검증 2건이 통과했다. REST·HTTP·STOMP 계약이 일치했고 모듈 경계 예외는 253건에서 248건으로 줄었다. [X2 구현 및 자동 검증](phase06-plan.adoc#phase06-x2)
 - [x] X2 최종 완료. 격리 MySQL 실행 `36fd9f942072`에서 변경 전후 7개 시나리오의 정합성·SQL 순서·행 수가 일치했다. 회원 3명의 북마크, 다른 대상 유형과 일괄 롤백 보존을 확인했고 `X2_COMPARE MATCH 7`, `X2_VERDICT PASS`, `X2_CLEANUP containers=0 networks=0`을 대조했다. [X2 통합 검증 결과](phase06-plan.adoc#phase06-x2-dev)
 - [x] D1에서 표지 등록·심사의 회원 조회를 identity 계약에 위임했다. 집중 테스트 신규 실패는 0건이며, 격리 Linux 표지 파일 검증 6건은 전후 모두 통과했다. REST·HTTP·STOMP 계약과 모듈 경계 검증을 통과했고 예외는 248건에서 246건으로 줄었다. X3 기준선 중 공통 40건이 통과했다. [D1 구현 및 검증](phase06-plan.adoc#phase06-d1)
-- [ ] D1 선행 작업인 P2의 사진 접근·동의 소유권 이관은 별도 범위로 남아 있다. 기존 동의 테스트 43건은 D1 전후 통과했다. [D1 선행 조건 기록](phase06-plan.adoc#phase06-d1)
+- [x] P1에서 동의 증명·보존기간 정리를 policy에, 계정 이메일 검증을 identity에 귀속했다. 공통 집중 테스트 279건이 전후 통과했고 모듈 경계 예외는 246건에서 244건으로 줄었다. [P1 구현 및 자동 검증](phase06-plan.adoc#phase06-p1)
+- [x] P1 최종 완료. 격리 MySQL 실행 `f0e7895a9b20`에서 변경 전후 6개 시나리오의 결과와 SQL 호출 순서가 일치했다. 가입 롤백, 동의 증명 보존, 이메일 토큰의 재발급·만료·활성화를 확인했고 `P1_COMPARE MATCH 6`, `P1_VERDICT PASS`, `P1_CLEANUP containers=0 networks=0`을 대조했다. [P1 통합 검증 결과](phase06-plan.adoc#phase06-p1-dev)
+- [ ] D1 선행 작업인 P2의 사진 접근·동의 소유권 이관은 별도 범위로 남아 있다. 기존 동의 테스트 43건은 D1 전후 통과했다. P1 완료로 P2의 선행 조건 P1·R1이 충족됐으며 별도 승인 후 착수한다. [D1 선행 조건 기록](phase06-plan.adoc#phase06-d1)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인

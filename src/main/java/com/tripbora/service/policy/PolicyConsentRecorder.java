@@ -3,7 +3,7 @@ package com.tripbora.service.policy;
 import com.tripbora.model.PolicyConsentSource;
 import com.tripbora.model.PolicyConsentAction;
 import com.tripbora.model.UserPolicyConsent;
-import com.tripbora.repository.user.UserPolicyConsentMapper;
+import com.tripbora.repository.policy.UserPolicyConsentMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

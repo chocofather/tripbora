@@ -1,0 +1,89 @@
+-- Disposable P1 schema subset for the production MyBatis statements. No application migration is run.
+CREATE TABLE users (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    nickname VARCHAR(50) NOT NULL UNIQUE,
+    user_email VARCHAR(100) UNIQUE,
+    user_password VARCHAR(255),
+    profile_image VARCHAR(255),
+    user_role VARCHAR(50) NOT NULL,
+    status ENUM('INACTIVE','ACTIVE','SUSPENDED','DEACTIVATED','RESTRICTED','WITHDRAWAL_PENDING') NOT NULL,
+    verification_token VARCHAR(255) UNIQUE,
+    verification_token_exp DATETIME,
+    verification_requested_at DATETIME,
+    email_verification_purpose VARCHAR(30),
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted_at TIMESTAMP NULL,
+    last_login TIMESTAMP NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE policy_versions (
+    id BIGINT PRIMARY KEY,
+    policy_type VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    version VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    requires_consent BOOLEAN NOT NULL,
+    is_required BOOLEAN NOT NULL,
+    requires_reconsent BOOLEAN NOT NULL DEFAULT FALSE,
+    effective_at DATETIME(6) NOT NULL,
+    published_at DATETIME(6),
+    is_active BOOLEAN NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    consent_basis_version_id BIGINT,
+    UNIQUE (policy_type, version),
+    FOREIGN KEY (consent_basis_version_id) REFERENCES policy_versions(id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE policy_translations (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    policy_version_id BIGINT NOT NULL,
+    locale VARCHAR(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    content TEXT NOT NULL,
+    UNIQUE (policy_version_id, locale),
+    FOREIGN KEY (policy_version_id) REFERENCES policy_versions(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE user_policy_consents (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    policy_version_id BIGINT NOT NULL,
+    agreed BOOLEAN NOT NULL,
+    decision_action VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin,
+    locale VARCHAR(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    consent_source VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (policy_version_id) REFERENCES policy_versions(id) ON DELETE RESTRICT,
+    CHECK (decision_action IS NULL OR (decision_action = 'AGREE' AND agreed = 1)
+        OR (decision_action IN ('DECLINE','WITHDRAW') AND agreed = 0)),
+    CHECK (locale IN ('ko','en','ja','zh-CN','zh-TW')),
+    CHECK (consent_source IN ('SIGNUP','SOCIAL_SIGNUP','MYPAGE','RECONSENT'))
+) ENGINE=InnoDB;
+
+INSERT INTO policy_versions
+    (id, policy_type, version, requires_consent, is_required, effective_at, published_at, is_active)
+VALUES
+    (1, 'TERMS_OF_SERVICE', '1.0', TRUE, TRUE, '2024-01-01', '2024-01-01', TRUE),
+    (2, 'PRIVACY_COLLECTION', '1.0', TRUE, TRUE, '2024-01-01', '2024-01-01', TRUE),
+    (3, 'MARKETING_EMAIL', '1.0', TRUE, FALSE, '2024-01-01', '2024-01-01', TRUE);
+
+INSERT INTO policy_translations (policy_version_id, locale, title, content)
+VALUES (1, 'en', 'Terms', 'Synthetic terms'), (2, 'en', 'Privacy', 'Synthetic privacy');
+
+INSERT INTO users (id, nickname, user_email, user_role, status, deleted_at) VALUES
+    (10, 'Expired', 'fixture-expired@gmail.com', 'USER', 'DEACTIVATED', '2024-01-01'),
+    (11, 'Recent', 'fixture-recent@gmail.com', 'USER', 'DEACTIVATED', '2024-01-02'),
+    (12, 'PendingWithdrawal', 'fixture-withdrawal@gmail.com', 'USER', 'WITHDRAWAL_PENDING', '2024-01-01'),
+    (13, 'SoftDeleted', 'fixture-deleted@gmail.com', 'USER', 'INACTIVE', '2024-01-01'),
+    (14, 'Restricted', 'fixture-restricted@gmail.com', 'USER', 'RESTRICTED', NULL);
+
+INSERT INTO user_policy_consents (user_id, policy_version_id, agreed, decision_action, locale, consent_source)
+VALUES (10, 1, TRUE, 'AGREE', 'en', 'SIGNUP'), (10, 2, TRUE, 'AGREE', 'en', 'SIGNUP'),
+    (11, 1, TRUE, 'AGREE', 'en', 'SIGNUP'), (12, 1, TRUE, 'AGREE', 'en', 'SIGNUP');
+
+-- The second signup inserts two valid proofs before this third proof hits the version FK.
+CREATE TRIGGER p1_rollback_fixture BEFORE INSERT ON user_policy_consents FOR EACH ROW
+    SET NEW.policy_version_id = IF(NEW.policy_version_id = 3 AND EXISTS (
+        SELECT 1 FROM users WHERE id = NEW.user_id AND nickname = 'FixtureRollback'
+    ), 999, NEW.policy_version_id);

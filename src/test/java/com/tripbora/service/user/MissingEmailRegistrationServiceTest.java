@@ -2,7 +2,6 @@ package com.tripbora.service.user;
 
 import com.tripbora.model.User;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.email.EmailVerificationService;
 import com.tripbora.service.user.MissingEmailRegistrationService.EmailAvailability;
 import com.tripbora.service.user.MissingEmailRegistrationService.Outcome;
 import com.tripbora.service.user.MissingEmailRegistrationService.Result;

@@ -1115,7 +1115,7 @@ class SocialOAuth2LoginSuccessHandlerTest {
                 userMapper,
                 org.mockito.Mockito.mock(SocialEmailAccountResolver.class),
                 org.mockito.Mockito.mock(
-                        com.tripbora.service.email.EmailVerificationService.class));
+                        com.tripbora.service.user.EmailVerificationService.class));
     }
 
     private SocialLoginLinkService socialLoginLinkService() {

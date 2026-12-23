@@ -1,6 +1,6 @@
-package com.tripbora.service.user;
+package com.tripbora.service.policy;
 
-import com.tripbora.repository.user.UserPolicyConsentMapper;
+import com.tripbora.repository.policy.UserPolicyConsentMapper;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

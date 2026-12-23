@@ -2,7 +2,6 @@ package com.tripbora.service.user;
 
 import com.tripbora.model.User;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.email.EmailVerificationService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -1,8 +1,8 @@
-# 사용자 승인 후 저장소 루트에서 실행한다. X1·X2가 같은 로컬 Docker 격리 조건을 사용한다.
+# 사용자 승인 후 저장소 루트에서 실행한다. 각 검증은 같은 로컬 Docker 격리 조건을 사용한다.
 param(
     [string]$BaselineBundle,
     [Alias('X1Bundle')][string]$CandidateBundle,
-    [ValidateSet('X1', 'X2')][string]$Phase = 'X1'
+    [ValidateSet('X1', 'X2', 'P1')][string]$Phase = 'X1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,7 +16,17 @@ if (!$CandidateBundle) { $CandidateBundle = "$phaseFolder/bundles/candidate/bund
 $x1Context = 'desktop-linux'
 $x1RunId = ([guid]::NewGuid().ToString('N')).Substring(0, 12)
 $x1Network = "tripbora-$($Phase.ToLowerInvariant())-$x1RunId"
-$x1Fixture = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'fixture.sql.in')).Path
+$fixtureDirectory = $PSScriptRoot
+$database = 'tripbora_x1_fixture'
+$databaseUser = 'tripbora_x1_runner'
+$databaseHost = 'x1-mysql'
+if ($Phase -eq 'P1') {
+    $fixtureDirectory = Join-Path $PSScriptRoot '../p1'
+    $database = 'tripbora_p1_fixture'
+    $databaseUser = 'tripbora_p1_runner'
+    $databaseHost = 'p1-mysql'
+}
+$x1Fixture = (Resolve-Path -LiteralPath (Join-Path $fixtureDirectory 'fixture.sql.in')).Path
 $x1Results = Join-Path (Get-Location).Path "$phaseFolder/results/$x1RunId"
 $x1Bundles = @{
     baseline = (Resolve-Path -LiteralPath $BaselineBundle).Path
@@ -82,6 +92,16 @@ foreach ($stage in 'baseline', 'candidate') {
     if (!(Test-Path -LiteralPath (Join-Path $x1Bundles[$stage] "runner/$runnerClass.class") -PathType Leaf)) {
         throw "X1 bundle not built: $stage"
     }
+    if ($Phase -eq 'P1') {
+        foreach ($mapper in 'UserMapper', 'UserPolicyConsentMapper', 'PolicyMapper') {
+            if (!(Test-Path -LiteralPath (Join-Path $x1Bundles[$stage] "app/mapper/$mapper.xml") -PathType Leaf)) {
+                throw "P1 bundle missing $mapper.xml in $stage"
+            }
+        }
+        if (!(Get-ChildItem -LiteralPath (Join-Path $x1Bundles[$stage] 'lib') -Filter 'mysql-connector-j-*.jar' -File)) {
+            throw "P1 bundle missing the MySQL driver in $stage"
+        }
+    }
 }
 if ($x1Bundles.baseline -eq $x1Bundles.candidate) { throw 'X1 requires two separate bundles.' }
 New-Item -ItemType Directory -Path $x1Results | Out-Null
@@ -100,10 +120,10 @@ try {
         [Environment]::SetEnvironmentVariable($passwordVariable, $env:MYSQL_PASSWORD, 'Process')
         try {
             Invoke-X1Docker create --pull never --name $db --label "$runLabel=$x1RunId" `
-                --network $x1Network --network-alias x1-mysql --tmpfs /var/lib/mysql `
+                --network $x1Network --network-alias $databaseHost --tmpfs /var/lib/mysql `
                 --mount "type=bind,source=$x1Fixture,target=/docker-entrypoint-initdb.d/10-x1-fixture.sql,readonly" `
-                --env MYSQL_ROOT_PASSWORD --env MYSQL_PASSWORD --env MYSQL_DATABASE=tripbora_x1_fixture `
-                --env MYSQL_USER=tripbora_x1_runner mysql:9.2.0 --event-scheduler=OFF | Out-Null
+                --env MYSQL_ROOT_PASSWORD --env MYSQL_PASSWORD --env "MYSQL_DATABASE=$database" `
+                --env "MYSQL_USER=$databaseUser" mysql:9.2.0 --event-scheduler=OFF | Out-Null
             Test-X1DatabaseIsolation $db
             "${Phase}_ISOLATED $stage local-engine internal-network no-ports tmpfs seed-only" |
                 Set-Content -LiteralPath (Join-Path $x1Results "$stage.log") -Encoding UTF8
@@ -143,7 +163,7 @@ try {
             }
         }
     }
-    & (Join-Path $PSScriptRoot 'compare.ps1') -ResultsDirectory $x1Results -Phase $Phase | ForEach-Object {
+    & (Join-Path $fixtureDirectory 'compare.ps1') -ResultsDirectory $x1Results -Phase $Phase | ForEach-Object {
         Add-Content -LiteralPath (Join-Path $x1Results 'compare.log') -Encoding UTF8 -Value $_
         $_
     }

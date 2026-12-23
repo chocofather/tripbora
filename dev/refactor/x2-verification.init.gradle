@@ -1,0 +1,38 @@
+// X1 완료본과 X2 적용본의 삭제 시나리오를 개별 번들로 빌드한다.
+gradle.beforeProject { project ->
+    if (project == project.rootProject) {
+        def stage = project.hasProperty('x2Baseline') ? 'baseline' : 'candidate'
+        project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/phase06-x2/bundles/${stage}"))
+    }
+}
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def main = project.sourceSets.main
+    def stage = project.hasProperty('x2Baseline') ? 'baseline' : 'candidate'
+    if (stage == 'baseline') {
+        main.java.setSrcDirs(['build/phase06-x2/baseline-source/src/main/java'])
+        main.resources.setSrcDirs(['build/phase06-x2/baseline-source/src/main/resources'])
+    }
+    def runner = project.tasks.register('compileX2Verification', JavaCompile) {
+        source project.file('dev/refactor/x1/X1Verification.java'),
+                project.file("dev/refactor/x2/${stage}/X2Verification.java")
+        classpath = main.runtimeClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('runner'))
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        dependsOn project.tasks.named('classes')
+    }
+    project.tasks.register('prepareX2Verification', Sync) {
+        dependsOn runner
+        from(runner.flatMap { it.destinationDirectory }) { into 'runner' }
+        from(main.output.classesDirs) { into 'app' }
+        from(main.resources) {
+            include 'mapper/DestinationMapper.xml', 'mapper/DestinationCommentImageMapper.xml',
+                    'mapper/BookmarkMapper.xml', 'mapper/CourseMapper.xml', 'mapper/CourseStructureMapper.xml'
+            into 'app'
+        }
+        from(project.configurations.runtimeClasspath) { into 'lib' }
+        into project.layout.buildDirectory.dir('bundle')
+    }
+}

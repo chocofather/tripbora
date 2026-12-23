@@ -6,11 +6,8 @@ import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationSeason;
 import com.tripbora.model.DestinationType;
-import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.service.amenity.AmenityService;
-import com.tripbora.service.comment.DestinationCommentService;
-import com.tripbora.service.course.CourseService;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ActivityInfoService;
 import com.tripbora.service.info.AttractionInfoService;
@@ -51,15 +48,12 @@ class DestinationPlaceIdBindingTest {
     private static final String PLACE_ID = "ChIJ8cM8zdaDGGARDYGSgpooDWw";
 
     @Mock private DestinationMapper destinationMapper;
-    @Mock private BookmarkMapper bookmarkMapper;
     @Mock private AmenityService amenityService;
-    @Mock private DestinationCommentService destinationCommentService;
     @Mock private AccommodationInfoService accommodationInfoService;
     @Mock private AttractionInfoService attractionInfoService;
     @Mock private RestaurantInfoService restaurantInfoService;
     @Mock private ActivityInfoService activityInfoService;
     @Mock private ShopInfoService shopInfoService;
-    @Mock private CourseService courseService;
 
     private DestinationService service;
 
@@ -72,8 +66,7 @@ class DestinationPlaceIdBindingTest {
                 destinationMapper, new FileUploadService(uploadDir.toString()));
         ReflectionTestUtils.setField(destinationImageService, "uploadDir", uploadDir.toString());
         service = new DestinationService(destinationMapper, destinationImageService,
-                bookmarkMapper, amenityService,
-                destinationCommentService, courseService,
+                amenityService,
                 accommodationInfoService, attractionInfoService,
                 restaurantInfoService, activityInfoService, shopInfoService,
                 new DestinationLocalizationService(destinationMapper));

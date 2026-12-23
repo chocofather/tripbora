@@ -8,6 +8,7 @@ import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.destination.DestinationSaveOrchestrationService;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ActivityInfoService;
@@ -49,6 +50,7 @@ class AdminDestinationBulkDeleteControllerTest {
     @Autowired private MockMvc mockMvc;
 
     @MockitoBean private DestinationService destinationService;
+    @MockitoBean DestinationDeletionService deletionService;
     @MockitoBean private CategoryService categoryService;
     @MockitoBean private AmenityService amenityService;
     @MockitoBean private CountryCategoryService countryCategoryService;
@@ -76,12 +78,12 @@ class AdminDestinationBulkDeleteControllerTest {
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isMethodNotAllowed());
 
-        verify(destinationService, never()).deleteByIds(any());
+        verify(deletionService, never()).deleteByIds(any());
     }
 
     @Test
     void selectedIdsAreDeletedInOneRequestAndTheFilteredListPageIsKept() throws Exception {
-        when(destinationService.deleteByIds(List.of(3L, 5L, 8L))).thenReturn(3);
+        when(deletionService.deleteByIds(List.of(3L, 5L, 8L))).thenReturn(3);
 
         // 목록 조건은 폼 주소(query string)로, 선택한 ID는 본문으로 온다
         mockMvc.perform(post(URL)
@@ -95,13 +97,13 @@ class AdminDestinationBulkDeleteControllerTest {
                         + "&dataStatus=missing_image&regionId=10&keyword=%EC%B9%B4%ED%8E%98&sort=oldest&page=2"))
                 .andExpect(flash().attribute("bulkDeleteResult", "여행지 3건을 삭제했습니다."));
 
-        verify(destinationService).deleteByIds(List.of(3L, 5L, 8L));
-        verify(destinationService, never()).deleteById(any());
+        verify(deletionService).deleteByIds(List.of(3L, 5L, 8L));
+        verify(deletionService, never()).deleteById(any());
     }
 
     @Test
     void rejectedSelectionShowsTheReasonOnTheSameList() throws Exception {
-        when(destinationService.deleteByIds(null))
+        when(deletionService.deleteByIds(null))
                 .thenThrow(new IllegalArgumentException("삭제할 여행지를 선택해 주세요."));
 
         mockMvc.perform(post(URL + "?page=3")
@@ -118,7 +120,7 @@ class AdminDestinationBulkDeleteControllerTest {
                         .with(user("admin").roles("ADMIN")).with(csrf()))
                 .andExpect(status().isBadRequest());
 
-        verify(destinationService, never()).deleteByIds(any());
+        verify(deletionService, never()).deleteByIds(any());
     }
 
     @Test
@@ -128,7 +130,7 @@ class AdminDestinationBulkDeleteControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/destinations?scope=overseas&sort=name&page=2"));
 
-        verify(destinationService).deleteById(7L);
-        verify(destinationService, never()).deleteByIds(any());
+        verify(deletionService).deleteById(7L);
+        verify(deletionService, never()).deleteByIds(any());
     }
 }

@@ -5,6 +5,7 @@ import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destination.DestinationSaveOrchestrationService;
 import com.tripbora.service.info.AccommodationInfoService;
@@ -47,6 +48,7 @@ class AdminDestinationKtoSelectionControllerTest {
 
     @Mock
     private DestinationService destinationService;
+    @Mock private DestinationDeletionService deletionService;
     @Mock
     private CategoryService categoryService;
     @Mock
@@ -78,6 +80,7 @@ class AdminDestinationKtoSelectionControllerTest {
         );
         controller = new AdminDestinationController(
                 destinationService,
+                deletionService,
                 categoryService,
                 amenityService,
                 countryCategoryService,

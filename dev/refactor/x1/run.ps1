@@ -1,18 +1,26 @@
-# 사용자 승인 후 저장소 루트에서 실행한다. P3·P4와 같은 로컬 Docker 격리 조건을 검사한다.
+# 사용자 승인 후 저장소 루트에서 실행한다. X1·X2가 같은 로컬 Docker 격리 조건을 사용한다.
 param(
-    [string]$BaselineBundle = 'build/phase06-x1/bundles/baseline/bundle',
-    [string]$X1Bundle = 'build/phase06-x1/bundles/candidate/bundle'
+    [string]$BaselineBundle,
+    [Alias('X1Bundle')][string]$CandidateBundle,
+    [ValidateSet('X1', 'X2')][string]$Phase = 'X1'
 )
 
 $ErrorActionPreference = 'Stop'
+$Phase = $Phase.ToUpperInvariant()
+$phaseFolder = "build/phase06-$($Phase.ToLowerInvariant())"
+$runLabel = "tripbora.$($Phase.ToLowerInvariant()).run"
+$runnerClass = "${Phase}Verification"
+$passwordVariable = "${Phase}_TEST_PASSWORD"
+if (!$BaselineBundle) { $BaselineBundle = "$phaseFolder/bundles/baseline/bundle" }
+if (!$CandidateBundle) { $CandidateBundle = "$phaseFolder/bundles/candidate/bundle" }
 $x1Context = 'desktop-linux'
 $x1RunId = ([guid]::NewGuid().ToString('N')).Substring(0, 12)
-$x1Network = "tripbora-x1-$x1RunId"
+$x1Network = "tripbora-$($Phase.ToLowerInvariant())-$x1RunId"
 $x1Fixture = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'fixture.sql.in')).Path
-$x1Results = Join-Path (Get-Location).Path "build/phase06-x1/results/$x1RunId"
+$x1Results = Join-Path (Get-Location).Path "$phaseFolder/results/$x1RunId"
 $x1Bundles = @{
     baseline = (Resolve-Path -LiteralPath $BaselineBundle).Path
-    candidate = (Resolve-Path -LiteralPath $X1Bundle).Path
+    candidate = (Resolve-Path -LiteralPath $CandidateBundle).Path
 }
 
 function Invoke-X1Docker {
@@ -24,7 +32,7 @@ function Invoke-X1Docker {
 
 function Remove-X1Container([string]$Name) {
     $labels = Invoke-X1Docker inspect --format '{{json .Config.Labels}}' $Name | ConvertFrom-Json
-    if ($labels.'tripbora.x1.run' -cne $x1RunId) {
+    if ($labels.$runLabel -cne $x1RunId) {
         throw "X1 cleanup refused for a container with a different run label: $Name"
     }
     Invoke-X1Docker rm --force --volumes $Name | Out-Null
@@ -33,12 +41,12 @@ function Remove-X1Container([string]$Name) {
 function Test-X1Network([string]$Name) {
     $net = Invoke-X1Docker network inspect --format '{{.Internal}}|{{.Driver}}' $x1Network
     $networkLabels = Invoke-X1Docker network inspect --format '{{json .Labels}}' $x1Network | ConvertFrom-Json
-    if ($net -cne 'true|bridge' -or $networkLabels.'tripbora.x1.run' -cne $x1RunId) {
+    if ($net -cne 'true|bridge' -or $networkLabels.$runLabel -cne $x1RunId) {
         throw 'X1 internal network check failed.'
     }
     $container = Invoke-X1Docker inspect --format '{{.HostConfig.NetworkMode}}|{{json .HostConfig.PortBindings}}' $Name
     $containerLabels = Invoke-X1Docker inspect --format '{{json .Config.Labels}}' $Name | ConvertFrom-Json
-    if ($container -cnotin @("$x1Network|{}", "$x1Network|null") -or $containerLabels.'tripbora.x1.run' -cne $x1RunId) {
+    if ($container -cnotin @("$x1Network|{}", "$x1Network|null") -or $containerLabels.$runLabel -cne $x1RunId) {
         throw 'X1 network or port publishing check failed.'
     }
 }
@@ -71,7 +79,7 @@ if ($endpoint -cne 'npipe:////./pipe/dockerDesktopLinuxEngine') {
 }
 Invoke-X1Docker image inspect mysql:9.2.0 eclipse-temurin:17-jre --format '{{.Id}}' | Out-Null
 foreach ($stage in 'baseline', 'candidate') {
-    if (!(Test-Path -LiteralPath (Join-Path $x1Bundles[$stage] 'runner/X1Verification.class') -PathType Leaf)) {
+    if (!(Test-Path -LiteralPath (Join-Path $x1Bundles[$stage] "runner/$runnerClass.class") -PathType Leaf)) {
         throw "X1 bundle not built: $stage"
     }
 }
@@ -79,25 +87,25 @@ if ($x1Bundles.baseline -eq $x1Bundles.candidate) { throw 'X1 requires two separ
 New-Item -ItemType Directory -Path $x1Results | Out-Null
 
 $previousEnvironment = @{}
-foreach ($key in 'MYSQL_ROOT_PASSWORD', 'MYSQL_PASSWORD', 'X1_TEST_PASSWORD') {
+foreach ($key in 'MYSQL_ROOT_PASSWORD', 'MYSQL_PASSWORD', $passwordVariable) {
     $previousEnvironment[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
 }
 try {
-    Invoke-X1Docker network create --internal --driver bridge --label "tripbora.x1.run=$x1RunId" $x1Network | Out-Null
+    Invoke-X1Docker network create --internal --driver bridge --label "$runLabel=$x1RunId" $x1Network | Out-Null
     foreach ($stage in 'baseline', 'candidate') {
         $db = "$x1Network-$stage-db"
         $runner = "$x1Network-$stage-runner"
         $env:MYSQL_ROOT_PASSWORD = [guid]::NewGuid().ToString('N')
         $env:MYSQL_PASSWORD = [guid]::NewGuid().ToString('N')
-        $env:X1_TEST_PASSWORD = $env:MYSQL_PASSWORD
+        [Environment]::SetEnvironmentVariable($passwordVariable, $env:MYSQL_PASSWORD, 'Process')
         try {
-            Invoke-X1Docker create --pull never --name $db --label "tripbora.x1.run=$x1RunId" `
+            Invoke-X1Docker create --pull never --name $db --label "$runLabel=$x1RunId" `
                 --network $x1Network --network-alias x1-mysql --tmpfs /var/lib/mysql `
                 --mount "type=bind,source=$x1Fixture,target=/docker-entrypoint-initdb.d/10-x1-fixture.sql,readonly" `
                 --env MYSQL_ROOT_PASSWORD --env MYSQL_PASSWORD --env MYSQL_DATABASE=tripbora_x1_fixture `
                 --env MYSQL_USER=tripbora_x1_runner mysql:9.2.0 --event-scheduler=OFF | Out-Null
             Test-X1DatabaseIsolation $db
-            "X1_ISOLATED $stage local-engine internal-network no-ports tmpfs seed-only" |
+            "${Phase}_ISOLATED $stage local-engine internal-network no-ports tmpfs seed-only" |
                 Set-Content -LiteralPath (Join-Path $x1Results "$stage.log") -Encoding UTF8
             Invoke-X1Docker start $db | Out-Null
             $ready = $false
@@ -107,10 +115,10 @@ try {
                 Start-Sleep -Seconds 1
             }
             if (!$ready) { throw "X1 MySQL fixture initialization timed out: $db" }
-            Invoke-X1Docker create --pull never --name $runner --label "tripbora.x1.run=$x1RunId" `
-                --network $x1Network --read-only --user 1000:1000 --tmpfs '/tmp:rw,nosuid,nodev,mode=1777' --env X1_TEST_PASSWORD `
+            Invoke-X1Docker create --pull never --name $runner --label "$runLabel=$x1RunId" `
+                --network $x1Network --read-only --user 1000:1000 --tmpfs '/tmp:rw,nosuid,nodev,mode=1777' --env $passwordVariable `
                 --mount "type=bind,source=$($x1Bundles[$stage]),target=/verification,readonly" `
-                eclipse-temurin:17-jre java -cp '/verification/runner:/verification/app:/verification/lib/*' X1Verification $stage |
+                eclipse-temurin:17-jre java -cp '/verification/runner:/verification/app:/verification/lib/*' $runnerClass $stage |
                 Out-Null
             Test-X1Network $runner
             $runnerMounts = @(Read-X1Mounts $runner)
@@ -126,31 +134,31 @@ try {
             $startExit = $LASTEXITCODE
             $runnerStatus = Invoke-X1Docker inspect --format '{{.State.Status}}|{{.State.ExitCode}}' $runner
             if ($startExit -ne 0 -or $runnerStatus -cne 'exited|0') {
-                "X1_RUN FAILED $stage" | Add-Content -LiteralPath (Join-Path $x1Results "$stage.log") -Encoding UTF8
+                "${Phase}_RUN FAILED $stage" | Add-Content -LiteralPath (Join-Path $x1Results "$stage.log") -Encoding UTF8
             }
         } finally {
-            $remaining = @(Invoke-X1Docker ps --all --filter "label=tripbora.x1.run=$x1RunId" --format '{{.Names}}')
+            $remaining = @(Invoke-X1Docker ps --all --filter "label=$runLabel=$x1RunId" --format '{{.Names}}')
             foreach ($name in @($runner, $db)) {
                 if ($remaining -ccontains $name) { Remove-X1Container $name }
             }
         }
     }
-    & (Join-Path $PSScriptRoot 'compare.ps1') -ResultsDirectory $x1Results | ForEach-Object {
+    & (Join-Path $PSScriptRoot 'compare.ps1') -ResultsDirectory $x1Results -Phase $Phase | ForEach-Object {
         Add-Content -LiteralPath (Join-Path $x1Results 'compare.log') -Encoding UTF8 -Value $_
         $_
     }
     $x1Verdict = $LASTEXITCODE
-    "X1_RESULTS $x1Results"
+    "${Phase}_RESULTS $x1Results"
 } finally {
     foreach ($key in $previousEnvironment.Keys) {
         [Environment]::SetEnvironmentVariable($key, $previousEnvironment[$key], 'Process')
     }
-    $net = @(Invoke-X1Docker network ls --filter "label=tripbora.x1.run=$x1RunId" --format '{{.Name}}')
+    $net = @(Invoke-X1Docker network ls --filter "label=$runLabel=$x1RunId" --format '{{.Name}}')
     if ($net -ccontains $x1Network) { Invoke-X1Docker network rm $x1Network | Out-Null }
 }
 
-$containers = @(Invoke-X1Docker ps --all --filter "label=tripbora.x1.run=$x1RunId" --format '{{.Names}}')
-$networks = @(Invoke-X1Docker network ls --filter "label=tripbora.x1.run=$x1RunId" --format '{{.Name}}')
+$containers = @(Invoke-X1Docker ps --all --filter "label=$runLabel=$x1RunId" --format '{{.Names}}')
+$networks = @(Invoke-X1Docker network ls --filter "label=$runLabel=$x1RunId" --format '{{.Name}}')
 if ($containers.Count -or $networks.Count) { throw 'X1 temporary Docker resources remain.' }
-"X1_CLEANUP containers=0 networks=0" | Tee-Object -FilePath (Join-Path $x1Results 'cleanup.log')
+"${Phase}_CLEANUP containers=0 networks=0" | Tee-Object -FilePath (Join-Path $x1Results 'cleanup.log')
 exit $x1Verdict

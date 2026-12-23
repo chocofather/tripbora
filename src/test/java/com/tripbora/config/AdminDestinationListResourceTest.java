@@ -12,6 +12,7 @@ import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.destination.DestinationSaveOrchestrationService;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ActivityInfoService;
@@ -52,6 +53,7 @@ class AdminDestinationListResourceTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean DestinationService destinations;
+    @MockitoBean DestinationDeletionService deletionService;
     @MockitoBean CategoryService categories;
     @MockitoBean AmenityService amenities;
     @MockitoBean CountryCategoryService countries;

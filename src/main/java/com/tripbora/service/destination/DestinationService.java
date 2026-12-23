@@ -1,20 +1,16 @@
 package com.tripbora.service.destination;
 
-import com.tripbora.community.contract.DestinationCommentFiles;
 import com.tripbora.config.i18n.SupportedLanguage;
-import com.tripbora.course.contract.DestinationCourseStops;
 import com.tripbora.dto.AdminDestinationDataStatusCounts;
 import com.tripbora.dto.AdminDestinationListItemDto;
 import com.tripbora.dto.DestinationDetailDto;
 import com.tripbora.dto.DestinationForm;
 import com.tripbora.dto.DestinationTranslationForm;
-import com.tripbora.model.BookmarkTargetType;
 import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationSeason;
 import com.tripbora.model.DestinationTranslation;
 import com.tripbora.model.DestinationTranslationSource;
-import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
 import com.tripbora.repository.destination.DestinationViewDailyMapper;
@@ -39,10 +35,7 @@ public class DestinationService {
 
     private final DestinationMapper destinationMapper;
     private final DestinationImageService destinationImageService;
-    private final BookmarkMapper bookmarkMapper;
     private final AmenityService amenityService;
-    private final DestinationCommentFiles commentFiles;
-    private final DestinationCourseStops courseStops;
 
 
     // 추가 정보
@@ -504,74 +497,13 @@ public class DestinationService {
         }
     }
 
-    // 여행지 삭제
-
-    @Transactional
-    public void deleteById(Long id) {
-        // 연관 행과 CASCADE 대상이 사라지기 전에 각 소유 서비스에서 정리 대상을 수집한다.
-        List<String> imageUrls = destinationImageService.findImageUrlsForDeletion(id);
-        List<String> commentImageUrls = commentFiles.findAllCommentImageUrls(id);
-        /*
-          이 여행지를 담고 있는 코스도 지우기 전에 받아 둔다.
-          여행지가 사라지면 연결 행이 FK CASCADE 로 함께 없어져,
-          그다음에는 어느 코스가 영향을 받았는지 알아낼 방법이 없다.
-        */
-        List<Long> affectedCourseIds = courseStops.getCourseIdsContainingDestination(id);
-
-        // 연관 테이블 먼저 삭제
-        // 북마크는 target_type/target_id 구조라 FK cascade 대상이 아니므로 직접 지운다
-        bookmarkMapper.deleteByTarget(BookmarkTargetType.DESTINATION.name(), id);
+    /** 관리자 삭제 트랜잭션에서 카탈로그 연관 행과 여행지 본체를 순서대로 제거한다. */
+    public void deleteDestinationRows(Long id) {
         destinationMapper.deleteImagesByDestinationId(id);
         destinationMapper.deleteTranslationsByDestinationId(id);
         destinationMapper.deleteCommentsByDestinationId(id);
-        destinationMapper.deleteDestinationCategoriesByDestinationId(id); // 이 줄 추가됨
-
-        // 마지막으로 본체 삭제
+        destinationMapper.deleteDestinationCategoriesByDestinationId(id);
         destinationMapper.deleteById(id);
-
-        /*
-          방금 CASCADE 로 STOP 하나가 빠진 코스들의 번호를 메꾼다.
-          그대로 두면 남은 STOP 이 예전 번호를 들고 있어 "STOP 2" 하나만 남는다.
-
-          같은 트랜잭션 안이라 여기서 실패하면 여행지 삭제까지 함께 되돌아간다.
-          여행지만 지워지고 번호는 깨진 채로 남는 절반의 성공을 만들지 않는다.
-        */
-        courseStops.resequenceStops(affectedCourseIds);
-
-        destinationImageService.deleteFilesAfterCommit(imageUrls);
-        commentFiles.deleteImageFilesAfterCommit(commentImageUrls);
-    }
-
-    /** 관리자 목록에서 한 번에 지울 수 있는 최대 여행지 수. 목록 한 쪽(30건)과 같다. */
-    public static final int ADMIN_BULK_DELETE_LIMIT = 30;
-
-    /**
-     * 관리자 목록에서 고른 여행지 여러 건을 한 번에 지운다.
-     *
-     * <p>하나라도 이미 없는 여행지면 아무것도 지우지 않는다. 실제 삭제는 단건 삭제({@link #deleteById})를 차례로 적용해
-     * 연관 데이터 정리·코스 STOP 재정렬·커밋 후 파일 정리 규칙을 그대로 따른다.
-     * 전체가 한 트랜잭션이라 중간에 실패하면 앞서 지운 여행지까지 되돌아가고, 파일도 커밋된 뒤에만 지워진다.
-     *
-     * @return 지운 여행지 수
-     */
-    @Transactional
-    public int deleteByIds(List<Long> ids) {
-        if (ids == null || ids.isEmpty()) {
-            throw new IllegalArgumentException("삭제할 여행지를 선택해 주세요.");
-        }
-        if (ids.stream().anyMatch(id -> id == null || id <= 0)) {
-            throw new IllegalArgumentException("잘못된 여행지가 선택되었습니다. 새로고침한 뒤 다시 선택해 주세요.");
-        }
-        Set<Long> targetIds = new LinkedHashSet<>(ids);
-        if (targetIds.size() > ADMIN_BULK_DELETE_LIMIT) {
-            throw new IllegalArgumentException("한 번에 최대 " + ADMIN_BULK_DELETE_LIMIT + "건까지 삭제할 수 있습니다.");
-        }
-        if (targetIds.stream().anyMatch(id -> destinationMapper.findById(id) == null)) {
-            throw new IllegalArgumentException(
-                    "선택한 여행지 중 이미 삭제된 것이 있습니다. 새로고침한 뒤 다시 선택해 주세요.");
-        }
-        targetIds.forEach(this::deleteById);
-        return targetIds.size();
     }
 
     public Map<Long, DestinationTranslation> resolveLocalizedContentByDestinationIds(

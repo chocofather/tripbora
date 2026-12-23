@@ -8,6 +8,7 @@ import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.destination.DestinationSaveOrchestrationService;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ActivityInfoService;
@@ -47,6 +48,7 @@ class AdminDestinationTranslationTabsRenderingTest {
     private MockMvc mockMvc;
 
     @MockitoBean private DestinationService destinationService;
+    @MockitoBean DestinationDeletionService deletionService;
     @MockitoBean private CategoryService categoryService;
     @MockitoBean private AmenityService amenityService;
     @MockitoBean private CountryCategoryService countryCategoryService;

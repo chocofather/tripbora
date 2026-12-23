@@ -3,15 +3,10 @@ package com.tripbora.service.destination;
 import com.tripbora.community.contract.DestinationCommentFiles;
 import com.tripbora.course.contract.DestinationCourseStops;
 import com.tripbora.model.BookmarkTargetType;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.destination.DestinationMapper;
-import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.course.CourseServiceImpl;
-import com.tripbora.service.info.AccommodationInfoService;
-import com.tripbora.service.info.ActivityInfoService;
-import com.tripbora.service.info.AttractionInfoService;
-import com.tripbora.service.info.RestaurantInfoService;
-import com.tripbora.service.info.ShopInfoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -52,32 +47,18 @@ class DestinationDeletionCourseOrderTest {
     @Mock
     private BookmarkMapper bookmarkMapper;
     @Mock
-    private AmenityService amenityService;
-    @Mock
     private DestinationCommentFiles destinationCommentService;
     @Mock
     private DestinationCourseStops courseService;
-    @Mock
-    private AccommodationInfoService accommodationInfoService;
-    @Mock
-    private AttractionInfoService attractionInfoService;
-    @Mock
-    private RestaurantInfoService restaurantInfoService;
-    @Mock
-    private ActivityInfoService activityInfoService;
-    @Mock
-    private ShopInfoService shopInfoService;
 
-    private DestinationService destinationService;
+    private DestinationDeletionService destinationService;
 
     @BeforeEach
     void setUp() {
-        destinationService = new DestinationService(
-                destinationMapper, destinationImageService, bookmarkMapper, amenityService,
-                destinationCommentService, courseService,
-                accommodationInfoService, attractionInfoService,
-                restaurantInfoService, activityInfoService, shopInfoService,
-                new DestinationLocalizationService(destinationMapper));
+        var catalog = new DestinationService(destinationMapper, destinationImageService, null,
+                null, null, null, null, null, new DestinationLocalizationService(destinationMapper));
+        destinationService = new DestinationDeletionService(catalog, new DestinationBookmarkService(bookmarkMapper),
+                destinationImageService, destinationCommentService, courseService);
     }
 
     @Test
@@ -177,7 +158,7 @@ class DestinationDeletionCourseOrderTest {
           코스 쪽 정리가 같은 트랜잭션에 참여해야 함께 되돌아간다.
           별도 트랜잭션(REQUIRES_NEW)을 열면 삭제가 취소돼도 번호만 바뀐 채로 남는다.
         */
-        Method deleteById = DestinationService.class.getMethod("deleteById", Long.class);
+        Method deleteById = DestinationDeletionService.class.getMethod("deleteById", Long.class);
         assertThat(deleteById.getAnnotation(Transactional.class)).isNotNull();
 
         assertJoinsTheCallersTransaction(

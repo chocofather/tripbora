@@ -10,11 +10,8 @@ import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.service.wikidata.WikidataRegistrationService;
 import org.springframework.test.util.ReflectionTestUtils;
 import com.tripbora.model.DestinationType;
-import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.service.amenity.AmenityService;
-import com.tripbora.service.comment.DestinationCommentService;
-import com.tripbora.service.course.CourseService;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ActivityInfoService;
 import com.tripbora.service.info.AttractionInfoService;
@@ -52,10 +49,7 @@ class DestinationTranslationSlotSaveTest {
     @Mock private DestinationMapper destinationMapper;
     @Mock private DestinationTranslationSourceMapper sourceMapper;
     @Mock private DestinationImageService destinationImageService;
-    @Mock private BookmarkMapper bookmarkMapper;
     @Mock private AmenityService amenityService;
-    @Mock private DestinationCommentService destinationCommentService;
-    @Mock private CourseService courseService;
     @Mock private AccommodationInfoService accommodationInfoService;
     @Mock private AttractionInfoService attractionInfoService;
     @Mock private RestaurantInfoService restaurantInfoService;
@@ -67,7 +61,7 @@ class DestinationTranslationSlotSaveTest {
     @BeforeEach
     void setUp() {
         destinationService = new DestinationService(destinationMapper, destinationImageService,
-                bookmarkMapper, amenityService, destinationCommentService, courseService,
+                amenityService,
                 accommodationInfoService, attractionInfoService, restaurantInfoService,
                 activityInfoService, shopInfoService,
                 new DestinationLocalizationService(destinationMapper));

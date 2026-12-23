@@ -10,6 +10,7 @@ import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.destination.DestinationSaveOrchestrationService;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ActivityInfoService;
@@ -48,6 +49,7 @@ class AdminActivityTranslationEditFormTest {
     private static final Long DESTINATION_ID = 41L;
 
     @Mock private DestinationService destinationService;
+    @Mock private DestinationDeletionService deletionService;
     @Mock private CategoryService categoryService;
     @Mock private AmenityService amenityService;
     @Mock private CountryCategoryService countryCategoryService;
@@ -64,6 +66,7 @@ class AdminActivityTranslationEditFormTest {
     void setUp() {
         AdminDestinationController controller = new AdminDestinationController(
                 destinationService,
+                deletionService,
                 categoryService,
                 amenityService,
                 countryCategoryService,

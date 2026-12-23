@@ -16,8 +16,8 @@ import static org.mockito.Mockito.*;
 class DestinationPublicDetailBoundedTest {
     @Test void publicDetailReadsOneRepresentativeAndNeverLoadsEitherUnboundedImagePath() {
         var mapper = mock(DestinationMapper.class);
-        var service = new DestinationService(mapper, mock(DestinationImageService.class), mock(BookmarkMapper.class),
-                mock(AmenityService.class), mock(DestinationCommentService.class), mock(CourseService.class),
+        var service = new DestinationService(mapper, mock(DestinationImageService.class),
+                mock(AmenityService.class),
                 mock(AccommodationInfoService.class), mock(AttractionInfoService.class), mock(RestaurantInfoService.class),
                 mock(ActivityInfoService.class), mock(ShopInfoService.class), new DestinationLocalizationService(mapper));
         var destination = new Destination(); destination.setId(10L); destination.setType(DestinationType.ATTRACTION);

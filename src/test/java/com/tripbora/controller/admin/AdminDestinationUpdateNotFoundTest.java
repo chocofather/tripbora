@@ -10,6 +10,7 @@ import com.tripbora.service.info.ShopInfoService;
 import com.tripbora.service.info.ActivityInfoService;
 import com.tripbora.service.info.AttractionInfoService;
 import com.tripbora.service.info.RestaurantInfoService;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.kto.KtoSelectedPhotoRequestParser;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,6 +45,7 @@ class AdminDestinationUpdateNotFoundTest {
 
     @Mock
     private DestinationService destinationService;
+    @Mock private DestinationDeletionService deletionService;
     @Mock
     private CategoryService categoryService;
     @Mock
@@ -69,6 +71,7 @@ class AdminDestinationUpdateNotFoundTest {
     void setUp() {
         AdminDestinationController controller = new AdminDestinationController(
                 destinationService,
+                deletionService,
                 categoryService,
                 amenityService,
                 countryCategoryService,

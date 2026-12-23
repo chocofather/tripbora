@@ -14,6 +14,7 @@ import com.tripbora.service.info.ShopInfoService;
 import com.tripbora.service.info.ActivityInfoService;
 import com.tripbora.service.info.AttractionInfoService;
 import com.tripbora.service.info.RestaurantInfoService;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.file.UnsupportedImageFormatException;
 import com.tripbora.service.kto.KtoSelectedPhotoRequestParser;
@@ -62,6 +63,7 @@ class AdminDestinationInvalidImageUxTest {
 
     @Mock
     private DestinationService destinationService;
+    @Mock private DestinationDeletionService deletionService;
     @Mock
     private CategoryService categoryService;
     @Mock
@@ -87,6 +89,7 @@ class AdminDestinationInvalidImageUxTest {
     void setUp() {
         AdminDestinationController controller = new AdminDestinationController(
                 destinationService,
+                deletionService,
                 categoryService,
                 amenityService,
                 countryCategoryService,

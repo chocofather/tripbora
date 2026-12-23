@@ -9,6 +9,7 @@ import com.tripbora.security.CustomUserDetails;
 import com.tripbora.security.DestinationCatalogApiSecurity;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.destination.DestinationSavePersistenceService;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ActivityInfoService;
@@ -37,6 +38,7 @@ import static com.tripbora.controller.admin.AdminDestinationViews.id;
 @RequestMapping(DestinationCatalogApiSecurity.DESTINATIONS)
 public class AdminDestinationCatalogController {
     private final DestinationService destinations;
+    private final DestinationDeletionService deletionService;
     private final CountryCategoryService regions;
     private final DestinationSavePersistenceService registration;
     private final RestaurantInfoService restaurantInfo;
@@ -131,12 +133,12 @@ public class AdminDestinationCatalogController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         if (id <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        destinations.deleteById(id);
+        deletionService.deleteById(id);
     }
 
     @PostMapping(value = "/bulk-delete", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Deleted deleteBatch(@RequestBody Selection selection) {
-        return new Deleted(destinations.deleteByIds(AdminDestinationInput.ids(selection.destinationIds())));
+        return new Deleted(deletionService.deleteByIds(AdminDestinationInput.ids(selection.destinationIds())));
     }
 
     private static boolean hasText(String value) {

@@ -57,4 +57,9 @@ public class DestinationBookmarkService {
     public void removeBookmark(Long userId, Long destinationId) {
         bookmarkMapper.delete(userId, TARGET_TYPE, destinationId);
     }
+
+    /** 관리자 삭제 트랜잭션에서 대상 여행지를 찜한 모든 회원의 북마크를 제거한다. */
+    public void deleteAllForDestination(Long destinationId) {
+        bookmarkMapper.deleteByTarget(TARGET_TYPE, destinationId);
+    }
 }

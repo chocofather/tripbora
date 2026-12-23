@@ -391,7 +391,8 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] X1의 R9·P3·P4·F2 완료 근거를 대조하고 여행지·댓글 사진 조회와 영향 코스 조회·STOP 복구를 소유 서비스에 위임했다. 변경 전 184건과 REST 회귀 2건을 포함한 변경 후 186건이 통과했다. REST·HTTP·STOMP 계약은 일치했고 모듈 경계 예외는 253건을 유지했다. [X1 구현 및 자동 검증](phase06-plan.adoc#phase06-x1)
 - [x] X1의 합성 MySQL·임시 파일 검증 7개 시나리오와 전후 비교기를 준비했다. 두 번들의 서비스·Mapper 로딩과 비교기의 합성 로그 처리를 확인했다. [격리 검증 준비](phase06-plan.adoc#phase06-x1-dev)
 - [x] X1 최종 완료. 격리 MySQL 실행 `adf6c0a4c415`에서 변경 전후 각각 7건의 정합성·트랜잭션 결과와 SQL 호출 순서·행 수가 일치했다. `X1_COMPARE MATCH 7`, `X1_VERDICT PASS`, `X1_CLEANUP containers=0 networks=0`을 대조했다. [통합 검증 결과](phase06-plan.adoc#phase06-x1-dev)
-- [ ] X2는 관리자 MVC·REST의 단건·일괄 삭제를 공통 트랜잭션 조율 서비스로 옮긴다. 선행 작업 X1은 완료했으며 X2는 착수 승인 대기 상태다. [X2 범위 및 검증 방법](phase06-plan.adoc#phase06-x2)
+- [x] X2에서 관리자 MVC·REST의 단건·일괄 삭제를 공통 트랜잭션 서비스로 옮기고 여행지 북마크 삭제를 커뮤니티에 위임했다. 기존 집중 192건과 트랜잭션 검증 2건이 통과했다. REST·HTTP·STOMP 계약이 일치했고 모듈 경계 예외는 253건에서 248건으로 줄었다. [X2 구현 및 자동 검증](phase06-plan.adoc#phase06-x2)
+- [x] X2 최종 완료. 격리 MySQL 실행 `36fd9f942072`에서 변경 전후 7개 시나리오의 정합성·SQL 순서·행 수가 일치했다. 회원 3명의 북마크, 다른 대상 유형과 일괄 롤백 보존을 확인했고 `X2_COMPARE MATCH 7`, `X2_VERDICT PASS`, `X2_CLEANUP containers=0 networks=0`을 대조했다. [X2 통합 검증 결과](phase06-plan.adoc#phase06-x2-dev)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인

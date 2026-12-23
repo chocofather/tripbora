@@ -7,11 +7,8 @@ import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationTranslation;
 import com.tripbora.model.DestinationType;
 import com.tripbora.model.AttractionInfo;
-import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.service.amenity.AmenityService;
-import com.tripbora.service.comment.DestinationCommentService;
-import com.tripbora.service.course.CourseService;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ActivityInfoService;
 import com.tripbora.service.info.AttractionInfoService;
@@ -39,10 +36,7 @@ class DestinationServiceLocalizedDetailTest {
 
     @Mock private DestinationMapper destinationMapper;
     @Mock private DestinationImageService destinationImageService;
-    @Mock private BookmarkMapper bookmarkMapper;
     @Mock private AmenityService amenityService;
-    @Mock private DestinationCommentService destinationCommentService;
-    @Mock private CourseService courseService;
     @Mock private AccommodationInfoService accommodationInfoService;
     @Mock private AttractionInfoService attractionInfoService;
     @Mock private RestaurantInfoService restaurantInfoService;
@@ -54,7 +48,7 @@ class DestinationServiceLocalizedDetailTest {
     @BeforeEach
     void setUpBaseDetail() {
         destinationService = new DestinationService(destinationMapper, destinationImageService,
-                bookmarkMapper, amenityService, destinationCommentService, courseService,
+                amenityService,
                 accommodationInfoService, attractionInfoService, restaurantInfoService,
                 activityInfoService, shopInfoService,
                 new DestinationLocalizationService(destinationMapper));

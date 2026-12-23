@@ -10,6 +10,7 @@ import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationSavePersistenceService;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.category.CategoryService;
@@ -58,6 +59,7 @@ class AdminDestinationCatalogApiTest {
     @MockitoBean CountryCategoryAdminService regionAdmin;
     @MockitoBean CountryCategoryBulkCreateService regionBulk;
     @MockitoBean DestinationService destinations;
+    @MockitoBean DestinationDeletionService deletionService;
     @MockitoBean DestinationSavePersistenceService registration;
     @MockitoBean DestinationImageService images;
     @MockitoBean CountryCategoryService regions;
@@ -98,7 +100,7 @@ class AdminDestinationCatalogApiTest {
         mvc.perform(post(BASE + "/bulk-delete").with(user(account(UserRole.ADMIN)))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("INVALID_CSRF"));
-        verifyNoInteractions(destinations);
+        verifyNoInteractions(deletionService);
     }
 
     @Test
@@ -106,14 +108,14 @@ class AdminDestinationCatalogApiTest {
         var admin = user(account(UserRole.ADMIN));
         mvc.perform(delete(BASE + "/5").with(admin).with(csrf()))
                 .andExpect(status().isNoContent()).andExpect(content().string(""));
-        verify(destinations).deleteById(5L);
+        verify(deletionService).deleteById(5L);
 
         var selection = List.of(8L, 3L, 8L);
-        when(destinations.deleteByIds(selection)).thenReturn(2);
+        when(deletionService.deleteByIds(selection)).thenReturn(2);
         mvc.perform(post(BASE + "/bulk-delete").with(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"destinationIds\":[\"8\",\"3\",\"8\"]}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.deleted").value(2));
-        verify(destinations).deleteByIds(selection);
+        verify(deletionService).deleteByIds(selection);
     }
 
     @Test

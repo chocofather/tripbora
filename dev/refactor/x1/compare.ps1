@@ -1,6 +1,10 @@
-param([Parameter(Mandatory = $true)][string]$ResultsDirectory)
+param(
+    [Parameter(Mandatory = $true)][string]$ResultsDirectory,
+    [ValidateSet('X1', 'X2')][string]$Phase = 'X1'
+)
 
 $ErrorActionPreference = 'Stop'
+$Phase = $Phase.ToUpperInvariant()
 $expected = [ordered]@{
     'single'             = 'commit tx=0 beforeCommit=true detail=cleaned'
     'bulk'               = 'commit tx=0 beforeCommit=true detail=cleaned'
@@ -13,17 +17,21 @@ $expected = [ordered]@{
 
 function Read-X1Results([string]$Stage) {
     $lines = @(Get-Content -LiteralPath (Join-Path $ResultsDirectory "$Stage.log") -Encoding UTF8)
-    $engine = @($lines -cmatch '^X1_DB 9\.2\.0\S* REPEATABLE-READ$')
-    $results = @($lines -clike 'X1_RESULT *')
-    $isolated = "X1_ISOLATED $Stage local-engine internal-network no-ports tmpfs seed-only"
+    $engine = @($lines -cmatch "^${Phase}_DB 9\.2\.0\S* REPEATABLE-READ$")
+    $results = @($lines -clike "${Phase}_RESULT *")
+    $isolated = "${Phase}_ISOLATED $Stage local-engine internal-network no-ports tmpfs seed-only"
     if ($engine.Count -ne 1 -or @($lines -ceq $isolated).Count -ne 1 -or
-        @($lines -ceq 'X1_RUN COMPLETE 7').Count -ne 1 -or $results.Count -ne $expected.Count -or
-        @($lines -clike 'X1_RUN FAILED *').Count -gt 0) {
+        @($lines -ceq "${Phase}_RUN COMPLETE 7").Count -ne 1 -or $results.Count -ne $expected.Count -or
+        @($lines -clike "${Phase}_RUN FAILED *").Count -gt 0) {
         throw "$Stage incomplete or failed"
+    }
+    if ($Phase -eq 'X2' -and
+        @($lines -ceq 'X2_BOOKMARKS users=3 other-types=COURSE,POST bulk-rollback=preserved').Count -ne 1) {
+        throw "$Stage missing X2 bookmark integrity"
     }
     $cases = @{}
     foreach ($name in $expected.Keys) {
-        $rows = @($results -cmatch "^X1_RESULT $name integrity=OK outcome=$($expected[$name]) sql=\S+$")
+        $rows = @($results -cmatch "^${Phase}_RESULT $name integrity=OK outcome=$($expected[$name]) sql=\S+$")
         if ($rows.Count -ne 1) { throw "$Stage invalid result for $name" }
         $cases[$name] = $rows[0]
     }
@@ -36,11 +44,11 @@ try {
     if ($baseline.Engine -cne $candidate.Engine) { throw 'MySQL settings differ' }
     $changed = @($expected.Keys | Where-Object { $baseline.Cases[$_] -cne $candidate.Cases[$_] })
     if ($changed.Count) { throw "Outcome or SQL trace changed: $($changed -join ',')" }
-    'X1_COMPARE MATCH 7'
-    'X1_VERDICT PASS'
+    "${Phase}_COMPARE MATCH 7"
+    "${Phase}_VERDICT PASS"
     exit 0
 } catch {
-    "X1_COMPARE FAILED $($_.Exception.Message)"
-    'X1_VERDICT FAIL'
+    "${Phase}_COMPARE FAILED $($_.Exception.Message)"
+    "${Phase}_VERDICT FAIL"
     exit 1
 }

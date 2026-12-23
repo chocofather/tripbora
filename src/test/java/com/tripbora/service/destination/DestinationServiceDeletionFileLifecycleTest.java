@@ -2,23 +2,18 @@ package com.tripbora.service.destination;
 
 import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.BookmarkTargetType;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
 import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.course.CourseService;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.service.translation.LocalContentLanguageDetector;
 import com.tripbora.service.user.TestWithdrawnMemberName;
-import com.tripbora.service.info.AccommodationInfoService;
-import com.tripbora.service.info.ActivityInfoService;
-import com.tripbora.service.info.AttractionInfoService;
-import com.tripbora.service.info.RestaurantInfoService;
-import com.tripbora.service.info.ShopInfoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -52,23 +47,11 @@ class DestinationServiceDeletionFileLifecycleTest {
     @Mock
     private BookmarkMapper bookmarkMapper;
     @Mock
-    private AmenityService amenityService;
-    @Mock
     private DestinationCommentMapper destinationCommentMapper;
     @Mock
     private DestinationCommentImageMapper destinationCommentImageMapper;
     @Mock
     private UserMapper userMapper;
-    @Mock
-    private AccommodationInfoService accommodationInfoService;
-    @Mock
-    private AttractionInfoService attractionInfoService;
-    @Mock
-    private RestaurantInfoService restaurantInfoService;
-    @Mock
-    private ActivityInfoService activityInfoService;
-    @Mock
-    private ShopInfoService shopInfoService;
     /** 여행지가 빠진 코스의 STOP 번호를 다시 매기는 일만 맡긴다. */
     @Mock
     private CourseService courseService;
@@ -76,7 +59,7 @@ class DestinationServiceDeletionFileLifecycleTest {
     @TempDir
     Path uploadRoot;
 
-    private DestinationService destinationService;
+    private DestinationDeletionService destinationService;
 
     @BeforeEach
     void setUp() {
@@ -93,21 +76,10 @@ class DestinationServiceDeletionFileLifecycleTest {
                 new LocalContentLanguageDetector(),
                 TestWithdrawnMemberName.real());
         ReflectionTestUtils.setField(destinationCommentService, "uploadPath", uploadRoot.toString());
-        destinationService = new DestinationService(
-                destinationMapper,
-                destinationImageService,
-                bookmarkMapper,
-                amenityService,
-                destinationCommentService,
-                courseService,
-                accommodationInfoService,
-                attractionInfoService,
-                restaurantInfoService,
-                activityInfoService,
-                shopInfoService,
-                new DestinationLocalizationService(destinationMapper)
-        );
-        ReflectionTestUtils.setField(destinationService, "uploadPath", uploadRoot.toString());
+        var catalog = new DestinationService(destinationMapper, destinationImageService, null,
+                null, null, null, null, null, new DestinationLocalizationService(destinationMapper));
+        destinationService = new DestinationDeletionService(catalog, new DestinationBookmarkService(bookmarkMapper),
+                destinationImageService, destinationCommentService, courseService);
     }
 
     @Test
@@ -159,7 +131,7 @@ class DestinationServiceDeletionFileLifecycleTest {
 
     @Test
     void bookmarkDeletionSharesTheDestinationDeletionTransaction() throws Exception {
-        Method deleteById = DestinationService.class.getMethod("deleteById", Long.class);
+        Method deleteById = DestinationDeletionService.class.getMethod("deleteById", Long.class);
         Transactional transactional = deleteById.getAnnotation(Transactional.class);
 
         // 별도 transaction 없이 기존 삭제 transaction 안에서 함께 rollback 된다

@@ -33,6 +33,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -45,19 +47,24 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 
 /** 일회용 MySQL과 컨테이너의 임시 파일만 사용하는 여행지 삭제 전후 검증. */
 public class X1Verification {
     private static final List<Integer> IDS = List.of(1, 2, 3, 4);
     private static final ThreadLocal<Trace> CURRENT = new ThreadLocal<>();
+    private final String phase;
     private final JdbcTemplate jdbc;
     private final DataSourceTransactionManager manager;
     private final Path root;
-    private final DestinationService destinations;
+    private final Deletion deletion;
     private final CourseMapper courses;
     private final CourseStructureMapper schedule;
 
-    private X1Verification(String stage, Path root, String password) throws Exception {
+    private X1Verification(String stage, String phase, Path root, String password, DeletionFactory factoryForStage)
+            throws Exception {
+        this.phase = phase;
         this.root = root;
         var source = new DriverManagerDataSource(
                 "jdbc:mysql://x1-mysql:3306/tripbora_x1_fixture?sslMode=DISABLED&allowPublicKeyRetrieval=true"
@@ -84,17 +91,60 @@ public class X1Verification {
         var comments = proxy(new DestinationCommentService(null, null,
                 session.getMapper(DestinationCommentImageMapper.class), null, files, null, null));
         var stops = proxy(new CourseServiceImpl(courses, null, null, null, null, images, null, null, null, null));
-        destinations = proxy(new DestinationService(mapper, images, session.getMapper(BookmarkMapper.class), null,
-                comments, stops, null, null, null, null, null, null));
-        var parameters = DestinationService.class.getConstructors()[0].getParameterTypes();
+        deletion = factoryForStage.create(new DeletionDependencies(manager, mapper,
+                session.getMapper(BookmarkMapper.class), images, comments, stops), stage);
+    }
+
+    record Deletion(Consumer<Long> single, ToIntFunction<List<Long>> bulk) {}
+
+    @FunctionalInterface
+    interface DeletionFactory {
+        Deletion create(DeletionDependencies dependencies, String stage) throws ReflectiveOperationException;
+    }
+
+    record DeletionDependencies(DataSourceTransactionManager manager, DestinationMapper mapper,
+                                BookmarkMapper bookmarks, DestinationImageService images,
+                                DestinationCommentService comments, CourseServiceImpl stops) {
+        <T> T proxy(T service) {
+            return X1Verification.proxy(manager, service);
+        }
+    }
+
+    /** X1 당시의 두 생성자와 진입점을 각 번들의 클래스에서 가져온다. */
+    static Deletion legacyDeletion(DeletionDependencies deps, String stage) throws ReflectiveOperationException {
+        var constructor = DestinationService.class.getConstructors()[0];
+        var parameters = constructor.getParameterTypes();
         boolean baseline = stage.equals("baseline");
-        require(parameters[4].getSimpleName().equals(baseline ? "DestinationCommentService" : "DestinationCommentFiles")
+        require(parameters.length == 12
+                && parameters[4].getSimpleName().equals(baseline ? "DestinationCommentService" : "DestinationCommentFiles")
                 && parameters[5].getSimpleName().equals(baseline ? "CourseService" : "DestinationCourseStops"),
                 "Unexpected service bundle for " + stage);
+        var single = DestinationService.class.getMethod("deleteById", Long.class);
+        var bulk = DestinationService.class.getMethod("deleteByIds", List.class);
+        var destinations = deps.proxy(constructor.newInstance(deps.mapper(), deps.images(), deps.bookmarks(), null,
+                deps.comments(), deps.stops(), null, null, null, null, null, null));
+        return new Deletion(id -> invoke(single, destinations, id),
+                ids -> (int) invoke(bulk, destinations, ids));
+    }
+
+    private static Object invoke(Method method, Object target, Object argument) {
+        try {
+            return method.invoke(target, argument);
+        } catch (InvocationTargetException failure) {
+            if (failure.getCause() instanceof RuntimeException runtimeFailure) throw runtimeFailure;
+            if (failure.getCause() instanceof Error error) throw error;
+            throw new IllegalStateException(failure.getCause());
+        } catch (IllegalAccessException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    private <T> T proxy(T service) {
+        return proxy(manager, service);
     }
 
     @SuppressWarnings("unchecked")
-    private <T> T proxy(T service) {
+    private static <T> T proxy(DataSourceTransactionManager manager, T service) {
         var factory = new ProxyFactory(service);
         factory.setProxyTargetClass(true);
         factory.addAdvice(new TransactionInterceptor(manager, new AnnotationTransactionAttributeSource()));
@@ -102,17 +152,22 @@ public class X1Verification {
     }
 
     public static void main(String[] args) throws Exception {
+        run(args, "X1", X1Verification::legacyDeletion);
+    }
+
+    static void run(String[] args, String phase, DeletionFactory factory) throws Exception {
         require(args.length >= 1 && Set.of("baseline", "candidate").contains(args[0]), "Invalid stage");
         if (args.length == 2 && args[1].equals("--check-bundle")) {
-            new X1Verification(args[0], Path.of("."), null);
-            System.out.println("X1_BUNDLE_OK " + args[0]);
+            new X1Verification(args[0], phase, Path.of("."), null, factory);
+            System.out.println(phase + "_BUNDLE_OK " + args[0]);
             return;
         }
-        String password = System.getenv("X1_TEST_PASSWORD");
+        String password = System.getenv(phase + "_TEST_PASSWORD");
         require(args.length == 1 && password != null && !password.isBlank(), "Missing fixture environment");
         Path tmp = Path.of("/tmp");
         require(Files.getFileStore(tmp).type().equals("tmpfs") && !Files.isSymbolicLink(tmp), "Expected tmpfs");
-        var runner = new X1Verification(args[0], Files.createTempDirectory(tmp, "x1-"), password);
+        var runner = new X1Verification(args[0], phase, Files.createTempDirectory(tmp, "destination-deletion-"),
+                password, factory);
         runner.checkFixture();
         runner.run("single", false, "none", false);
         runner.run("bulk", true, "none", false);
@@ -121,7 +176,10 @@ public class X1Verification {
         runner.run("file-failure", false, "none", true);
         runner.race(false);
         runner.race(true);
-        System.out.println("X1_RUN COMPLETE 7");
+        if (phase.equals("X2")) {
+            System.out.println("X2_BOOKMARKS users=3 other-types=COURSE,POST bulk-rollback=preserved");
+        }
+        System.out.println(phase + "_RUN COMPLETE 7");
     }
 
     private void checkFixture() {
@@ -133,7 +191,7 @@ public class X1Verification {
         require(version.startsWith("9.2.0") && "REPEATABLE-READ".equals(isolation), "Unexpected MySQL settings");
         require(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()"
                 + " AND engine='InnoDB'", Integer.class) == 17, "Unexpected fixture tables");
-        System.out.println("X1_DB " + version + " " + isolation);
+        System.out.println(phase + "_DB " + version + " " + isolation);
     }
 
     private Path file(String directory, int id) {
@@ -150,6 +208,10 @@ public class X1Verification {
         for (int id : IDS) {
             jdbc.update("INSERT INTO destinations(id, region_id) VALUES (?, 1)", id);
             jdbc.update("INSERT INTO bookmarks(user_id,target_type,target_id) VALUES (1,'DESTINATION',?), (1,'COURSE',?)", id, id);
+            if (phase.equals("X2")) {
+                jdbc.update("INSERT INTO bookmarks(user_id,target_type,target_id) VALUES"
+                        + " (2,'DESTINATION',?), (3,'DESTINATION',?), (2,'POST',?)", id, id, id);
+            }
             jdbc.update("INSERT INTO destination_images(id,destination_id,image_url) VALUES (?,?,?)",
                     id, id, "/uploads/destinations/" + id + ".jpg");
             jdbc.update("INSERT INTO destination_image_sources(destination_image_id) VALUES (?)", id);
@@ -191,6 +253,10 @@ public class X1Verification {
                 require(trace.statements.contains("deleteById=1") && trace.statements.contains("updateCourseDestinationVisitOrder=1"),
                         "First deletion did not finish");
             }
+            if (phase.equals("X2")) {
+                require(trace.statements.stream().filter("deleteByTarget=3"::equals).count() == (bulk ? 2 : 1),
+                        "All owners' bookmarks must be deleted before commit or rollback");
+            }
             verifyState(rollback ? Set.of() : bulk ? Set.of(2, 3) : Set.of(2), denyDelete, false);
             result(name, outcome, trace, denyDelete ? "destination-retained" : rollback ? "preserved" : "cleaned");
         } finally {
@@ -203,9 +269,9 @@ public class X1Verification {
         CURRENT.set(trace);
         try {
             if (bulk) {
-                require(destinations.deleteByIds(List.of(2L, 3L, 2L)) == 2, "Bulk duplicate count");
+                require(deletion.bulk().applyAsInt(List.of(2L, 3L, 2L)) == 2, "Bulk duplicate count");
             } else {
-                destinations.deleteById(id);
+                deletion.single().accept(id);
             }
             require(trace.status == TransactionSynchronization.STATUS_COMMITTED && trace.preCommit, "Missing commit");
             return "commit";
@@ -302,7 +368,6 @@ public class X1Verification {
         List<Integer> kept = IDS.stream().filter(id -> !removed.contains(id)).toList();
         // 합성 데이터의 각 자식 행은 여행지와 동일한 ID를 사용한다. 다른 종류의 북마크도 함께 검사한다.
         for (String projection : List.of("id FROM destinations",
-                "target_id FROM bookmarks WHERE target_type='DESTINATION'",
                 "id FROM destination_images", "destination_image_id FROM destination_image_sources",
                 "id FROM destination_comments", "id FROM destination_comment_images", "comment_id FROM comment_likes",
                 "id FROM destination_translations", "destination_translation_id FROM destination_translation_sources",
@@ -310,8 +375,25 @@ public class X1Verification {
             require(jdbc.queryForList("SELECT " + projection + " ORDER BY 1", Integer.class).equals(kept),
                     "Unexpected linked rows: " + projection);
         }
-        require(jdbc.queryForList("SELECT target_id FROM bookmarks WHERE target_type='COURSE' ORDER BY 1",
-                Integer.class).equals(IDS), "Other bookmarks changed");
+        var expectedBookmarks = new ArrayList<String>();
+        for (int id : IDS) {
+            expectedBookmarks.add("COURSE/1/" + id);
+        }
+        int bookmarkUsers = phase.equals("X2") ? 3 : 1;
+        for (int user = 1; user <= bookmarkUsers; user++) {
+            for (int id : kept) {
+                expectedBookmarks.add("DESTINATION/" + user + "/" + id);
+            }
+        }
+        if (phase.equals("X2")) {
+            for (int id : IDS) {
+                expectedBookmarks.add("POST/2/" + id);
+            }
+        }
+        require(jdbc.queryForList("""
+                SELECT CONCAT_WS('/',target_type,user_id,target_id) FROM bookmarks
+                ORDER BY target_type,user_id,target_id
+                """, String.class).equals(expectedBookmarks), "Bookmark integrity");
         require(jdbc.queryForList("SELECT id FROM courses ORDER BY id", Integer.class).equals(List.of(10, 20, 30)),
                 "Course lost");
         List<String> expected = new ArrayList<>();
@@ -354,8 +436,8 @@ public class X1Verification {
                 "Unexpected file state: " + path.getFileName());
     }
 
-    private static void result(String name, String outcome, Trace trace, String detail) {
-        System.out.println("X1_RESULT " + name + " integrity=OK outcome=" + outcome + " tx=" + trace.status
+    private void result(String name, String outcome, Trace trace, String detail) {
+        System.out.println(phase + "_RESULT " + name + " integrity=OK outcome=" + outcome + " tx=" + trace.status
                 + " beforeCommit=" + trace.preCommit + " detail=" + detail + " sql=" + String.join(",", trace.statements));
     }
 

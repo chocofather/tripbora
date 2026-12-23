@@ -2,6 +2,7 @@ package com.tripbora.service.destination;
 
 import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.BookmarkTargetType;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.repository.bookmark.BookmarkMapper;
@@ -9,15 +10,9 @@ import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
 import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.course.CourseService;
 import com.tripbora.service.file.FileUploadService;
-import com.tripbora.service.info.AccommodationInfoService;
-import com.tripbora.service.info.ActivityInfoService;
-import com.tripbora.service.info.AttractionInfoService;
-import com.tripbora.service.info.RestaurantInfoService;
-import com.tripbora.service.info.ShopInfoService;
 import com.tripbora.service.translation.LocalContentLanguageDetector;
 import com.tripbora.service.user.TestWithdrawnMemberName;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,21 +58,15 @@ class DestinationServiceBulkDeletionTest {
 
     @Mock private DestinationMapper destinationMapper;
     @Mock private BookmarkMapper bookmarkMapper;
-    @Mock private AmenityService amenityService;
     @Mock private DestinationCommentMapper destinationCommentMapper;
     @Mock private DestinationCommentImageMapper destinationCommentImageMapper;
     @Mock private UserMapper userMapper;
-    @Mock private AccommodationInfoService accommodationInfoService;
-    @Mock private AttractionInfoService attractionInfoService;
-    @Mock private RestaurantInfoService restaurantInfoService;
-    @Mock private ActivityInfoService activityInfoService;
-    @Mock private ShopInfoService shopInfoService;
     @Mock private CourseService courseService;
 
     @TempDir
     Path uploadRoot;
 
-    private DestinationService destinationService;
+    private DestinationDeletionService destinationService;
 
     @BeforeEach
     void setUp() {
@@ -94,21 +83,10 @@ class DestinationServiceBulkDeletionTest {
                 new LocalContentLanguageDetector(),
                 TestWithdrawnMemberName.real());
         ReflectionTestUtils.setField(destinationCommentService, "uploadPath", uploadRoot.toString());
-        destinationService = new DestinationService(
-                destinationMapper,
-                destinationImageService,
-                bookmarkMapper,
-                amenityService,
-                destinationCommentService,
-                courseService,
-                accommodationInfoService,
-                attractionInfoService,
-                restaurantInfoService,
-                activityInfoService,
-                shopInfoService,
-                new DestinationLocalizationService(destinationMapper)
-        );
-        ReflectionTestUtils.setField(destinationService, "uploadPath", uploadRoot.toString());
+        var catalog = new DestinationService(destinationMapper, destinationImageService, null,
+                null, null, null, null, null, new DestinationLocalizationService(destinationMapper));
+        destinationService = new DestinationDeletionService(catalog, new DestinationBookmarkService(bookmarkMapper),
+                destinationImageService, destinationCommentService, courseService);
     }
 
     @Test
@@ -178,7 +156,7 @@ class DestinationServiceBulkDeletionTest {
 
     @Test
     void moreThanOnePageOfDestinationsIsRejected() {
-        List<Long> tooMany = LongStream.rangeClosed(1, DestinationService.ADMIN_BULK_DELETE_LIMIT + 1)
+        List<Long> tooMany = LongStream.rangeClosed(1, DestinationDeletionService.ADMIN_BULK_DELETE_LIMIT + 1)
                 .boxed().toList();
 
         assertThatThrownBy(() -> destinationService.deleteByIds(tooMany))
@@ -187,7 +165,7 @@ class DestinationServiceBulkDeletionTest {
         verifyNoInteractions(destinationMapper, bookmarkMapper, courseService);
 
         // 정확히 한 쪽(30건)은 지울 수 있다
-        List<Long> onePage = new ArrayList<>(tooMany.subList(0, DestinationService.ADMIN_BULK_DELETE_LIMIT));
+        List<Long> onePage = new ArrayList<>(tooMany.subList(0, DestinationDeletionService.ADMIN_BULK_DELETE_LIMIT));
         existing(onePage.toArray(Long[]::new));
         assertThat(withTransactionSynchronization(() -> destinationService.deleteByIds(onePage))).isEqualTo(30);
     }
@@ -253,7 +231,7 @@ class DestinationServiceBulkDeletionTest {
 
     @Test
     void theWholeSelectionSharesOneTransaction() throws Exception {
-        Transactional transactional = DestinationService.class.getMethod("deleteByIds", List.class)
+        Transactional transactional = DestinationDeletionService.class.getMethod("deleteByIds", List.class)
                 .getAnnotation(Transactional.class);
 
         // 중간에 실패하면 앞서 지운 여행지까지 함께 되돌아간다

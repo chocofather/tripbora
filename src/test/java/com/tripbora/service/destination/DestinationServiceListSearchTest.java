@@ -1,10 +1,7 @@
 package com.tripbora.service.destination;
 
-import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.service.amenity.AmenityService;
-import com.tripbora.service.comment.DestinationCommentService;
-import com.tripbora.service.course.CourseService;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ActivityInfoService;
 import com.tripbora.service.info.AttractionInfoService;
@@ -36,11 +33,7 @@ class DestinationServiceListSearchTest {
     @Mock
     private DestinationImageService destinationImageService;
     @Mock
-    private BookmarkMapper bookmarkMapper;
-    @Mock
     private AmenityService amenityService;
-    @Mock
-    private DestinationCommentService destinationCommentService;
     @Mock
     private AccommodationInfoService accommodationInfoService;
     @Mock
@@ -51,16 +44,13 @@ class DestinationServiceListSearchTest {
     private ActivityInfoService activityInfoService;
     @Mock
     private ShopInfoService shopInfoService;
-    @Mock
-    private CourseService courseService;
 
     private DestinationService destinationService;
 
     @BeforeEach
     void setUp() {
         destinationService = new DestinationService(
-                destinationMapper, destinationImageService, bookmarkMapper, amenityService,
-                destinationCommentService, courseService,
+                destinationMapper, destinationImageService, amenityService,
                 accommodationInfoService, attractionInfoService,
                 restaurantInfoService, activityInfoService, shopInfoService,
                 new DestinationLocalizationService(destinationMapper));

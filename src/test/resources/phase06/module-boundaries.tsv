@@ -1,7 +1,6 @@
 # ea9d03d7 | rule, source, target (cycle rows use module names)
 # See docs/refactoring/phase06-plan.adoc for scope and exception review.
 cycle	catalog	community
-cycle	catalog	course
 cycle	catalog	files
 cycle	catalog	ingestion
 cycle	catalog	reference
@@ -183,9 +182,6 @@ direction	service.destination.DestinationSavePersistenceService	service.pixabay.
 direction	service.destination.DestinationSavePersistenceService	service.pixabay.PreparedPixabayPhoto
 direction	service.destination.DestinationSavePersistenceService	service.wikidata.CommonsPhotoSelectionException
 direction	service.destination.DestinationSavePersistenceService	service.wikidata.PreparedCommonsPhoto
-direction	service.destination.DestinationService	community.contract.DestinationCommentFiles
-direction	service.destination.DestinationService	course.contract.DestinationCourseStops
-direction	service.destination.DestinationService	repository.bookmark.BookmarkMapper
 direction	service.destination.DestinationService	service.wikidata.WikidataRegistrationService
 direction	service.file.FileUploadService	service.travelinfo.structured.StructuredImagePolicy
 direction	service.policy.GalleryConsentService	repository.comment.DestinationCommentImageMapper
@@ -218,7 +214,6 @@ direction	service.user.AccountPurgeTransactionService	repository.diary.DiaryMapp
 direction	service.user.SocialSignupAuthenticationService	config.CustomLoginSuccessHandler
 direction	service.user.UserService	security.AccountAbuseGuard
 direction	service.user.UserService	security.AccountAbuseGuard$RecoveryEmailKind
-persistence	service.destination.DestinationService	repository.bookmark.BookmarkMapper
 persistence	service.destinationimport.DestinationFieldProtectionService	repository.destination.DestinationFieldProtectionMapper
 persistence	service.destinationimport.DestinationUpdateStore	repository.destination.DestinationJsonUpdateMapper
 persistence	service.destinationimport.DestinationUpdateStore	repository.destination.DestinationMapper

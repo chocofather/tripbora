@@ -10,6 +10,7 @@ import com.tripbora.service.info.ShopInfoService;
 import com.tripbora.service.info.ActivityInfoService;
 import com.tripbora.service.info.AttractionInfoService;
 import com.tripbora.service.info.RestaurantInfoService;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.kto.KtoSelectedPhotoRequestParser;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,6 +45,7 @@ class AdminDestinationListSearchTest {
 
     @Mock
     private DestinationService destinationService;
+    @Mock private DestinationDeletionService deletionService;
     @Mock
     private CategoryService categoryService;
     @Mock
@@ -69,6 +71,7 @@ class AdminDestinationListSearchTest {
     void setUp() {
         controller = new AdminDestinationController(
                 destinationService,
+                deletionService,
                 categoryService,
                 amenityService,
                 countryCategoryService,
@@ -375,7 +378,7 @@ class AdminDestinationListSearchTest {
         String redirect = controller.deleteDestination(7L, "domestic", "CAFE", "missing_image",
                 null, null, null, null, null, " 카페 ", "oldest", "2", "hidden");
 
-        verify(destinationService).deleteById(7L);
+        verify(deletionService).deleteById(7L);
         assertThat(redirect)
                 .startsWith("redirect:/admin/destinations?")
                 .contains("scope=domestic", "destinationType=CAFE", "dataStatus=missing_image",

@@ -11,6 +11,7 @@ import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationNotFoundException;
+import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destination.DestinationSaveOrchestrationService;
 import com.tripbora.service.destination.DestinationDuplicateCheck;
@@ -54,6 +55,7 @@ import java.util.stream.Collectors;
 public class AdminDestinationController {
 
     private final DestinationService destinationService;
+    private final DestinationDeletionService deletionService;
     private final CategoryService categoryService;
     private final AmenityService amenityService;
     private final CountryCategoryService countryCategoryService;
@@ -67,6 +69,7 @@ public class AdminDestinationController {
     private final ShopInfoService shopInfoService;
 
     public AdminDestinationController(DestinationService destinationService,
+                                      DestinationDeletionService deletionService,
                                       CategoryService categoryService,
                                       AmenityService amenityService,
                                       CountryCategoryService countryCategoryService,
@@ -78,6 +81,7 @@ public class AdminDestinationController {
                                       ActivityInfoService activityInfoService,
                                       ShopInfoService shopInfoService) {
         this.destinationService = destinationService;
+        this.deletionService = deletionService;
         this.categoryService = categoryService;
         this.amenityService = amenityService;
         this.countryCategoryService = countryCategoryService;
@@ -551,7 +555,7 @@ public class AdminDestinationController {
                                     @RequestParam(value = "sort", required = false) String sort,
                                     @RequestParam(value = "page", required = false) String page,
                                     @RequestParam(value = "visibility", required = false) String visibility) {
-        destinationService.deleteById(id);
+        deletionService.deleteById(id);
         return listRedirectAfterDelete(scope, destinationType, dataStatus, continentId, countryId, cityId,
                 regionId, districtId, keyword, sort, page, visibility);
     }
@@ -576,7 +580,7 @@ public class AdminDestinationController {
                                      RedirectAttributes redirectAttributes,
                                      @RequestParam(value = "visibility", required = false) String visibility) {
         try {
-            int deleted = destinationService.deleteByIds(destinationIds);
+            int deleted = deletionService.deleteByIds(destinationIds);
             redirectAttributes.addFlashAttribute("bulkDeleteResult", "여행지 " + deleted + "건을 삭제했습니다.");
         } catch (IllegalArgumentException exception) {
             // 선택이 비었거나, 잘못된 값이거나, 그 사이 지워진 여행지가 섞인 경우(중복 제출 포함). 아무것도 지우지 않았다

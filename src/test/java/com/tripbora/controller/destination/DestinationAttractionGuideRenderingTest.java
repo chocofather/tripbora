@@ -10,6 +10,7 @@ import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationThumbnailLicenseService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.web.destination.DestinationCardQuery;
 import com.tripbora.web.destination.DestinationController;
@@ -74,7 +75,7 @@ class DestinationAttractionGuideRenderingTest {
         controller = new DestinationController(destinationService, destinationImageService,
                 countryCategoryService, destinationCommentService, referenceNameLocalizationService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)), galleryService, cardQuery);
+                        new DestinationThumbnailLicenseService(org.mockito.Mockito.mock(DestinationImageService.class))), galleryService, cardQuery);
         CountryCategory region = new CountryCategory();
         region.setId(101L);
         region.setRegionName("종로구");

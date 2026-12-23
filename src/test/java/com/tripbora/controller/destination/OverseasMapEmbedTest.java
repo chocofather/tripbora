@@ -8,6 +8,7 @@ import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationThumbnailLicenseService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.web.destination.DestinationCardQuery;
 import com.tripbora.web.destination.DestinationController;
@@ -62,7 +63,7 @@ class OverseasMapEmbedTest {
         controller = new DestinationController(destinationService, destinationImageService,
                 countryCategoryService, destinationCommentService, referenceNameLocalizationService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty(), cardQuery);
+                        new DestinationThumbnailLicenseService(org.mockito.Mockito.mock(DestinationImageService.class))), DestinationGalleryTestSupport.empty(), cardQuery);
         when(countryCategoryService.getDomesticRootIds()).thenReturn(List.of(1L));
     }
 

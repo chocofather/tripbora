@@ -12,6 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationThumbnailLicenseService;
 import com.tripbora.service.destination.DestinationViewClock;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -41,7 +42,7 @@ class HomeDestinationApiLocaleTest {
     /** 이 테스트의 카드에는 이미지가 없어 썸네일을 채우지 않는다. (업로드 폴더도 비어 있다) */
     private final DestinationCardThumbnailService cardThumbnailService =
             new DestinationCardThumbnailService("build/tmp/no-uploads",
-                    org.mockito.Mockito.mock(DestinationImageService.class));
+                    new DestinationThumbnailLicenseService(org.mockito.Mockito.mock(DestinationImageService.class)));
 
     @ParameterizedTest
     @EnumSource(SupportedLanguage.class)

@@ -1,13 +1,16 @@
 package com.tripbora.service.file;
 
+import com.tripbora.operations.application.DestinationThumbnailCacheCleanupService;
+import com.tripbora.operations.application.DestinationThumbnailCacheCleanupService.CleanupPlan;
+import com.tripbora.operations.application.DestinationThumbnailCacheCleanupService.CleanupResult;
+import com.tripbora.operations.application.DestinationThumbnailCacheCleanupService.CleanupTarget;
+import com.tripbora.operations.application.DestinationThumbnailCacheCleanupService.PlanChangedException;
 import com.tripbora.service.destination.DestinationImageService;
-import com.tripbora.service.file.DestinationThumbnailCacheCleanupService.CleanupPlan;
-import com.tripbora.service.file.DestinationThumbnailCacheCleanupService.CleanupResult;
-import com.tripbora.service.file.DestinationThumbnailCacheCleanupService.CleanupTarget;
-import com.tripbora.service.file.DestinationThumbnailCacheCleanupService.PlanChangedException;
+import com.tripbora.service.destination.DestinationThumbnailLicenseService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -128,7 +131,7 @@ class DestinationThumbnailCacheCleanupServiceTest {
     @Test
     void nothingToCleanIsNotAnError() {
         DestinationThumbnailCacheCleanupService empty = new DestinationThumbnailCacheCleanupService(
-                workspace.resolve("empty-uploads").toString(), licenses);
+                workspace.resolve("empty-uploads").toString(), new DestinationThumbnailLicenseService(licenses));
 
         CleanupPlan plan = empty.plan();
 
@@ -143,7 +146,7 @@ class DestinationThumbnailCacheCleanupServiceTest {
         DestinationImageService failing = mock(DestinationImageService.class);
         when(failing.noDerivativeImageUrls(any())).thenThrow(new IllegalStateException("db down"));
         DestinationThumbnailCacheCleanupService service =
-                new DestinationThumbnailCacheCleanupService(uploadRoot.toString(), failing);
+                new DestinationThumbnailCacheCleanupService(uploadRoot.toString(), new DestinationThumbnailLicenseService(failing));
         List<Path> before = allFiles();
 
         assertThatThrownBy(service::plan).isInstanceOf(IllegalStateException.class);
@@ -156,17 +159,22 @@ class DestinationThumbnailCacheCleanupServiceTest {
         DestinationThumbnailCacheCleanupService service = service();
         Path cacheRoot = uploadRoot.resolve("thumbnail-cache/destinations");
 
-        assertThat(service.isSafeTarget(cacheRoot.resolve("v2/480/kogl3a.jpg"), "v2", 480, "kogl3a.jpg")).isTrue();
+        assertThat(isSafeTarget(service, cacheRoot.resolve("v2/480/kogl3a.jpg"), "v2", 480, "kogl3a.jpg")).isTrue();
         // 원본·다른 폴더·경로 이동·다른 이름·모르는 버전과 폭·링크
-        assertThat(service.isSafeTarget(uploadRoot.resolve("destinations/kogl3a.jpg"), "v2", 480, "kogl3a.jpg")).isFalse();
-        assertThat(service.isSafeTarget(cacheRoot.resolve("v2/480/../../../destinations/kogl3a.jpg"),
+        assertThat(isSafeTarget(service, uploadRoot.resolve("destinations/kogl3a.jpg"), "v2", 480, "kogl3a.jpg")).isFalse();
+        assertThat(isSafeTarget(service, cacheRoot.resolve("v2/480/../../../destinations/kogl3a.jpg"),
                 "v2", 480, "kogl3a.jpg")).isFalse();
-        assertThat(service.isSafeTarget(cacheRoot.resolve("v2/480/kogl1.jpg"), "v2", 480, "kogl3a.jpg")).isFalse();
-        assertThat(service.isSafeTarget(cacheRoot.resolve("v2/480/kogl3a.jpg"), "v2", 480, "../kogl3a.jpg")).isFalse();
-        assertThat(service.isSafeTarget(cacheRoot.resolve("v3/480/kogl3a.jpg"), "v3", 480, "kogl3a.jpg")).isFalse();
-        assertThat(service.isSafeTarget(cacheRoot.resolve("v2/700/kogl3a.jpg"), "v2", 700, "kogl3a.jpg")).isFalse();
-        assertThat(service.isSafeTarget(cacheRoot.resolve("v2/960/link3.jpg"), "v2", 960, "link3.jpg")).isFalse();
-        assertThat(service.isSafeTarget(outside, "v2", 480, "outside.jpg")).isFalse();
+        assertThat(isSafeTarget(service, cacheRoot.resolve("v2/480/kogl1.jpg"), "v2", 480, "kogl3a.jpg")).isFalse();
+        assertThat(isSafeTarget(service, cacheRoot.resolve("v2/480/kogl3a.jpg"), "v2", 480, "../kogl3a.jpg")).isFalse();
+        assertThat(isSafeTarget(service, cacheRoot.resolve("v3/480/kogl3a.jpg"), "v3", 480, "kogl3a.jpg")).isFalse();
+        assertThat(isSafeTarget(service, cacheRoot.resolve("v2/700/kogl3a.jpg"), "v2", 700, "kogl3a.jpg")).isFalse();
+        assertThat(isSafeTarget(service, cacheRoot.resolve("v2/960/link3.jpg"), "v2", 960, "link3.jpg")).isFalse();
+        assertThat(isSafeTarget(service, outside, "v2", 480, "outside.jpg")).isFalse();
+    }
+
+    private static Boolean isSafeTarget(DestinationThumbnailCacheCleanupService service,
+                                        Path cached, String version, int width, String fileName) {
+        return ReflectionTestUtils.invokeMethod(service, "isSafeTarget", cached, version, width, fileName);
     }
 
     /** 정리한 뒤 예전 썸네일 주소로 다시 요청해도 새 파생 파일을 만들지 않고 원본을 보낸다. */
@@ -176,7 +184,7 @@ class DestinationThumbnailCacheCleanupServiceTest {
         CleanupPlan plan = cleanup.plan();
         cleanup.execute(plan.fileCount(), plan.totalBytes());
         DestinationCardThumbnailService thumbnails =
-                new DestinationCardThumbnailService(uploadRoot.toString(), licenses);
+                new DestinationCardThumbnailService(uploadRoot.toString(), new DestinationThumbnailLicenseService(licenses));
 
         for (int width : new int[]{480, 960}) {
             Path served = thumbnails.resolve("v2", width, "kogl3a.jpg").orElseThrow();
@@ -188,7 +196,7 @@ class DestinationThumbnailCacheCleanupServiceTest {
     }
 
     private DestinationThumbnailCacheCleanupService service() {
-        return new DestinationThumbnailCacheCleanupService(uploadRoot.toString(), licenses);
+        return new DestinationThumbnailCacheCleanupService(uploadRoot.toString(), new DestinationThumbnailLicenseService(licenses));
     }
 
     @SuppressWarnings("unchecked")

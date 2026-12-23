@@ -386,7 +386,9 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [ ] 동일 회원의 동시 좋아요 추가에서 중복 키 예외로 반환되는 HTTP 500의 응답 정책을 확정하고 검증한다. [P4 후속 추적](phase06-plan.adoc#phase06-p4-follow-ups)
 - [ ] 비공개 여행지 댓글, 소프트 삭제 댓글, 관리자 숨김 댓글의 좋아요 쓰기 권한 검사 공백 3건을 별도로 다룬다. [P4 후속 추적](phase06-plan.adoc#phase06-p4-follow-ups)
 - [ ] 기존 `destination_comments.likes`의 음수·실제 좋아요 행 수 불일치를 별도 승인된 복제본에서 감사한다. 발생 범위와 보정 필요 여부를 확인한다. [P4 후속 추적](phase06-plan.adoc#phase06-p4-follow-ups)
-- [ ] X1의 R9·P3·P4 선행 조건을 충족했다. F2 완료와 별도 착수 승인이 필요하다. [X1 착수 조건](phase06-plan.adoc#phase06-p4-result)
+- [x] F2에서 여행지 썸네일의 변경금지 판정을 카탈로그에, 캐시 정리 계획과 실행을 운영 서비스에 귀속했다. 변경 전후 집중 Java 각각 121건과 격리 Linux 파일 검증 각각 10건이 통과했다. Linux 실행에서 Windows 링크 생성 문제로 실패하던 S1 테스트 7건을 확인했다. REST·HTTP·STOMP 계약은 일치했고 모듈 경계 예외는 257건에서 253건으로 줄었다. [F2 구현 및 검증](phase06-plan.adoc#phase06-f2)
+- [ ] F1의 MVC 확인은 파일 수와 총량만 비교하고 REST는 fingerprint도 비교한다. 같은 크기의 경로 교체에서 두 동작을 재현했다. MVC 폼과 확인 정책은 별도 유지보수 항목이다. [F1 확인 절차 재현](phase06-plan.adoc#phase06-f2)
+- [ ] X1의 R9·P3·P4·F2 선행 조건을 모두 충족했다. 실제 착수에는 별도 승인이 필요하다. [X1 착수 조건](phase06-plan.adoc#phase06-f2)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인

@@ -5,6 +5,7 @@ import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationTranslation;
 import com.tripbora.service.destination.DestinationCommonsImageManagementService;
 import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationThumbnailLicenseService;
 import com.tripbora.service.destination.DestinationKtoImageManagementService;
 import com.tripbora.service.destination.DestinationPixabayImageManagementService;
 import com.tripbora.service.destination.DestinationService;
@@ -66,7 +67,7 @@ class AdminDestinationImageControllerTest {
                 ktoImageManagementService,
                 commonsImageManagementService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)),
+                        new DestinationThumbnailLicenseService(org.mockito.Mockito.mock(DestinationImageService.class))),
                 pixabayImageManagementService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
@@ -92,7 +93,7 @@ class AdminDestinationImageControllerTest {
         AdminDestinationImageController screen = new AdminDestinationImageController(
                 destinationImageService, destinationService, requestParser, ktoImageManagementService,
                 commonsImageManagementService,
-                new com.tripbora.service.file.DestinationCardThumbnailService(root.toString(), licenses),
+                new com.tripbora.service.file.DestinationCardThumbnailService(root.toString(), new DestinationThumbnailLicenseService(licenses)),
                 pixabayImageManagementService);
         DestinationImage type1 = image(1L, "/uploads/destinations/kogl1.jpg", "KOGL_TYPE_1");
         DestinationImage type3 = image(3L, "/uploads/destinations/kogl3.jpg", "KOGL_TYPE_3");

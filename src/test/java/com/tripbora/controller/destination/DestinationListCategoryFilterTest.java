@@ -7,6 +7,7 @@ import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationThumbnailLicenseService;
 import com.tripbora.service.destination.DestinationService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
@@ -80,7 +81,7 @@ class DestinationListCategoryFilterTest {
         controller = new DestinationController(destinationService, destinationImageService,
                 countryCategoryService, destinationCommentService, referenceNameLocalizationService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty(), cardQuery);
+                        new DestinationThumbnailLicenseService(org.mockito.Mockito.mock(DestinationImageService.class))), DestinationGalleryTestSupport.empty(), cardQuery);
         when(countryCategoryService.getById(38L)).thenReturn(region(38L, "서울", 3, 7L));
         when(countryCategoryService.getSubregions(38L, 4)).thenReturn(List.of());
         when(countryCategoryService.getAllRegionIdsUnder(38L)).thenReturn(SEOUL_REGION_IDS);

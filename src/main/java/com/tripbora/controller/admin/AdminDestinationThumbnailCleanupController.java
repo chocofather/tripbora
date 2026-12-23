@@ -1,7 +1,7 @@
 package com.tripbora.controller.admin;
 
-import com.tripbora.service.file.DestinationThumbnailCacheCleanupService;
-import com.tripbora.service.file.DestinationThumbnailCacheCleanupService.PlanChangedException;
+import com.tripbora.operations.application.DestinationThumbnailCacheCleanupService;
+import com.tripbora.operations.application.DestinationThumbnailCacheCleanupService.PlanChangedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;

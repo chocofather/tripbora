@@ -1,7 +1,9 @@
 package com.tripbora.service.file;
 
+import com.tripbora.operations.application.DestinationThumbnailCacheCleanupService;
+import com.tripbora.operations.application.DestinationThumbnailCacheCleanupService.PlanChangedException;
 import com.tripbora.service.destination.DestinationImageService;
-import com.tripbora.service.file.DestinationThumbnailCacheCleanupService.PlanChangedException;
+import com.tripbora.service.destination.DestinationThumbnailLicenseService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -26,7 +28,7 @@ class DestinationThumbnailCacheCleanupConfirmationTest {
         var licenses = mock(DestinationImageService.class);
         when(licenses.noDerivativeImageUrls(any())).thenReturn(Set.of("/uploads/destinations/a.jpg"))
                 .thenReturn(Set.of("/uploads/destinations/b.jpg"));
-        var service = new DestinationThumbnailCacheCleanupService(uploads.toString(), licenses);
+        var service = new DestinationThumbnailCacheCleanupService(uploads.toString(), new DestinationThumbnailLicenseService(licenses));
         var preview = service.plan();
         assertThat(preview.fileCount()).isEqualTo(1);
         assertThat(preview.totalBytes()).isEqualTo(Files.size(after));
@@ -42,6 +44,33 @@ class DestinationThumbnailCacheCleanupConfirmationTest {
     }
 
     @Test
+    void sameSizePathReplacementIsRejectedByRestConfirmationButAllowedByMvcConfirmation() throws IOException {
+        Path before = file("thumbnail-cache/destinations/v2/480/a.jpg");
+        Path original = file("destinations/a.jpg");
+        Path otherCache = file("thumbnail-cache/destinations/v3/480/a.jpg");
+        var licenses = mock(DestinationImageService.class);
+        when(licenses.noDerivativeImageUrls(any())).thenReturn(Set.of("/uploads/destinations/a.jpg"))
+                .thenReturn(Set.of("/uploads/destinations/b.jpg"));
+        var service = new DestinationThumbnailCacheCleanupService(uploads.toString(), new DestinationThumbnailLicenseService(licenses));
+        var preview = service.plan();
+        Path replacement = Files.move(before, before.resolveSibling("b.jpg"));
+
+        assertThatThrownBy(() -> service.executeConfirmed(preview.fileCount(), preview.totalBytes(), preview.fingerprint()))
+                .isInstanceOfSatisfying(PlanChangedException.class, changed -> {
+                    assertThat(changed.getCurrentPlan().fileCount()).isEqualTo(preview.fileCount());
+                    assertThat(changed.getCurrentPlan().totalBytes()).isEqualTo(preview.totalBytes());
+                });
+        assertThat(replacement).exists();
+
+        var result = service.execute(preview.fileCount(), preview.totalBytes());
+        assertThat(result.deleted()).extracting(target -> target.fileName()).containsExactly("b.jpg");
+        assertThat(result.failed()).isEmpty();
+        assertThat(replacement).doesNotExist();
+        assertThat(original).hasContent("fixture");
+        assertThat(otherCache).hasContent("fixture");
+    }
+
+    @Test
     void currentConfirmationDeletesOnlyTheLicensedCacheInsideTheTestDirectory() throws IOException {
         Path target = file("thumbnail-cache/destinations/v2/960/a.jpg");
         Path otherLicense = file("thumbnail-cache/destinations/v2/960/b.jpg");
@@ -49,7 +78,7 @@ class DestinationThumbnailCacheCleanupConfirmationTest {
         Path otherCache = file("thumbnail-cache/destinations/v3/960/a.jpg");
         var licenses = mock(DestinationImageService.class);
         when(licenses.noDerivativeImageUrls(any())).thenReturn(Set.of("/uploads/destinations/a.jpg"));
-        var service = new DestinationThumbnailCacheCleanupService(uploads.toString(), licenses);
+        var service = new DestinationThumbnailCacheCleanupService(uploads.toString(), new DestinationThumbnailLicenseService(licenses));
         var preview = service.plan();
         assertThat(target).exists();
 

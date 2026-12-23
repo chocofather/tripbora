@@ -1,6 +1,5 @@
 package com.tripbora.service.file;
 
-import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.file.DestinationCardThumbnails.Variant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -102,16 +101,18 @@ public class DestinationCardThumbnailService implements DisposableBean {
     @Value("${custom.thumbnails.prewarm-on-startup:true}")
     private boolean prewarmOnStartup = false;
 
-    /**
-     * 공공누리 제3유형(변경금지) 판정. 공개 카드와 같은 공통 규칙(출처 행 우선)을 쓴다.
-     * 변경금지 사진은 줄이거나 잘라 다시 저장한 파생 파일을 어떤 경로로도 만들지 않는다.
-     */
-    private final DestinationImageService destinationImageService;
+    /** 파일 생성 전에 카탈로그가 판정한 변경금지 원본 이름을 조회한다. */
+    @FunctionalInterface
+    public interface LicenseLookup {
+        Set<String> noDerivativeFileNames(List<String> fileNames);
+    }
+
+    private final LicenseLookup licenses;
 
     public DestinationCardThumbnailService(@Value("${custom.upload-path}") String uploadPath,
-                                           DestinationImageService destinationImageService) {
+                                           LicenseLookup licenses) {
         this.uploadRoot = Paths.get(uploadPath).toAbsolutePath().normalize();
-        this.destinationImageService = destinationImageService;
+        this.licenses = licenses;
     }
 
     /**
@@ -289,7 +290,7 @@ public class DestinationCardThumbnailService implements DisposableBean {
      */
     private Set<String> noDerivativeFileNames(List<String> fileNames) {
         try {
-            return DestinationCardThumbnails.noDerivativeFileNames(destinationImageService, fileNames);
+            return licenses.noDerivativeFileNames(fileNames);
         } catch (RuntimeException failure) {
             log.warn("Destination image licenses could not be checked, thumbnails are not created this time:"
                     + " files={}, failureType={}", fileNames.size(), failure.getClass().getSimpleName());

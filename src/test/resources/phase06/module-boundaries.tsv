@@ -37,7 +37,6 @@ cycle	discovery	files
 cycle	discovery	reference
 cycle	discovery	shared
 cycle	discovery	travelinfo
-cycle	files	catalog
 cycle	files	travelinfo
 cycle	identity	community
 cycle	identity	diary
@@ -188,9 +187,6 @@ direction	service.destination.DestinationService	repository.bookmark.BookmarkMap
 direction	service.destination.DestinationService	service.comment.DestinationCommentService
 direction	service.destination.DestinationService	service.course.CourseService
 direction	service.destination.DestinationService	service.wikidata.WikidataRegistrationService
-direction	service.file.DestinationCardThumbnailService	service.destination.DestinationImageService
-direction	service.file.DestinationCardThumbnails	service.destination.DestinationImageService
-direction	service.file.DestinationThumbnailCacheCleanupService	service.destination.DestinationImageService
 direction	service.file.FileUploadService	service.travelinfo.structured.StructuredImagePolicy
 direction	service.policy.GalleryConsentService	repository.comment.DestinationCommentImageMapper
 direction	service.policy.PolicyConsentService	repository.comment.DestinationCommentImageMapper

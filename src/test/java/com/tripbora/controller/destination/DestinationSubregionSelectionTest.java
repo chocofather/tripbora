@@ -6,6 +6,7 @@ import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.comment.DestinationCommentService;
 import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationThumbnailLicenseService;
 import com.tripbora.service.destination.DestinationService;
 import jakarta.servlet.http.HttpServletRequest;
 import com.tripbora.web.destination.DestinationCardQuery;
@@ -74,7 +75,7 @@ class DestinationSubregionSelectionTest {
                 countryCategoryService, destinationCommentService,
                 referenceNameLocalizationService,
                 new com.tripbora.service.file.DestinationCardThumbnailService("build/tmp/no-uploads",
-                        org.mockito.Mockito.mock(DestinationImageService.class)), DestinationGalleryTestSupport.empty(), cardQuery);
+                        new DestinationThumbnailLicenseService(org.mockito.Mockito.mock(DestinationImageService.class))), DestinationGalleryTestSupport.empty(), cardQuery);
 
         when(countryCategoryService.getById(38L)).thenReturn(seoul);
         when(countryCategoryService.getById(235L)).thenReturn(jongno);

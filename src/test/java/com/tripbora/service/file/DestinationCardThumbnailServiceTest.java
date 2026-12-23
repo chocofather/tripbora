@@ -1,6 +1,7 @@
 package com.tripbora.service.file;
 
 import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationThumbnailLicenseService;
 import com.tripbora.service.file.DestinationCardThumbnailService.CardImage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -351,7 +352,7 @@ class DestinationCardThumbnailServiceTest {
     }
 
     private DestinationCardThumbnailService service() {
-        return new DestinationCardThumbnailService(uploadRoot.toString(), licenses);
+        return new DestinationCardThumbnailService(uploadRoot.toString(), new DestinationThumbnailLicenseService(licenses));
     }
 
     /** 공통 라이선스 판정 대신 쓰는 자리. {@link #noDerivativeUrls} 에 든 원본만 공공누리 제3유형으로 답한다. */

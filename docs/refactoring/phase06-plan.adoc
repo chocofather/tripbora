@@ -351,7 +351,18 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/p4/ru
 * *동등성.* 나머지 19개 시나리오의 `P4_RESULT` 행 전체가 기준선과 일치했다. 카운터 갱신을 강제로 실패시킨 추가·취소에서 좋아요 행이 롤백됐고 재시도 정합성도 통과했다. 수정본 20건 모두 `contract=OK integrity=OK`이며 신규 회귀 0건이다. 저장된 `P4_COMPARE EXPECTED_CHANGE same-remove unchanged=19`와 `P4_VERDICT PASS`가 세 로그의 대조 결과와 일치한다.
 * *Docker 정리.* 로컬 Docker Desktop `desktop-linux`에서 `tripbora.p4.run=fcf023f20552` 레이블 및 `tripbora-p4-fcf023f20552` 이름으로 읽기 전용 조회했다. 실행 중이거나 중지된 컨테이너, 해당 네트워크와 실행 레이블이 붙은 볼륨은 모두 0건이다. MySQL 데이터는 실행 로그에서 `tmpfs` 사용을 확인했다.
 * *커밋 가능 범위.* 기존 집중 Java 223건 중 222건 통과·건너뜀 1건, REST·HTTP·STOMP 계약과 모듈 경계 검사, 격리 MySQL 결과와 정리 확인을 근거로 P4 구조 변경과 동시 취소 수정은 완료 기준을 충족해 커밋 가능하다. 검증 러너를 함께 커밋할 경우 `run.ps1`이 요구하는 합성 `dev/refactor/p4/fixture.sql`의 포함 여부를 확인해야 한다. 이 파일은 현재 `.gitignore`의 `*.sql` 패턴에 걸려 일반 스테이징에서 누락된다.
-* *X1 착수 조건.* R9·P3·P4 선행 조건을 충족했다. F2 완료와 별도 착수 승인이 필요하다.
+* *X1 착수 조건.* P4 완료 시점에 R9·P3·P4 선행 조건을 충족했다. F2 검증은 <<phase06-f2,F2 실행 기록>>을 따른다.
+
+[[phase06-f2]]
+== F2 여행지 썸네일 판정과 운영 캐시 정리
+
+* *범위와 선행 조건.* 깨끗한 `362f9df2`에서 시작했다. C3의 집중 197건, REST·HTTP·STOMP 계약과 모듈 경계 통과 기록을 확인했다. S1에서 Windows의 심볼릭 링크 생성이 공용 준비 단계에서 막혔던 `DestinationThumbnailCacheCleanupServiceTest` 7건을 링크 생성이 가능한 격리 Linux에서 변경 전에 통과시켰다. S1의 일기 표지 저장 1건은 해당 작업의 검증 항목으로 남긴다.
+* *의존성.* 썸네일 생성기와 캐시 정리 서비스가 공통 파일 규칙 클래스를 통해 `DestinationImageService`를 직접 호출하던 경계를 분리했다. 카탈로그 `DestinationThumbnailLicenseService`가 파일 이름을 기존 원본 URL로 바꿔 500개씩 나누고, `DestinationImageService.noDerivativeImageUrls`의 출처 행 우선 공공누리 제3유형 판정을 재사용한다. 파일 생성기는 판정 계약을 호출한다. 결과를 확인할 수 없으면 생성기는 파생 파일 생성을 중단하고, 정리는 예외를 전파해 실행을 중단한다. 파일 경로 규칙, 생성·미리 만들기와 공통 `FileUploadService`는 기존 파일 계층을 사용한다.
+* *정리 흐름.* 관리자 MVC와 REST는 `operations.application.DestinationThumbnailCacheCleanupService`를 호출한다. 서비스는 원본과 알려진 캐시 폴더에서 파일 이름을 모아 정리 계획을 만들고, 실행 시 같은 계산을 다시 한다. 파일 수·총량과 REST fingerprint 확인 이후, 버전·폭·파일 이름, 실제 부모 경로, 링크가 아닌 일반 파일인지 재검사한 뒤 캐시만 삭제한다. 완료 결과는 삭제·실패 목록, 대상 잔존 여부와 원본 보존 여부를 반환한다. 기준선과 실행·경로 검사·fingerprint·결과 본문을 대조했다. 관리자 MVC·REST의 변경은 서비스 import에 한정했다.
+* *격리 환경.* Windows의 Microsoft OpenJDK 17.0.20.1·Gradle 8.13에서 `--offline --no-daemon compileJava prepareF2LinuxTests test`와 집중 필터를 사용했다. 검증 JVM에서 DB 연결 불가 URL, Flyway·스케줄 비활성화, 외부 HTTP(S) 연결 차단과 테스트용 Kakao 등록을 적용했다. 파일 삭제 검증은 로컬 Docker Desktop의 Temurin 17.0.21.1에서 네트워크 없이 읽기 전용 번들과 `tmpfs`만 사용했다. 변경 전후 `DestinationThumbnailCacheCleanupServiceTest` 7건과 `DestinationThumbnailCacheCleanupConfirmationTest` 3건이 모두 통과했고 건너뜀은 0건이다. 정상 삭제, 건수·총 바이트, 원본·비대상 캐시·링크와 링크 대상 보존, 경로 교체, 라이선스 확인 실패, dry-run 일치, 동일 크기일 때 REST fingerprint 거절을 확인했다. 일회용 컨테이너 정리를 확인했다. 증거는 `build/phase06-f2/{baseline,after}/test-results/test`와 각 단계의 `linux-tests.log`에 있다.
+* *F1 확인 절차 차이.* 임시 캐시를 실제로 이름이 다른 동일 크기 경로로 옮겼다. REST는 파일 수·총량이 같아도 fingerprint가 달라 계획 변경으로 거부하고 파일을 보존했다. MVC는 확인 값 `DELETE`와 CSRF 검증 뒤 파일 수·총량만으로 확인하므로 새 계획의 경로를 삭제했다. 기존 동작을 변경 전후 재현했다. MVC 확인 폼과 정책 개선은 별도 유지보수 항목이다.
+* *계약과 경계.* 변경 전후 `compileJava`와 같은 16개 클래스 121건을 통과했다. 관리자 권한·CSRF, MVC 렌더링과 REST 응답·409, 여행지 카드의 원본·캐시 응답, Spring 서비스 주입, 이미지 라이선스 서비스와 Mapper 계약을 확인했다. REST 233개 연산, HTTP 735개와 STOMP 9개 매핑이 일치했다. 기존 모듈 경계 예외는 257건에서 253건으로 줄고 신규 위반은 0건이다. 실패 원장과 기존 S1 테스트 이름·단언을 유지했다. 운영·기존 DEV 파일 없이 자동 검증을 완료했다.
+* *완료 판정.* F2 완료 기준을 충족했다. X1은 R9·P3·P4·F2 선행 조건을 모두 충족했고, 실제 착수는 별도 승인 후에 가능하다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -461,7 +472,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/compa
 
 | F1 · MVC 정리 확인 한계
 | `AdminDestinationThumbnailCleanupController:46`은 수·총량만, `AdminOperationsController:83`은 계획 fingerprint까지 확인한다. 같은 크기의 다른 경로로 바뀌면 기존 폼이 구별하지 못한다.
-| 파일 작업 전 임시 저장소에서 경로 교체·동시 변경 재현. 실행 폼 변경은 별도 승인된 유지보수로 분리하고 그 전에는 실제 삭제 검증을 보류한다. REST 확인 검사를 낮추지 않는다.
+| link:#phase06-f2[F2]의 승인된 임시 저장소에서 같은 크기의 경로 교체와 두 실행 방식의 차이를 재현했다. MVC 확인 폼 변경은 별도 승인된 유지보수 항목으로 남긴다.
 |===
 
 W1에서 `CommonsPhotoImportService.download:323–355`는 모든 future를 합류한 후 성공 목록을 정리한다. `ExternalApiRateLimiter.call:113–133`이 제한을 먼저 관측해 다른 다운로드를 시작하지 않았는지, 실제 성공 후 정리가 누락됐는지 호출 기록으로 구분한다. 현재 원인은 미확정이다.
@@ -632,7 +643,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | 여행정보·축제의 북마크 표시 조회와 삭제 조율을 각 유스케이스로 분리한다.
 | TravelInfoApiTest, 목록 배치·상세 본인 표시·삭제 중 실패 시 북마크와 본체 복구. community 역호출 방지
 
-| F2
+| link:#phase06-f2[F2]
 | S1,F1 조사,C3
 | 높음
 | 썸네일 판정과 유지보수 계획을 각각 catalog·운영 조합에 귀속한다. 공통 파일 저장기는 그대로 둔다.

@@ -1,6 +1,7 @@
-package com.tripbora.service.file;
+package com.tripbora.operations.application;
 
-import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationThumbnailLicenseService;
+import com.tripbora.service.file.DestinationCardThumbnails;
 import com.tripbora.service.file.DestinationCardThumbnails.Variant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,7 +33,7 @@ import java.util.stream.Stream;
  *
  * <p>대상은 DB 에서 지금 제3유형으로 확실히 판정되는 여행지 원본({@code /uploads/destinations/{파일}})에서 만들어진
  * 카드 썸네일 캐시 파일뿐이다. 원본·DB·다른 캐시는 건드리지 않는다. 라이선스는 공통 판정
- * ({@link DestinationImageService#noDerivativeImageUrls}, 출처 행 우선)을 그대로 쓰고, 확인하지 못하면 멈춘다.</p>
+ * ({@link DestinationThumbnailLicenseService#noDerivativeFileNames}, 출처 행 우선)을 그대로 쓰고, 확인하지 못하면 멈춘다.</p>
  *
  * <p>{@link #plan()}(dry-run)은 아무것도 지우지 않는다. {@link #execute}는 같은 계산을 다시 하고,
  * 관리자가 확인한 dry-run 결과(파일 수·용량)와 같을 때만 지운다. 서버 시작 등 자동 경로에서는 부르지 않는다.</p>
@@ -43,20 +44,19 @@ public class DestinationThumbnailCacheCleanupService {
     private static final Logger log = LoggerFactory.getLogger(DestinationThumbnailCacheCleanupService.class);
 
     private final Path uploadRoot;
-    private final DestinationImageService destinationImageService;
+    private final DestinationThumbnailLicenseService licenses;
 
     public DestinationThumbnailCacheCleanupService(@Value("${custom.upload-path}") String uploadPath,
-                                                   DestinationImageService destinationImageService) {
+                                                   DestinationThumbnailLicenseService licenses) {
         this.uploadRoot = Paths.get(uploadPath).toAbsolutePath().normalize();
-        this.destinationImageService = destinationImageService;
+        this.licenses = licenses;
     }
 
     /** dry-run. 지울 파일을 계산만 한다. */
     public CleanupPlan plan() {
         List<String> candidates = candidateFileNames();
         // 라이선스를 확인하지 못하면 예외가 그대로 올라가 계획을 만들지 않는다(추정하지 않는다).
-        Set<String> noDerivatives = new TreeSet<>(
-                DestinationCardThumbnails.noDerivativeFileNames(destinationImageService, candidates));
+        Set<String> noDerivatives = new TreeSet<>(licenses.noDerivativeFileNames(candidates));
         noDerivatives.retainAll(candidates);
 
         List<CleanupTarget> targets = new ArrayList<>();

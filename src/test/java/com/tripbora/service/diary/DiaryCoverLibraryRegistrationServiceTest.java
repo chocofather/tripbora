@@ -2,6 +2,7 @@ package com.tripbora.service.diary;
 
 import com.tripbora.dto.DiaryCoverLibraryPhotoSelection;
 import com.tripbora.dto.DiaryCoverLibraryRegistrationRequest;
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.DiaryCoverDesign;
 import com.tripbora.model.DiaryCoverDesignElement;
 import com.tripbora.model.DiaryCoverLibraryElement;
@@ -68,7 +69,8 @@ class DiaryCoverLibraryRegistrationServiceTest {
     void setUp() {
         service = new DiaryCoverLibraryRegistrationServiceImpl(
                 itemMapper, photoAssetMapper, elementMapper,
-                designMapper, designElementMapper, userMapper, photoStorage, diaryPhotoStorage,
+                designMapper, designElementMapper, new CommunityActorLookup(userMapper),
+                photoStorage, diaryPhotoStorage,
                 Clock.fixed(CONFIRMED_AT, ZoneOffset.UTC));
     }
 
@@ -91,6 +93,21 @@ class DiaryCoverLibraryRegistrationServiceTest {
 
         verifyNoInteractions(itemMapper, photoAssetMapper, elementMapper, photoStorage);
         verify(designElementMapper, never()).findAllByDesignId(any());
+    }
+
+    @Test
+    void missingCreatorDoesNotStartRegistrationOrPhotoCopy() {
+        when(designMapper.findByIdAndUserId(41L, 7L)).thenReturn(ownedDesign());
+        when(designElementMapper.findAllByDesignId(41L)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.register(7L, request(41L, Map.of())))
+                .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
+                    assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                    assertThat(exception.getReason()).isEqualTo("회원 정보를 찾을 수 없습니다.");
+                });
+
+        verify(userMapper).findById(7L);
+        verifyNoInteractions(itemMapper, photoAssetMapper, elementMapper, photoStorage, diaryPhotoStorage);
     }
 
     @Test

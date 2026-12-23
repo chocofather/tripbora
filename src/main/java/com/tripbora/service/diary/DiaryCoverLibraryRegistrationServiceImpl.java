@@ -2,6 +2,8 @@ package com.tripbora.service.diary;
 
 import com.tripbora.dto.DiaryCoverLibraryPhotoSelection;
 import com.tripbora.dto.DiaryCoverLibraryRegistrationRequest;
+import com.tripbora.identity.contract.CommunityActorLookup;
+import com.tripbora.identity.contract.CommunityActorLookup.DisplayMember;
 import com.tripbora.model.DiaryCoverDesign;
 import com.tripbora.model.DiaryCoverDesignElement;
 import com.tripbora.model.DiaryCoverLibraryElement;
@@ -11,13 +13,11 @@ import com.tripbora.model.DiaryCoverLibraryPhotoAsset;
 import com.tripbora.model.DiaryCoverLibraryPhotoAssetStatus;
 import com.tripbora.model.DiaryCoverLibraryPhotoShareMode;
 import com.tripbora.model.DiaryCoverPhotoStyle;
-import com.tripbora.model.User;
 import com.tripbora.repository.diary.DiaryCoverDesignElementMapper;
 import com.tripbora.repository.diary.DiaryCoverDesignMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryElementMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryItemMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryPhotoAssetMapper;
-import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.file.DiaryCoverLibraryPhotoStorage;
 import com.tripbora.service.file.DiaryPrivatePhotoStorage;
 import lombok.extern.slf4j.Slf4j;
@@ -50,7 +50,7 @@ public class DiaryCoverLibraryRegistrationServiceImpl
     private final DiaryCoverLibraryElementMapper elementMapper;
     private final DiaryCoverDesignMapper designMapper;
     private final DiaryCoverDesignElementMapper designElementMapper;
-    private final UserMapper userMapper;
+    private final CommunityActorLookup memberLookup;
     private final DiaryCoverLibraryPhotoStorage photoStorage;
     /** 공유할 원본이 있는 자리. 내 표지 디자인 사진은 공개 업로드 폴더를 떠나 여기에 있다. */
     private final DiaryPrivatePhotoStorage diaryPhotoStorage;
@@ -63,11 +63,11 @@ public class DiaryCoverLibraryRegistrationServiceImpl
             DiaryCoverLibraryElementMapper elementMapper,
             DiaryCoverDesignMapper designMapper,
             DiaryCoverDesignElementMapper designElementMapper,
-            UserMapper userMapper,
+            CommunityActorLookup memberLookup,
             DiaryCoverLibraryPhotoStorage photoStorage,
             DiaryPrivatePhotoStorage diaryPhotoStorage) {
         this(itemMapper, photoAssetMapper, elementMapper, designMapper, designElementMapper,
-                userMapper, photoStorage, diaryPhotoStorage, Clock.systemUTC());
+                memberLookup, photoStorage, diaryPhotoStorage, Clock.systemUTC());
     }
 
     DiaryCoverLibraryRegistrationServiceImpl(
@@ -76,7 +76,7 @@ public class DiaryCoverLibraryRegistrationServiceImpl
             DiaryCoverLibraryElementMapper elementMapper,
             DiaryCoverDesignMapper designMapper,
             DiaryCoverDesignElementMapper designElementMapper,
-            UserMapper userMapper,
+            CommunityActorLookup memberLookup,
             DiaryCoverLibraryPhotoStorage photoStorage,
             DiaryPrivatePhotoStorage diaryPhotoStorage,
             Clock clock) {
@@ -85,7 +85,7 @@ public class DiaryCoverLibraryRegistrationServiceImpl
         this.elementMapper = elementMapper;
         this.designMapper = designMapper;
         this.designElementMapper = designElementMapper;
-        this.userMapper = userMapper;
+        this.memberLookup = memberLookup;
         this.photoStorage = photoStorage;
         this.diaryPhotoStorage = diaryPhotoStorage;
         this.clock = clock;
@@ -118,8 +118,8 @@ public class DiaryCoverLibraryRegistrationServiceImpl
                 request.photoSelections() == null ? Map.of() : request.photoSelections();
         validatePhotoSelections(sourceElements, selections);
 
-        User creator = userMapper.findById(userId);
-        if (creator == null || creator.getNickname() == null || creator.getNickname().isBlank()) {
+        DisplayMember creator = memberLookup.findDisplayMember(userId);
+        if (creator == null || creator.nickname() == null || creator.nickname().isBlank()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "회원 정보를 찾을 수 없습니다.");
         }
 
@@ -161,11 +161,11 @@ public class DiaryCoverLibraryRegistrationServiceImpl
     }
 
     private DiaryCoverLibraryItem createItem(
-            DiaryCoverDesign design, User creator,
+            DiaryCoverDesign design, DisplayMember creator,
             DiaryCoverLibraryRegistrationRequest request) {
         DiaryCoverLibraryItem item = new DiaryCoverLibraryItem();
-        item.setCreatorUserId(creator.getId());
-        item.setCreatorDisplayName(creator.getNickname());
+        item.setCreatorUserId(creator.id());
+        item.setCreatorDisplayName(creator.nickname());
         item.setSourceCoverDesignId(design.getId());
         item.setTitle(normalizeTitle(request.title()));
         item.setDescription(normalizeDescription(request.description()));
@@ -183,7 +183,7 @@ public class DiaryCoverLibraryRegistrationServiceImpl
     private DiaryCoverLibraryPhotoAsset createPhotoAsset(
             DiaryCoverDesignElement source,
             DiaryCoverLibraryItem item,
-            User creator,
+            DisplayMember creator,
             List<String> newStorageKeys) {
         /*
           공유 원본은 사용자가 넘긴 경로가 아니라 저장된 요소의 저장 키다.
@@ -196,8 +196,8 @@ public class DiaryCoverLibraryRegistrationServiceImpl
 
         DiaryCoverLibraryPhotoAsset asset = new DiaryCoverLibraryPhotoAsset();
         asset.setLibraryItemId(item.getId());
-        asset.setOriginalUploaderUserId(creator.getId());
-        asset.setOriginalUploaderDisplayName(creator.getNickname());
+        asset.setOriginalUploaderUserId(creator.id());
+        asset.setOriginalUploaderDisplayName(creator.nickname());
         asset.setSnapshotVersion(INITIAL_SNAPSHOT_VERSION);
         asset.setStorageKey(stored.storageKey());
         asset.setContentType(stored.contentType());

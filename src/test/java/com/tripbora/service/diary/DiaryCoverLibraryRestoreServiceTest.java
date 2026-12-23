@@ -14,6 +14,7 @@ import com.tripbora.repository.diary.DiaryCoverLibraryItemMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryModerationActionMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryPhotoAssetMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryReportMapper;
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.repository.user.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,7 +59,7 @@ class DiaryCoverLibraryRestoreServiceTest {
     void setUp() {
         service = new DiaryCoverLibraryModerationServiceImpl(
                 reportMapper, actionMapper, itemMapper, photoAssetMapper,
-                elementMapper, userMapper, Clock.fixed(NOW, ZoneOffset.UTC));
+                elementMapper, new CommunityActorLookup(userMapper), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test

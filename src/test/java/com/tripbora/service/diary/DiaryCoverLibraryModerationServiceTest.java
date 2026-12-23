@@ -21,6 +21,7 @@ import com.tripbora.repository.diary.DiaryCoverLibraryItemMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryModerationActionMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryPhotoAssetMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryReportMapper;
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.repository.user.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,7 +65,7 @@ class DiaryCoverLibraryModerationServiceTest {
     void setUp() {
         service = new DiaryCoverLibraryModerationServiceImpl(
                 reportMapper, actionMapper, itemMapper, photoAssetMapper,
-                elementMapper, userMapper, Clock.fixed(NOW, ZoneOffset.UTC));
+                elementMapper, new CommunityActorLookup(userMapper), Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -292,6 +293,21 @@ class DiaryCoverLibraryModerationServiceTest {
         assertThat(detail.targetPhotoAsset()).isSameAs(asset);
         assertThat(photo.getImageUrl()).isEqualTo("/diaries/cover-library/assets/701");
         verify(elementMapper).findAllByLibraryItemIdAndSnapshotVersion(11L, 3);
+    }
+
+    @Test
+    void reportDetailKeepsTheFallbackWhenTheReporterHasNoDisplayName() {
+        adminIsSignedIn();
+        DiaryCoverLibraryReport report = itemReport();
+        report.setReporterUserId(7L);
+        when(reportMapper.findById(50L)).thenReturn(report);
+        when(itemMapper.findById(11L)).thenReturn(item());
+        var reporter = new User();
+        reporter.setNickname(" ");
+        when(userMapper.findById(7L)).thenReturn(reporter);
+
+        assertThat(service.getReportDetail(1L, 50L).reporterDisplayName())
+                .isEqualTo("탈퇴한 사용자");
     }
 
     private void stubPending(DiaryCoverLibraryReport report) {

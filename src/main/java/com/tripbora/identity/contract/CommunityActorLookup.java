@@ -6,7 +6,7 @@ import com.tripbora.repository.user.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/** 커뮤니티가 행위자의 현재 역할·계정 상태와 댓글 작성자 표시 정보를 읽는 계약. */
+/** 커뮤니티와 일기에서 사용하는 회원의 접근 판정 및 표시용 조회 계약. */
 @Service
 @RequiredArgsConstructor
 public class CommunityActorLookup {
@@ -18,6 +18,12 @@ public class CommunityActorLookup {
         return user == null ? null : new Access(user.getUserRole(), user.getStatus());
     }
 
+    /** 표지 등록과 신고 상세에 필요한 식별자와 닉네임을 기존 계정 행에서 읽는다. */
+    public DisplayMember findDisplayMember(Long userId) {
+        var user = users.findById(userId);
+        return user == null ? null : new DisplayMember(user.getId(), user.getNickname());
+    }
+
     public CommentAuthor findCommentAuthor(Long userId) {
         var user = users.findById(userId);
         return user == null ? null : new CommentAuthor(
@@ -25,6 +31,8 @@ public class CommunityActorLookup {
     }
 
     public record Access(UserRole role, UserStatus status) {}
+
+    public record DisplayMember(Long id, String nickname) {}
 
     public record CommentAuthor(Long id, String nickname, String profileImage, UserRole role, UserStatus status) {}
 }

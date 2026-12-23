@@ -6,6 +6,7 @@ import com.tripbora.dto.DiaryCoverLibraryReportListItemDto;
 import com.tripbora.dto.DiaryCoverLibraryReportPageDto;
 import com.tripbora.dto.DiaryCoverLibraryReportStatusFilter;
 import com.tripbora.dto.DiaryCoverLibraryRestoreForm;
+import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.DiaryCoverLibraryElement;
 import com.tripbora.model.DiaryCoverLibraryItem;
 import com.tripbora.model.DiaryCoverLibraryItemStatus;
@@ -16,14 +17,12 @@ import com.tripbora.model.DiaryCoverLibraryPhotoAssetStatus;
 import com.tripbora.model.DiaryCoverLibraryReport;
 import com.tripbora.model.DiaryCoverLibraryReportStatus;
 import com.tripbora.model.DiaryCoverLibraryResolutionAction;
-import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.repository.diary.DiaryCoverLibraryElementMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryItemMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryModerationActionMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryPhotoAssetMapper;
 import com.tripbora.repository.diary.DiaryCoverLibraryReportMapper;
-import com.tripbora.repository.user.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -51,7 +50,7 @@ public class DiaryCoverLibraryModerationServiceImpl
     private final DiaryCoverLibraryItemMapper itemMapper;
     private final DiaryCoverLibraryPhotoAssetMapper photoAssetMapper;
     private final DiaryCoverLibraryElementMapper elementMapper;
-    private final UserMapper userMapper;
+    private final CommunityActorLookup memberLookup;
     private final Clock clock;
 
     @Autowired
@@ -61,9 +60,9 @@ public class DiaryCoverLibraryModerationServiceImpl
             DiaryCoverLibraryItemMapper itemMapper,
             DiaryCoverLibraryPhotoAssetMapper photoAssetMapper,
             DiaryCoverLibraryElementMapper elementMapper,
-            UserMapper userMapper) {
+            CommunityActorLookup memberLookup) {
         this(reportMapper, actionMapper, itemMapper, photoAssetMapper,
-                elementMapper, userMapper, Clock.systemUTC());
+                elementMapper, memberLookup, Clock.systemUTC());
     }
 
     DiaryCoverLibraryModerationServiceImpl(
@@ -72,14 +71,14 @@ public class DiaryCoverLibraryModerationServiceImpl
             DiaryCoverLibraryItemMapper itemMapper,
             DiaryCoverLibraryPhotoAssetMapper photoAssetMapper,
             DiaryCoverLibraryElementMapper elementMapper,
-            UserMapper userMapper,
+            CommunityActorLookup memberLookup,
             Clock clock) {
         this.reportMapper = reportMapper;
         this.actionMapper = actionMapper;
         this.itemMapper = itemMapper;
         this.photoAssetMapper = photoAssetMapper;
         this.elementMapper = elementMapper;
-        this.userMapper = userMapper;
+        this.memberLookup = memberLookup;
         this.clock = clock;
     }
 
@@ -139,10 +138,10 @@ public class DiaryCoverLibraryModerationServiceImpl
 
         String reporterDisplayName = "탈퇴한 사용자";
         if (report.getReporterUserId() != null) {
-            User reporter = userMapper.findById(report.getReporterUserId());
-            if (reporter != null && reporter.getNickname() != null
-                    && !reporter.getNickname().isBlank()) {
-                reporterDisplayName = reporter.getNickname();
+            var reporter = memberLookup.findDisplayMember(report.getReporterUserId());
+            if (reporter != null && reporter.nickname() != null
+                    && !reporter.nickname().isBlank()) {
+                reporterDisplayName = reporter.nickname();
             }
         }
         return new DiaryCoverLibraryReportDetailDto(
@@ -376,8 +375,8 @@ public class DiaryCoverLibraryModerationServiceImpl
     }
 
     private void requireAdmin(Long adminUserId) {
-        User admin = adminUserId == null ? null : userMapper.findById(adminUserId);
-        if (admin == null || admin.getUserRole() != UserRole.ADMIN) {
+        var admin = adminUserId == null ? null : memberLookup.findAccess(adminUserId);
+        if (admin == null || admin.role() != UserRole.ADMIN) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "관리자만 신고를 처리할 수 있습니다.");
         }

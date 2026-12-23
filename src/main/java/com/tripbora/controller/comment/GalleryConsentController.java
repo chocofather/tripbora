@@ -2,7 +2,7 @@ package com.tripbora.controller.comment;
 
 import com.tripbora.dto.GalleryConsentState;
 import com.tripbora.security.CustomUserDetails;
-import com.tripbora.service.policy.GalleryConsentService;
+import com.tripbora.service.comment.GalleryConsentService;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

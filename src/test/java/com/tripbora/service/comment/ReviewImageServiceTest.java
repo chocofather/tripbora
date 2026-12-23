@@ -81,7 +81,7 @@ class ReviewImageServiceTest {
     @Test void pendingRejectionNeedsNoApprovalConsentOrPublicReviewAndPreservesOriginal() {
         givenAdmin();image.setGalleryStatus("PENDING");comment.setDeleted(true);comment.setModerated(true);comment.setParentCommentId(5L);
         when(images.lockUser(7L)).thenReturn(null);when(images.lockDestination(10L)).thenReturn(null);
-        var consent=mock(com.tripbora.service.policy.GalleryConsentService.class);service.setGalleryConsentService(consent);
+        var consent=mock(com.tripbora.service.comment.GalleryConsentService.class);service.setGalleryConsentService(consent);
         service.review(30L,99L,"REJECT","사용하지 않을 사진");
         verify(images).review(30L,"REJECTED",99L,"사용하지 않을 사진");
         verifyNoInteractions(consent,files);verify(images,never()).deleteById(anyLong());
@@ -115,7 +115,7 @@ class ReviewImageServiceTest {
     @Test void revocationDoesNotAcquireNewApprovalConsentQualification() {
         givenAdmin();image.setGalleryStatus("APPROVED");comment.setDeleted(true);comment.setModerated(true);
         when(images.lockUser(7L)).thenReturn(null);when(images.lockDestination(10L)).thenReturn(null);
-        var consent=mock(com.tripbora.service.policy.GalleryConsentService.class);service.setGalleryConsentService(consent);
+        var consent=mock(com.tripbora.service.comment.GalleryConsentService.class);service.setGalleryConsentService(consent);
         service.review(30L,99L,"REVOKE","갤러리 승인 취소");
         verify(images).review(30L,"REVOKED",99L,"갤러리 승인 취소");verifyNoInteractions(consent,files);
     }
@@ -162,7 +162,7 @@ class ReviewImageServiceTest {
         image.setGalleryStatus("PENDING");
         image.setGalleryConsentAt(new Timestamp(System.currentTimeMillis()));
         image.setGalleryConsentVersion("v1");
-        var memberConsent = mock(com.tripbora.service.policy.GalleryConsentService.class);
+        var memberConsent = mock(com.tripbora.service.comment.GalleryConsentService.class);
         service.setGalleryConsentService(memberConsent);
         doThrow(new ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT))
                 .when(memberConsent).requirePhotoValid(30L);
@@ -230,9 +230,9 @@ class ReviewImageServiceTest {
         when(images.findById(30L)).thenReturn(image);
     }
 
-    private com.tripbora.service.policy.GalleryConsentService givenUploadLicense() {
-        var terms = mock(com.tripbora.service.policy.GalleryConsentService.class);
-        var license = new com.tripbora.service.policy.GalleryConsentService.UploadLicenseGrant(700L,
+    private com.tripbora.service.comment.GalleryConsentService givenUploadLicense() {
+        var terms = mock(com.tripbora.service.comment.GalleryConsentService.class);
+        var license = new com.tripbora.service.comment.GalleryConsentService.UploadLicenseGrant(700L,
                 java.time.LocalDateTime.parse("2026-11-06T10:00:00.123456"));
         service.setGalleryConsentService(terms);
         lenient().when(terms.requireUploadLicense(eq(7L), nullable(Long.class))).thenReturn(license);

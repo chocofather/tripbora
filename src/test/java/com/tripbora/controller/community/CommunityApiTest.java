@@ -22,7 +22,7 @@ import com.tripbora.service.comment.MyPageCommentService;
 import com.tripbora.service.comment.ReviewImageService;
 import com.tripbora.service.comment.ReviewPhotoAdminService;
 import com.tripbora.service.moderation.ContentModerationService;
-import com.tripbora.service.policy.GalleryConsentService;
+import com.tripbora.service.comment.GalleryConsentService;
 import com.tripbora.service.post.PostPublicationService;
 import com.tripbora.service.post.PostService;
 import org.junit.jupiter.api.Test;

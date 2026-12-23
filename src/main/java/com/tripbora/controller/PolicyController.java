@@ -2,7 +2,7 @@ package com.tripbora.controller;
 
 import com.tripbora.model.PolicyType;
 import com.tripbora.dto.ReviewPhotoUploadTerms;
-import com.tripbora.service.policy.GalleryConsentService;
+import com.tripbora.service.policy.GalleryPolicyService;
 import com.tripbora.service.policy.SignupPolicy;
 import com.tripbora.service.policy.SignupPolicyService;
 import lombok.RequiredArgsConstructor;
@@ -18,17 +18,17 @@ import org.springframework.http.MediaType;
 public class PolicyController {
 
     private final SignupPolicyService signupPolicyService;
-    private final GalleryConsentService galleryConsentService;
+    private final GalleryPolicyService galleryPolicyService;
 
     @GetMapping(value = "/review-photo-terms", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
     public ReviewPhotoUploadTerms reviewPhotoTermsJson(@RequestParam(required = false) Long versionId) {
-        return galleryConsentService.uploadTerms(versionId);
+        return galleryPolicyService.uploadTerms(versionId);
     }
 
     @GetMapping(value = "/review-photo-terms", produces = MediaType.TEXT_HTML_VALUE)
     public String reviewPhotoTerms(@RequestParam(required = false) Long versionId, Model model) {
-        ReviewPhotoUploadTerms terms = galleryConsentService.uploadTerms(versionId);
+        ReviewPhotoUploadTerms terms = galleryPolicyService.uploadTerms(versionId);
         model.addAttribute("policy", terms.available() ? new SignupPolicy(terms.policyVersionId(),
                 PolicyType.PHOTO_UPLOAD_NOTICE, terms.version(), false, false, terms.title(),
                 terms.contentHtml(), terms.locale(), null) : null);

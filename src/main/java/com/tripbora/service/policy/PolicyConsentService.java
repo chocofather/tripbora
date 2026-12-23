@@ -83,16 +83,9 @@ public class PolicyConsentService {
         return new GalleryUploadGrant(event.getId(), actual.getVersion(), event.getCreatedAt());
     }
 
-    /** PENDING 승인과 APPROVED 유지 모두 원본 사진의 근거를 검사한다. 호출자는 먼저 행을 잠근다. */
-    @Transactional(readOnly = true)
-    public void requirePhotoConsent(Long imageId) {
-        if (imageId == null || !images.photoRights(imageId))
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "사진의 원본 동의 근거 또는 공개 상태가 변경되었습니다.");
-    }
-
     /**
      * 원래 사진의 기준에만 사용할 수 있다. 현재 기준에 대한 새 동의로 과거 사진을 확장하지 않는다.
-     * 정밀도가 보존된 원본 스냅샷만 다루는 참조 API다. 저장된 사진의 런타임 판정은 requirePhotoConsent를 사용한다.
+     * 정밀도가 보존된 원본 스냅샷만 다루는 참조 API다. 저장된 사진의 런타임 판정은 community의 GalleryConsentService.requirePhotoValid를 사용한다.
      * ID가 없는 기존 사진의 유일 근거 확인과 저장 시각 정밀도 처리는 공개·심사 공통 SQL이 맡는다.
      */
     @Transactional(readOnly = true)

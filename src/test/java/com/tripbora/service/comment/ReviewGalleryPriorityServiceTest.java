@@ -6,7 +6,6 @@ import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
 import com.tripbora.repository.comment.ReviewGalleryPriorityMapper;
 import com.tripbora.repository.user.UserMapper;
-import com.tripbora.service.policy.GalleryConsentService;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.BeforeEach;

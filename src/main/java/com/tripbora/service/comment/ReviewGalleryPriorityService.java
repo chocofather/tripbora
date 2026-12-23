@@ -10,7 +10,6 @@ import com.tripbora.model.UserStatus;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
 import com.tripbora.repository.comment.ReviewGalleryPriorityMapper;
-import com.tripbora.service.policy.GalleryConsentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;

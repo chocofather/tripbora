@@ -7,7 +7,6 @@ import com.tripbora.model.*;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
 import com.tripbora.service.file.FileUploadService;
-import com.tripbora.service.policy.GalleryConsentService;
 import com.tripbora.service.translation.LocalContentLanguageDetector;
 import org.springframework.beans.factory.annotation.Autowired;
 import lombok.RequiredArgsConstructor;

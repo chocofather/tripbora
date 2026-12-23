@@ -92,9 +92,9 @@ class DestinationCommentImageWriteTest {
     Path uploadDir;
 
     private DestinationCommentService service;
-    private com.tripbora.service.policy.GalleryConsentService uploadTerms;
-    private final com.tripbora.service.policy.GalleryConsentService.UploadLicenseGrant license =
-            new com.tripbora.service.policy.GalleryConsentService.UploadLicenseGrant(700L,
+    private com.tripbora.service.comment.GalleryConsentService uploadTerms;
+    private final com.tripbora.service.comment.GalleryConsentService.UploadLicenseGrant license =
+            new com.tripbora.service.comment.GalleryConsentService.UploadLicenseGrant(700L,
                     java.time.LocalDateTime.parse("2026-11-06T10:00:00.123456"));
 
     @BeforeEach
@@ -104,7 +104,7 @@ class DestinationCommentImageWriteTest {
                 new FileUploadService(uploadDir.toString()), new LocalContentLanguageDetector(),
                 TestWithdrawnMemberName.real());
         ReflectionTestUtils.setField(service, "uploadPath", uploadDir.toString());
-        uploadTerms = org.mockito.Mockito.mock(com.tripbora.service.policy.GalleryConsentService.class);
+        uploadTerms = org.mockito.Mockito.mock(com.tripbora.service.comment.GalleryConsentService.class);
         service.setGalleryConsentService(uploadTerms);
         // 파일 경계 테스트는 유효한 약관 근거를 고정한다. 버전 누락/충돌은 별도 테스트에서 거절한다.
         org.mockito.Mockito.lenient().when(uploadTerms.requireUploadLicense(org.mockito.ArgumentMatchers.eq(7L),

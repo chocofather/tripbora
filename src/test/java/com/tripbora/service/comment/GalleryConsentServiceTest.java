@@ -1,9 +1,11 @@
-package com.tripbora.service.policy;
+package com.tripbora.service.comment;
 
 import com.tripbora.model.*;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.policy.PolicyMapper;
 import com.tripbora.repository.policy.UserPolicyConsentMapper;
+import com.tripbora.service.policy.GalleryPolicyService;
+import com.tripbora.service.policy.PolicyConsentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -61,7 +63,8 @@ class GalleryConsentServiceTest {
     final LocalDateTime now = LocalDateTime.of(2026, 11, 6, 12, 30, 0, 123456000);
 
     @BeforeEach void setup() {
-        service = new GalleryConsentService(policies, new PolicyConsentService(policies, consents, images), images);
+        PolicyConsentService policyConsents = new PolicyConsentService(policies, consents, images);
+        service = new GalleryConsentService(new GalleryPolicyService(policies, policyConsents), policyConsents, images);
         version = new PolicyVersion();
         version.setId(50L); version.setPolicyType("PHOTO_UPLOAD_NOTICE");
         version.setVersion("20261106-v1"); version.setActive(true);
@@ -83,6 +86,14 @@ class GalleryConsentServiceTest {
     private void conflict(Runnable action) {
         assertThatThrownBy(action::run).isInstanceOfSatisfying(ResponseStatusException.class,
                 failure -> assertThat(failure.getStatusCode().value()).isEqualTo(409));
+    }
+
+    @Test void canonicalPhotoRightsDenialCannotBeReplacedByMemberConsent() {
+        assertThatThrownBy(() -> service.requirePhotoValid(30L)).isInstanceOf(ResponseStatusException.class);
+        when(images.photoRights(30L)).thenReturn(true);
+        assertThatCode(() -> service.requirePhotoValid(30L)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> service.requirePhotoValid(null)).isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(policies, consents);
     }
 
     @Test void publicTermsUseActualVersionAndSanitizedHtmlWithoutMemberConsent() {
@@ -213,6 +224,138 @@ class GalleryConsentServiceTest {
         version.setPolicyType("PHOTO_UPLOAD_NOTICE"); version.setPublishedAt(null); notFound();
         version.setPublishedAt(now.plusDays(1)); notFound();
         version.setPublishedAt(now.minusDays(1)); version.setEffectiveAt(now.plusDays(1)); notFound();
+    }
+
+    @Test void legacyFalseRequestChecksThePolicyVersionBeforeTheMember() {
+        galleryPolicy();
+        rejected(() -> service.decide(7L, false, "old"), 409,
+                "사진 활용 정책이 변경되었거나 본문을 확인할 수 없습니다. 새 정책을 확인한 뒤 다시 선택해 주세요.");
+        verifyNoInteractions(images, consents);
+        rejected(() -> service.decide(7L, false, "gallery-v2"), 403, "활성 회원만 동의를 변경할 수 있습니다.");
+        verifyNoInteractions(consents);
+    }
+
+    @Test void explicitWithdrawalChecksTheMemberBeforeThePolicyVersion() {
+        rejected(() -> service.decide(7L, "WITHDRAW", "old", 39L), 403, "활성 회원만 사진 활용 동의를 변경할 수 있습니다.");
+        verifyNoInteractions(policies, consents);
+        active(7L); galleryPolicy();
+        rejected(() -> service.decide(7L, "WITHDRAW", "old", 39L), 409,
+                "사진 활용 정책이 변경되었거나 본문을 확인할 수 없습니다. 새 정책을 확인한 뒤 다시 선택해 주세요.");
+        verify(consents, never()).insertConsent(any());
+        verify(consents, never()).revokeGalleryImages(any());
+    }
+
+    @Test void uploadLicenseReadsTheDatabaseClockOnceAfterLockingTheMember() {
+        active(7L);
+        service.requireUploadLicense(7L, 50L);
+        assertThat(databaseCalls()).containsExactly("lockUser", "databaseWallTime", "findActiveVersions", "findTranslations");
+    }
+
+    @Test void bothWithdrawalRequestsKeepTheirDatabaseCallOrder() {
+        active(7L); galleryPolicy(); agreedTo(40L);
+        when(consents.insertConsent(any())).thenReturn(1);
+        String[] recordAndReadState = {
+                "lockUser", "databaseWallTime", "findActiveVersions", "findLatestAgreementForType", "findLatestStopForType",
+                "insertConsent", "revokeGalleryImages",
+                "lockUser", "databaseWallTime", "findActiveVersions", "findLatestForBasis", "findLatestStopForType",
+                "findLatestAgreementOnOtherBasis", "findVersionById", "databaseWallTime", "findLatestForType", "findTranslations"};
+        service.decide(7L, false, "gallery-v2");
+        assertThat(databaseCalls().subList(0, 3)).containsExactly("databaseWallTime", "findActiveVersions", "findTranslations");
+        assertThat(databaseCalls().subList(3, databaseCalls().size())).containsExactly(recordAndReadState);
+        clearInvocations(policies, consents, images);
+        service.decide(7L, "WITHDRAW", "gallery-v2", 40L);
+        assertThat(databaseCalls().subList(0, 5)).containsExactly("lockUser", "databaseWallTime",
+                "findLatestAgreementForType", "findLatestStopForType", "findVersionById");
+        assertThat(databaseCalls().subList(5, databaseCalls().size())).containsExactly(recordAndReadState);
+    }
+
+    @Test void eachRequestRunsInOneTransactionWithItsOriginalIsolation() {
+        active(7L); galleryPolicy(); agreedTo(40L);
+        when(consents.insertConsent(any())).thenReturn(1);
+        when(images.photoRights(30L)).thenReturn(true);
+        RecordingTransactions transactions = new RecordingTransactions();
+        GalleryConsentService proxy = transactional(transactions);
+        proxy.requireUploadLicense(7L, 50L);
+        proxy.decide(7L, false, "gallery-v2");
+        proxy.decide(7L, "WITHDRAW", "gallery-v2", 40L);
+        proxy.state(7L);
+        proxy.legacyWithdrawalState(7L);
+        proxy.uploadTerms(50L);
+        proxy.requirePhotoValid(30L);
+        assertThat(transactions.begun).containsExactly("READ_COMMITTED", "READ_COMMITTED", "READ_COMMITTED",
+                "DEFAULT", "DEFAULT", "DEFAULT readOnly", "DEFAULT readOnly");
+        assertThat(transactions.commits).isEqualTo(7);
+        when(consents.revokeGalleryImages(7L)).thenThrow(new IllegalStateException("revocation failed"));
+        assertThatThrownBy(() -> proxy.decide(7L, false, "gallery-v2")).isInstanceOf(IllegalStateException.class);
+        assertThat(transactions.rollbacks).isEqualTo(1);
+        assertThat(transactions.commits).isEqualTo(7);
+    }
+
+    private void galleryPolicy() {
+        PolicyVersion gallery = new PolicyVersion();
+        gallery.setId(40L); gallery.setPolicyType("REVIEW_GALLERY"); gallery.setVersion("gallery-v2");
+        gallery.setActive(true); gallery.setRequiresConsent(true);
+        gallery.setPublishedAt(now.minusDays(2)); gallery.setEffectiveAt(now.minusDays(2));
+        when(policies.findActiveVersions(eq(List.of("REVIEW_GALLERY")), any())).thenReturn(List.of(gallery));
+        lenient().when(policies.findVersionById(40L)).thenReturn(gallery);
+    }
+
+    private void agreedTo(Long versionId) {
+        UserPolicyConsent grant = new UserPolicyConsent();
+        grant.setId(1L); grant.setUserId(7L); grant.setPolicyVersionId(versionId);
+        grant.setAgreed(true); grant.setDecisionAction(PolicyConsentAction.AGREE);
+        grant.setCreatedAt(Timestamp.valueOf(now.minusDays(1))); grant.setDecisionWallTime(now.minusDays(1));
+        when(consents.findLatestAgreementForType(eq(7L), eq("REVIEW_GALLERY"), any())).thenReturn(grant);
+    }
+
+    private void rejected(Runnable action, int status, String reason) {
+        assertThatThrownBy(action::run).isInstanceOfSatisfying(ResponseStatusException.class, failure -> {
+            assertThat(failure.getStatusCode().value()).isEqualTo(status);
+            assertThat(failure.getReason()).isEqualTo(reason);
+        });
+    }
+
+    private List<String> databaseCalls() {
+        return java.util.stream.Stream.of(policies, consents, images)
+                .flatMap(mapper -> mockingDetails(mapper).getInvocations().stream())
+                .sorted(java.util.Comparator.comparingInt(org.mockito.invocation.Invocation::getSequenceNumber))
+                .map(call -> call.getMethod().getName()).toList();
+    }
+
+    private GalleryConsentService transactional(RecordingTransactions transactions) {
+        PolicyConsentService policyConsents = proxy(new PolicyConsentService(policies, consents, images), transactions);
+        return proxy(new GalleryConsentService(proxy(new GalleryPolicyService(policies, policyConsents), transactions),
+                policyConsents, images), transactions);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T proxy(T target, RecordingTransactions transactions) {
+        var advice = new org.springframework.transaction.interceptor.TransactionInterceptor();
+        advice.setTransactionManager(transactions);
+        advice.setTransactionAttributeSource(new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource());
+        var factory = new org.springframework.aop.framework.ProxyFactory(target);
+        factory.addAdvice(advice);
+        return (T) factory.getProxy();
+    }
+
+    /** 실제로 시작된 트랜잭션만 기록하고, 안쪽 호출은 기존 트랜잭션에 참여시킨다. */
+    private static class RecordingTransactions extends org.springframework.transaction.support.AbstractPlatformTransactionManager {
+        final List<String> begun = new java.util.ArrayList<>();
+        int commits;
+        int rollbacks;
+        private boolean active;
+        @Override protected Object doGetTransaction() { return new Object(); }
+        @Override protected boolean isExistingTransaction(Object tx) { return active; }
+        @Override protected void doBegin(Object tx, org.springframework.transaction.TransactionDefinition definition) {
+            active = true;
+            String isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED.value()
+                    == definition.getIsolationLevel() ? "READ_COMMITTED"
+                    : definition.getIsolationLevel() == -1 ? "DEFAULT" : "OTHER";
+            begun.add(isolation + (definition.isReadOnly() ? " readOnly" : ""));
+        }
+        @Override protected void doSetRollbackOnly(org.springframework.transaction.support.DefaultTransactionStatus status) { }
+        @Override protected void doCommit(org.springframework.transaction.support.DefaultTransactionStatus status) { active = false; commits++; }
+        @Override protected void doRollback(org.springframework.transaction.support.DefaultTransactionStatus status) { active = false; rollbacks++; }
     }
 
     private void notFound() {

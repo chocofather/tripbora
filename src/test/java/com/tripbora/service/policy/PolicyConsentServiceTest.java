@@ -170,14 +170,6 @@ class PolicyConsentServiceTest {
         assertThat(service.galleryUploadGrant(7L)).isNull();
     }
 
-    @Test void canonicalPhotoRightsDenialCannotBeReplacedByMemberConsent() {
-        assertThatThrownBy(() -> service.requirePhotoConsent(30L)).isInstanceOf(ResponseStatusException.class);
-        when(images.photoRights(30L)).thenReturn(true);
-        assertThatCode(() -> service.requirePhotoConsent(30L)).doesNotThrowAnyException();
-        assertThatThrownBy(() -> service.requirePhotoConsent(null)).isInstanceOf(ResponseStatusException.class);
-        verifyNoInteractions(policies, consents);
-    }
-
     @Test void invalidOrForeignAgreementNeverCreatesAnUploadGrant() {
         current(version(1, null, true));
         UserPolicyConsent malformed = event(10, 1, PolicyConsentAction.AGREE);

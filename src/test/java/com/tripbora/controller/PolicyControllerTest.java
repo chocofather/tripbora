@@ -36,7 +36,7 @@ class PolicyControllerTest {
     @MockitoBean
     private SignupPolicyService signupPolicyService;
     @MockitoBean
-    private com.tripbora.service.policy.GalleryConsentService galleryConsentService;
+    private com.tripbora.service.policy.GalleryPolicyService galleryPolicyService;
     @MockitoBean
     private UserMapper userMapper;
     @MockitoBean
@@ -49,8 +49,8 @@ class PolicyControllerTest {
         var terms = new com.tripbora.dto.ReviewPhotoUploadTerms(true, 50L, "20261106-v1",
                 "리뷰 사진 업로드 약관", "<p>공개 리뷰 사진의 서비스 내 활용</p>", "ko",
                 "/review-photo-terms?versionId=50");
-        when(galleryConsentService.uploadTerms(null)).thenReturn(terms);
-        when(galleryConsentService.uploadTerms(50L)).thenReturn(terms);
+        when(galleryPolicyService.uploadTerms(null)).thenReturn(terms);
+        when(galleryPolicyService.uploadTerms(50L)).thenReturn(terms);
         String html = mockMvc.perform(get("/review-photo-terms").accept(org.springframework.http.MediaType.TEXT_HTML))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String stylesheet = org.jsoup.Jsoup.parse(html).select("link[href*=policy-]").attr("href");
@@ -73,7 +73,7 @@ class PolicyControllerTest {
 
     @Test
     void unknownHistoricalPhotoTermsReturnNotFoundAndNewMethodRemainsCsrfProtected() throws Exception {
-        when(galleryConsentService.uploadTerms(999L)).thenThrow(new org.springframework.web.server.ResponseStatusException(
+        when(galleryPolicyService.uploadTerms(999L)).thenThrow(new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.NOT_FOUND));
         mockMvc.perform(get("/review-photo-terms").param("versionId", "999")
                         .accept(org.springframework.http.MediaType.APPLICATION_JSON)).andExpect(status().isNotFound());

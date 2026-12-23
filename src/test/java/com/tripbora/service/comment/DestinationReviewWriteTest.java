@@ -51,7 +51,7 @@ class DestinationReviewWriteTest {
     }
 
     @Test void ratingAndTextArePersistedWithoutChangingPhotos() {
-        var terms = mock(com.tripbora.service.policy.GalleryConsentService.class);
+        var terms = mock(com.tripbora.service.comment.GalleryConsentService.class);
         service.setGalleryConsentService(terms);
         service.create(10L, 7L, "방문 경험", List.of(), null, 4);
         verify(comments).insert(argThat(c -> c.getRating() == 4 && c.getParentCommentId() == null));

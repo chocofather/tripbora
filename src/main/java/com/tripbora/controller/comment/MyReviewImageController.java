@@ -2,8 +2,8 @@ package com.tripbora.controller.comment;
 
 import com.tripbora.dto.ReviewImageAdminDto;
 import com.tripbora.security.CustomUserDetails;
+import com.tripbora.service.comment.GalleryConsentService;
 import com.tripbora.service.comment.ReviewImageService;
-import com.tripbora.service.policy.GalleryConsentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

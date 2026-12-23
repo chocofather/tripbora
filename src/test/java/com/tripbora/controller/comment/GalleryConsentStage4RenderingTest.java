@@ -11,7 +11,7 @@ import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.comment.ReviewImageService;
 import com.tripbora.service.policy.SignupPolicyService;
 import com.tripbora.service.policy.SignupPolicySet;
-import com.tripbora.service.policy.GalleryConsentService;
+import com.tripbora.service.comment.GalleryConsentService;
 import org.jsoup.Jsoup;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,6 +75,7 @@ class GalleryConsentStage4RenderingTest {
     @MockitoBean ReviewImageService photos;
     @MockitoBean SignupPolicyService signupPolicies;
     @MockitoBean GalleryConsentService galleryConsent;
+    @MockitoBean com.tripbora.service.policy.GalleryPolicyService galleryPolicy;
     @MockitoBean UserMapper users;
     @MockitoBean CustomLoginSuccessHandler login;
     @MockitoBean CustomLogoutSuccessHandler logout;

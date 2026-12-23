@@ -33,7 +33,7 @@ class ReviewImageEditTest {
     @Mock DestinationCommentMapper comments;
     @Mock UserMapper users;
     @Mock FileUploadService files;
-    @Mock com.tripbora.service.policy.GalleryConsentService uploadTerms;
+    @Mock com.tripbora.service.comment.GalleryConsentService uploadTerms;
     ReviewImageService service;
     DestinationComment comment;
     List<DestinationCommentImage> stored;
@@ -41,7 +41,7 @@ class ReviewImageEditTest {
     @BeforeEach void setup() {
         service = new ReviewImageService(images, comments, new CommunityActorLookup(users), files);
         service.setGalleryConsentService(uploadTerms);
-        var license = new com.tripbora.service.policy.GalleryConsentService.UploadLicenseGrant(700L,
+        var license = new com.tripbora.service.comment.GalleryConsentService.UploadLicenseGrant(700L,
                 java.time.LocalDateTime.parse("2026-11-06T10:00:00.123456"));
         lenient().when(uploadTerms.requireUploadLicense(eq(7L), nullable(Long.class))).thenReturn(license);
         lenient().doAnswer(call -> {

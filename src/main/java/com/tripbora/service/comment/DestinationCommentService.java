@@ -1,7 +1,6 @@
 package com.tripbora.service.comment;
 
 import com.tripbora.community.contract.DestinationCommentFiles;
-import com.tripbora.service.policy.GalleryConsentService;
 
 import com.tripbora.dto.CommentDto;
 import com.tripbora.dto.CommentImageDto;
@@ -59,10 +58,10 @@ public class DestinationCommentService implements DestinationCommentFiles {
     private final FileUploadService fileUploadService;
     private final LocalContentLanguageDetector languageDetector;
     private final WithdrawnMemberName withdrawnMemberName;
-    private com.tripbora.service.policy.GalleryConsentService galleryConsentService;
+    private GalleryConsentService galleryConsentService;
 
     @org.springframework.beans.factory.annotation.Autowired
-    public void setGalleryConsentService(com.tripbora.service.policy.GalleryConsentService service) {
+    public void setGalleryConsentService(GalleryConsentService service) {
         this.galleryConsentService = service;
     }
 

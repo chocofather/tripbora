@@ -279,7 +279,7 @@ class ReviewImageApiSecurityTest {
                 .andExpect(status().isNoContent());
         verify(service).edit(eq(10L), eq(7L), eq("수정 후기"), eq(List.of(20L)), isNull(), isNull(), eq(false), isNull());
     }
-    @MockitoBean com.tripbora.service.policy.GalleryConsentService galleryConsents;
+    @MockitoBean com.tripbora.service.comment.GalleryConsentService galleryConsents;
 
     @Test
     void memberGalleryDecisionRequiresAuthenticationAndCsrf() throws Exception {

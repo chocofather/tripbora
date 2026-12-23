@@ -1,7 +1,7 @@
 # 여행지 JSON 생성 작업 지침 (AI용)
 
 이 문서는 **TripBora 여행지 JSON 일괄등록의 데이터 계약과 조사·품질 기준**이다.
-Codex의 호출, 파일 저장, 재처리, 완료 보고는 [여행지 JSON 생성 스킬](../.agents/skills/tripbora-destination-import/SKILL.md)을 따른다.
+AI 에이전트의 호출, 파일 저장, 재처리, 완료 보고는 [여행지 JSON 생성 스킬](../.claude/skills/tripbora-destination-import/SKILL.md)을 따른다.
 
 기준은 두 가지다.
 
@@ -27,7 +27,7 @@ Codex의 호출, 파일 저장, 재처리, 완료 보고는 [여행지 JSON 생�
 오사카성
 ```
 
-Codex는 다음을 모두 수행해 **관리자가 등록에 사용할 수 있는 JSON 파일**을 만든다.
+AI 에이전트는 다음을 모두 수행해 **관리자가 등록에 사용할 수 있는 JSON 파일**을 만든다.
 
 1. 대상 여행지 조사 (어떤 실제 장소인지 식별)
 2. 국내/해외 판단, type 판단
@@ -423,7 +423,7 @@ JSON에 이미지 관련 값을 넣지 않는다. 계약에 필드가 없으므�
 ```json
 {
   "version": 1,
-  "meta": { "generator": "Codex", "generatedAt": "2026-10-08T15:00:00+09:00", "note": "궁궐 2곳, 일본 2곳" },
+  "meta": { "generator": "Claude Code", "generatedAt": "2026-10-08T15:00:00+09:00", "note": "궁궐 2곳, 일본 2곳" },
   "destinations": []
 }
 ```

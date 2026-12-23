@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(mysql *)",
+      "Bash(mysql.exe *)",
+      "Bash(mysqldump *)",
+      "Bash(mysqladmin *)",
+      "Bash(mysqlsh *)",
+      "Bash(mysqlimport *)",
+      "Bash(mariadb *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git reset *)",
+      "Bash(git restore *)",
+      "Bash(git clean *)",
+      "Bash(git checkout *)",
+      "PowerShell(mysql *)",
+      "PowerShell(mysql.exe *)",
+      "PowerShell(mysqldump *)",
+      "PowerShell(mysqladmin *)",
+      "PowerShell(mysqlsh *)",
+      "PowerShell(mysqlimport *)",
+      "PowerShell(mariadb *)",
+      "PowerShell(git commit *)",
+      "PowerShell(git push *)",
+      "PowerShell(git reset *)",
+      "PowerShell(git restore *)",
+      "PowerShell(git clean *)",
+      "PowerShell(git checkout *)",
+      "Read(//**/.env)",
+      "Read(//**/.env.*)",
+      "Read(//**/*.env)",
+      "Read(//**/application-local.*)",
+      "Read(//**/*.pem)",
+      "Read(//**/*.key)",
+      "Read(//**/*.p12)",
+      "Read(//**/*.pfx)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.env)",
+      "Read(**/application-local.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.p12)",
+      "Read(**/*.pfx)",
+      "Edit(**/.env)",
+      "Edit(**/.env.*)",
+      "Edit(**/*.env)",
+      "Edit(**/application-local.*)",
+      "WebFetch(domain:tripbora.com)",
+      "WebFetch(domain:*.tripbora.com)",
+      "mcp__idea__execute_sql_query",
+      "mcp__idea__fetch_query_result",
+      "mcp__idea__preview_table_data",
+      "mcp__idea__test_database_connection",
+      "mcp__idea__create_database_connection",
+      "mcp__idea__edit_database_connection",
+      "mcp__idea__introspect_schema",
+      "mcp__idea__list_database_schemas",
+      "mcp__idea__list_schema_objects",
+      "mcp__idea__list_schema_object_kinds",
+      "mcp__idea__get_database_object_description"
+    ],
+    "ask": [
+      "Bash(./gradlew bootRun *)",
+      "Bash(docker compose up *)",
+      "Bash(docker compose down *)",
+      "PowerShell(./gradlew bootRun *)",
+      "PowerShell(.\\gradlew.bat bootRun *)",
+      "PowerShell(docker compose up *)",
+      "PowerShell(docker compose down *)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/hooks/**)",
+      "mcp__idea__execute_terminal_command",
+      "mcp__idea__execute_run_configuration"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|PowerShell|Monitor|Read|Edit|Write|NotebookEdit|Grep)$|^mcp__",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs"],
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

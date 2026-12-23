@@ -1,4 +1,6 @@
-# TripBora Codex 작업 규칙
+# TripBora 공통 작업 규칙
+
+이 문서는 AI 코딩 도구와 작업자가 함께 따르는 기준이다. Claude Code 전용 지침은 `CLAUDE.md`, 기술적 차단은 `.claude/settings.json`과 `.claude/hooks/`에 있다. 차단 장치가 허용한 명령에도 이 규칙을 적용한다.
 
 ## 최우선 절대 조건
 
@@ -35,14 +37,16 @@
 
 ## DB와 Flyway
 
-- Codex는 SQL 도구·터미널·IDE를 통해 DB에 직접 접속하거나 SQL을 실행하지 않는다. 조회·적용 확인도 포함한다. 승인되지 않은 스키마 변경과 실제 적용을 위한 DEV/PROD 앱 기동을 금지한다.
+- AI 에이전트는 SQL 도구·터미널·IDE를 통해 DB에 직접 접속하거나 SQL을 실행하지 않는다. 조회·적용 확인도 포함한다. 승인되지 않은 스키마 변경과 실제 적용을 위한 DEV/PROD 앱 기동을 금지한다.
 - Model, Mapper Interface/XML, JOIN·SQL, 신규 컬럼·테이블, FK·INDEX·CHECK, 저장 구조 작업 전 `docs/db/tripbora_schema_reference.md`의 관련 정의를 확인한다. reference와 dump는 스냅샷이며 실행용 migration이 아니다. 충돌하면 구성과 migration을 대조하고 확인 불가 시 추측하지 않는다. 사용자 적용 확인 전 reference를 적용 완료 상태로 갱신하지 않는다.
 - 승인된 schema/data 변경은 `src/main/resources/db/migration/V<version>__<description>.sql`만 사용한다. `20261014.0` baseline보다 높고 기존 파일보다 뒤인 버전을 쓴다. 적용됐거나 적용 여부가 불명인 migration은 수정·이름 변경·삭제하지 않는다. 예: `V20261015_001__add_course_structure.sql`. 후속 수정은 새 migration으로 작성한다. 파괴적 변경은 새 구조 → 데이터 전환 → 코드 전환 → 안정화 후 제거 순으로 설계한다.
-- Codex 작성·정적 검토 → 사용자 DEV 기동 시 Spring Boot Flyway 자동 적용 → 사용자 검증·Git 반영 → PROD Docker 배포 시 자동 적용. 수동 Workbench/DBeaver SQL과 별도 Flyway 컨테이너는 배포 절차에 사용하지 않는다. 실패를 무시하거나 검증을 끄지 않고 기동 로그와 사용자 확인을 근거로 판단한다. `FLYWAY_BASELINE_ON_MIGRATE`는 처음 편입할 때만 사용하며 평소 `false`다. `flyway_schema_history`는 인프라 메타데이터다. DB dump·임시 SQL은 Git 제외, versioned migration은 Git 관리 대상이다.
+- AI 에이전트의 작성·정적 검토 → 사용자 DEV 기동 시 Spring Boot Flyway 자동 적용 → 사용자 검증·Git 반영 → PROD Docker 배포 시 자동 적용. 수동 Workbench/DBeaver SQL과 별도 Flyway 컨테이너는 배포 절차에 사용하지 않는다. 실패를 무시하거나 검증을 끄지 않고 기동 로그와 사용자 확인을 근거로 판단한다. `FLYWAY_BASELINE_ON_MIGRATE`는 처음 편입할 때만 사용하며 평소 `false`다. `flyway_schema_history`는 인프라 메타데이터다. DB dump·임시 SQL은 Git 제외, versioned migration은 Git 관리 대상이다.
 
 ## 운영 설정
 
-- Docker·Cloudflare·배포·운영 DB 작업 전에 `docs/ops/production-architecture.md`와 Compose를 대조한다. DEV는 `compose.yaml`, project `tripbora-dev`, `tripbora-dev-mysql`, 앱 8081, DB `127.0.0.1:3308` → 3306이다. DB명은 `.env.docker.local`의 `DB_NAME`을 확인한다. 호스트 DEV는 `DB_URL`을 명시하며 application.yml의 3306 fallback과 혼동하지 않는다.
+- Docker·Cloudflare·배포·운영 DB 작업 전에 `docs/ops/production-architecture.md`와 Compose를 대조한다. 환경은 리팩터링 DEV, 기존 DEV, PROD 세 가지이며 명령 전에 Compose 파일과 project를 확인한다.
+- 리팩터링 DEV는 `TripBora-refactor` 클론의 `compose.refactor.yaml`, project `tripbora-refactor`, Spring 프로필 `refactor`다. 앱은 `http://127.0.0.1:8181`, 메일 확인(Mailpit)은 `http://127.0.0.1:8182`이며 HAProxy만 포트를 게시한다. DB `tripbora_refactor`와 메일 서버는 내부 네트워크에 있고 호스트 포트가 없다. 기동은 `dev/refactor/dev.ps1`, 단계별 통합 검증은 `dev/refactor/*/run.ps1`을 사용자 승인 후 사용한다. `dev/refactor/replica.ps1`은 원본 DEV DB를 조회·덤프하므로 AI 에이전트가 실행하지 않는다. 세부 구성은 운영 문서 6.1절을 따른다.
+- 기존 DEV는 `TripBora` 클론의 `compose.yaml`, project `tripbora-dev`, `tripbora-dev-mysql`, 앱 8081, DB `127.0.0.1:3308` → 3306이다. DB명은 `.env.docker.local`의 `DB_NAME`을 확인한다. 호스트 DEV는 `DB_URL`을 명시하며 application.yml의 3306 fallback과 혼동하지 않는다.
 - PROD는 MacBook Air Docker Desktop, `compose.prod.yaml`, project `tripbora-prod`, `tripbora-prod-app`/ `tripbora-prod-mysql`, DB `tripbora_prod`, 호스트 앱 8080/DB 3307 loopback이다. 컨테이너 앱은 `mysql:3306`에 연결한다. Cloudflare Tunnel은 Mac 앱으로 요청을 전달한다. 사용자 승인 범위에서 운영 문서의 env·Compose·백업·중단·복구 절차를 따른다.
 
 ## 화면·검색·정적 리소스
@@ -63,5 +67,5 @@
 
 ## 여행지 JSON 및 반복 작업
 
-- “여행지 JSON 만들어줘” 또는 “제외된 여행지 다시 만들어줘” 요청은 `.agents/skills/tripbora-destination-import/SKILL.md`를 열어 수행한다. 자동 노출되지 않아도 직접 읽는다. `docs/destination-registration.md`와 `docs/destination-import-master.json`의 `generatedAt`·계약을 확인한다. 코드·DB 수정 없이 스킬의 조사·좌표·번역·제외·저장·검증 규칙을 따른다.
-- 검증·모바일 확인은 `.agents/skills/tripbora-verify/SKILL.md`를 사용한다. 과거 계획·복구 기록은 현행 절차와 구분한다.
+- “여행지 JSON 만들어줘” 또는 “제외된 여행지 다시 만들어줘” 요청은 `.claude/skills/tripbora-destination-import/SKILL.md`를 열어 수행한다. 자동 노출되지 않아도 직접 읽는다. `docs/destination-import-master.json`이 없으면 중단하고 사용자에게 파일을 요청한다. `docs/destination-registration.md`와 `docs/destination-import-master.json`의 `generatedAt`·계약을 확인한다. 코드·DB 수정 없이 스킬의 조사·좌표·번역·제외·저장·검증 규칙을 따른다.
+- 검증·모바일 확인은 `.claude/skills/tripbora-verify/SKILL.md`를 사용한다. 과거 계획·복구 기록은 현행 절차와 구분한다.

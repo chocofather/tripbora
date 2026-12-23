@@ -47,6 +47,8 @@ src/main/resources/application-local.yml
 ### Markdown 문서 Git 제외 ###
 *.md
 !/AGENTS.md
+!/CLAUDE.md
+!/.claude/skills/**/*.md
 !/.agents/skills/tripbora-destination-import/SKILL.md
 !/.agents/skills/tripbora-verify/SKILL.md
 !/docs/refactoring/TripBora_2.0_ROADMAP.md
@@ -61,9 +63,12 @@ src/main/resources/application-local.yml
 !docs/policy-consent-stage4.md
 !docs/review-photo-upload-terms.md
 
-### Claude Code local config ###
-.claude/
-CLAUDE.md
+### Claude Code: 공유 설정·Hook·스킬만 추적하고 개인 설정은 제외한다 ###
+/.claude/*
+!/.claude/settings.json
+!/.claude/hooks/
+!/.claude/skills/
+settings.local.json
 
 ### DB dumps / local backups ###
 *.dump

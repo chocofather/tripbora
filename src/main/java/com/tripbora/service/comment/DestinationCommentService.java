@@ -1,5 +1,6 @@
 package com.tripbora.service.comment;
 
+import com.tripbora.community.contract.DestinationCommentFiles;
 import com.tripbora.service.policy.GalleryConsentService;
 
 import com.tripbora.dto.CommentDto;
@@ -44,7 +45,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class DestinationCommentService {
+public class DestinationCommentService implements DestinationCommentFiles {
     private static final int DEFAULT_PAGE_SIZE = 5;
     /** 댓글 하나에 첨부할 수 있는 사진 수 (DB CHECK 제약과 동일) */
     public static final int MAX_COMMENT_IMAGES = 5;
@@ -323,6 +324,7 @@ public class DestinationCommentService {
      * 댓글 row 가 지워지기 전에 정리 대상 사진 URL 을 전부 모아 둔다.
      * (갤러리와 달리 삭제된 댓글의 사진도 포함하고 개수 제한이 없다)
      */
+    @Override
     public List<String> findAllCommentImageUrls(Long destinationId) {
         List<String> imageUrls =
                 destinationCommentImageMapper.findAllImageUrlsByDestinationId(destinationId);
@@ -333,6 +335,7 @@ public class DestinationCommentService {
      * 댓글 사진 파일 정리.
      * 파일 시스템은 rollback 대상이 아니므로 commit 이후에만 삭제한다.
      */
+    @Override
     public void deleteImageFilesAfterCommit(List<String> imageUrls) {
         List<String> managedImageUrls = imageUrls == null
                 ? List.of()

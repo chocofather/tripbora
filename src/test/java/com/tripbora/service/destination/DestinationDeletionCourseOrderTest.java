@@ -1,11 +1,11 @@
 package com.tripbora.service.destination;
 
+import com.tripbora.community.contract.DestinationCommentFiles;
+import com.tripbora.course.contract.DestinationCourseStops;
 import com.tripbora.model.BookmarkTargetType;
 import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.service.amenity.AmenityService;
-import com.tripbora.service.comment.DestinationCommentService;
-import com.tripbora.service.course.CourseService;
 import com.tripbora.service.course.CourseServiceImpl;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ActivityInfoService;
@@ -54,9 +54,9 @@ class DestinationDeletionCourseOrderTest {
     @Mock
     private AmenityService amenityService;
     @Mock
-    private DestinationCommentService destinationCommentService;
+    private DestinationCommentFiles destinationCommentService;
     @Mock
-    private CourseService courseService;
+    private DestinationCourseStops courseService;
     @Mock
     private AccommodationInfoService accommodationInfoService;
     @Mock
@@ -113,10 +113,20 @@ class DestinationDeletionCourseOrderTest {
 
         destinationService.deleteById(DESTINATION_ID);
 
-        InOrder order = inOrder(courseService, destinationMapper);
+        InOrder order = inOrder(destinationImageService, destinationCommentService, courseService,
+                bookmarkMapper, destinationMapper);
+        order.verify(destinationImageService).findImageUrlsForDeletion(DESTINATION_ID);
+        order.verify(destinationCommentService).findAllCommentImageUrls(DESTINATION_ID);
         order.verify(courseService).getCourseIdsContainingDestination(DESTINATION_ID);
+        order.verify(bookmarkMapper).deleteByTarget(BookmarkTargetType.DESTINATION.name(), DESTINATION_ID);
+        order.verify(destinationMapper).deleteImagesByDestinationId(DESTINATION_ID);
+        order.verify(destinationMapper).deleteTranslationsByDestinationId(DESTINATION_ID);
+        order.verify(destinationMapper).deleteCommentsByDestinationId(DESTINATION_ID);
+        order.verify(destinationMapper).deleteDestinationCategoriesByDestinationId(DESTINATION_ID);
         order.verify(destinationMapper).deleteById(DESTINATION_ID);
         order.verify(courseService).resequenceStops(List.of(10L, 11L));
+        order.verify(destinationImageService).deleteFilesAfterCommit(List.of());
+        order.verify(destinationCommentService).deleteImageFilesAfterCommit(List.of());
     }
 
     @Test
@@ -198,7 +208,7 @@ class DestinationDeletionCourseOrderTest {
     }
 
     private void givenCoursesHolding(Long destinationId, Long... courseIds) {
-        when(destinationMapper.findImagesByDestinationId(destinationId)).thenReturn(List.of());
+        when(destinationImageService.findImageUrlsForDeletion(destinationId)).thenReturn(List.of());
         when(destinationCommentService.findAllCommentImageUrls(destinationId))
                 .thenReturn(List.of());
         when(courseService.getCourseIdsContainingDestination(destinationId))

@@ -83,6 +83,40 @@ class AdminDestinationCatalogApiTest {
     }
 
     @Test
+    void destinationDeletionRequiresAnAdminSessionAndCsrf() throws Exception {
+        String body = "{\"destinationIds\":[\"5\"]}";
+        mvc.perform(delete(BASE + "/5").with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(post(BASE + "/bulk-delete").contentType(MediaType.APPLICATION_JSON).content(body).with(csrf()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete(BASE + "/5").with(user(account(UserRole.USER))).with(csrf()))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(post(BASE + "/bulk-delete").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .with(user(account(UserRole.USER))).with(csrf()))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(delete(BASE + "/5").with(user(account(UserRole.ADMIN))))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("INVALID_CSRF"));
+        mvc.perform(post(BASE + "/bulk-delete").with(user(account(UserRole.ADMIN)))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("INVALID_CSRF"));
+        verifyNoInteractions(destinations);
+    }
+
+    @Test
+    void singleAndBulkDeletionKeepTheExistingResponsesAndSelectionOrder() throws Exception {
+        var admin = user(account(UserRole.ADMIN));
+        mvc.perform(delete(BASE + "/5").with(admin).with(csrf()))
+                .andExpect(status().isNoContent()).andExpect(content().string(""));
+        verify(destinations).deleteById(5L);
+
+        var selection = List.of(8L, 3L, 8L);
+        when(destinations.deleteByIds(selection)).thenReturn(2);
+        mvc.perform(post(BASE + "/bulk-delete").with(admin).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"destinationIds\":[\"8\",\"3\",\"8\"]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.deleted").value(2));
+        verify(destinations).deleteByIds(selection);
+    }
+
+    @Test
     void multipartRegistrationPassesImagesToTheExistingTransactionAndReturnsLocation() throws Exception {
         var form = new MockMultipartFile("destination", "", "application/json", FORM.getBytes(StandardCharsets.UTF_8));
         var photo = new MockMultipartFile("images", "photo.jpg", "image/jpeg", new byte[] {1, 2, 3});

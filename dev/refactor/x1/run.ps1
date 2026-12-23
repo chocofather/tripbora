@@ -1,0 +1,156 @@
+# 사용자 승인 후 저장소 루트에서 실행한다. P3·P4와 같은 로컬 Docker 격리 조건을 검사한다.
+param(
+    [string]$BaselineBundle = 'build/phase06-x1/bundles/baseline/bundle',
+    [string]$X1Bundle = 'build/phase06-x1/bundles/candidate/bundle'
+)
+
+$ErrorActionPreference = 'Stop'
+$x1Context = 'desktop-linux'
+$x1RunId = ([guid]::NewGuid().ToString('N')).Substring(0, 12)
+$x1Network = "tripbora-x1-$x1RunId"
+$x1Fixture = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'fixture.sql.in')).Path
+$x1Results = Join-Path (Get-Location).Path "build/phase06-x1/results/$x1RunId"
+$x1Bundles = @{
+    baseline = (Resolve-Path -LiteralPath $BaselineBundle).Path
+    candidate = (Resolve-Path -LiteralPath $X1Bundle).Path
+}
+
+function Invoke-X1Docker {
+    & docker --context $x1Context @args
+    if ($LASTEXITCODE -ne 0) {
+        throw "X1 Docker command failed (exit $LASTEXITCODE)."
+    }
+}
+
+function Remove-X1Container([string]$Name) {
+    $labels = Invoke-X1Docker inspect --format '{{json .Config.Labels}}' $Name | ConvertFrom-Json
+    if ($labels.'tripbora.x1.run' -cne $x1RunId) {
+        throw "X1 cleanup refused for a container with a different run label: $Name"
+    }
+    Invoke-X1Docker rm --force --volumes $Name | Out-Null
+}
+
+function Test-X1Network([string]$Name) {
+    $net = Invoke-X1Docker network inspect --format '{{.Internal}}|{{.Driver}}' $x1Network
+    $networkLabels = Invoke-X1Docker network inspect --format '{{json .Labels}}' $x1Network | ConvertFrom-Json
+    if ($net -cne 'true|bridge' -or $networkLabels.'tripbora.x1.run' -cne $x1RunId) {
+        throw 'X1 internal network check failed.'
+    }
+    $container = Invoke-X1Docker inspect --format '{{.HostConfig.NetworkMode}}|{{json .HostConfig.PortBindings}}' $Name
+    $containerLabels = Invoke-X1Docker inspect --format '{{json .Config.Labels}}' $Name | ConvertFrom-Json
+    if ($container -cnotin @("$x1Network|{}", "$x1Network|null") -or $containerLabels.'tripbora.x1.run' -cne $x1RunId) {
+        throw 'X1 network or port publishing check failed.'
+    }
+}
+
+function Read-X1Mounts([string]$Name) {
+    $mounts = Invoke-X1Docker inspect --format '{{json .Mounts}}' $Name | ConvertFrom-Json
+    foreach ($mount in $mounts) {
+        "$($mount.Type)|$($mount.Destination)|$($mount.RW)"
+    }
+}
+
+function Test-X1DatabaseIsolation([string]$Name) {
+    Test-X1Network $Name
+    $mounts = @(Read-X1Mounts $Name)
+    if ($mounts -cnotcontains 'bind|/docker-entrypoint-initdb.d/10-x1-fixture.sql|False') {
+        throw 'X1 fixture mount is missing.'
+    }
+    foreach ($mount in $mounts) {
+        if ($mount -cnotin @('bind|/docker-entrypoint-initdb.d/10-x1-fixture.sql|False', 'tmpfs|/var/lib/mysql|True')) {
+            throw 'X1 unexpected database mount.'
+        }
+    }
+    $tmpfs = Invoke-X1Docker inspect --format '{{json .HostConfig.Tmpfs}}' $Name | ConvertFrom-Json
+    if ($tmpfs.PSObject.Properties.Name -cnotcontains '/var/lib/mysql') { throw 'X1 database data path must be tmpfs.' }
+}
+
+$endpoint = Invoke-X1Docker context inspect $x1Context --format '{{.Endpoints.docker.Host}}'
+if ($endpoint -cne 'npipe:////./pipe/dockerDesktopLinuxEngine') {
+    throw 'X1 requires the local Windows Docker Desktop Linux engine.'
+}
+Invoke-X1Docker image inspect mysql:9.2.0 eclipse-temurin:17-jre --format '{{.Id}}' | Out-Null
+foreach ($stage in 'baseline', 'candidate') {
+    if (!(Test-Path -LiteralPath (Join-Path $x1Bundles[$stage] 'runner/X1Verification.class') -PathType Leaf)) {
+        throw "X1 bundle not built: $stage"
+    }
+}
+if ($x1Bundles.baseline -eq $x1Bundles.candidate) { throw 'X1 requires two separate bundles.' }
+New-Item -ItemType Directory -Path $x1Results | Out-Null
+
+$previousEnvironment = @{}
+foreach ($key in 'MYSQL_ROOT_PASSWORD', 'MYSQL_PASSWORD', 'X1_TEST_PASSWORD') {
+    $previousEnvironment[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
+}
+try {
+    Invoke-X1Docker network create --internal --driver bridge --label "tripbora.x1.run=$x1RunId" $x1Network | Out-Null
+    foreach ($stage in 'baseline', 'candidate') {
+        $db = "$x1Network-$stage-db"
+        $runner = "$x1Network-$stage-runner"
+        $env:MYSQL_ROOT_PASSWORD = [guid]::NewGuid().ToString('N')
+        $env:MYSQL_PASSWORD = [guid]::NewGuid().ToString('N')
+        $env:X1_TEST_PASSWORD = $env:MYSQL_PASSWORD
+        try {
+            Invoke-X1Docker create --pull never --name $db --label "tripbora.x1.run=$x1RunId" `
+                --network $x1Network --network-alias x1-mysql --tmpfs /var/lib/mysql `
+                --mount "type=bind,source=$x1Fixture,target=/docker-entrypoint-initdb.d/10-x1-fixture.sql,readonly" `
+                --env MYSQL_ROOT_PASSWORD --env MYSQL_PASSWORD --env MYSQL_DATABASE=tripbora_x1_fixture `
+                --env MYSQL_USER=tripbora_x1_runner mysql:9.2.0 --event-scheduler=OFF | Out-Null
+            Test-X1DatabaseIsolation $db
+            "X1_ISOLATED $stage local-engine internal-network no-ports tmpfs seed-only" |
+                Set-Content -LiteralPath (Join-Path $x1Results "$stage.log") -Encoding UTF8
+            Invoke-X1Docker start $db | Out-Null
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 90; $attempt++) {
+                & docker --context $x1Context exec $db sh -c 'mysqladmin --protocol=TCP --host=127.0.0.1 --silent ping >/dev/null 2>&1'
+                if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+                Start-Sleep -Seconds 1
+            }
+            if (!$ready) { throw "X1 MySQL fixture initialization timed out: $db" }
+            Invoke-X1Docker create --pull never --name $runner --label "tripbora.x1.run=$x1RunId" `
+                --network $x1Network --read-only --user 1000:1000 --tmpfs '/tmp:rw,nosuid,nodev,mode=1777' --env X1_TEST_PASSWORD `
+                --mount "type=bind,source=$($x1Bundles[$stage]),target=/verification,readonly" `
+                eclipse-temurin:17-jre java -cp '/verification/runner:/verification/app:/verification/lib/*' X1Verification $stage |
+                Out-Null
+            Test-X1Network $runner
+            $runnerMounts = @(Read-X1Mounts $runner)
+            if ($runnerMounts -cnotcontains 'bind|/verification|False' -or
+                @($runnerMounts | Where-Object { $_ -cnotin @('bind|/verification|False', 'tmpfs|/tmp|True') }).Count) {
+                throw 'X1 unexpected runner mount.'
+            }
+            # 기준선이 정합성 검사에서 실패해도 적용본까지 실행한 뒤 비교 단계에서 실패로 판정한다.
+            & docker --context $x1Context start --attach $runner | ForEach-Object {
+                Add-Content -LiteralPath (Join-Path $x1Results "$stage.log") -Encoding UTF8 -Value $_
+                $_
+            }
+            $startExit = $LASTEXITCODE
+            $runnerStatus = Invoke-X1Docker inspect --format '{{.State.Status}}|{{.State.ExitCode}}' $runner
+            if ($startExit -ne 0 -or $runnerStatus -cne 'exited|0') {
+                "X1_RUN FAILED $stage" | Add-Content -LiteralPath (Join-Path $x1Results "$stage.log") -Encoding UTF8
+            }
+        } finally {
+            $remaining = @(Invoke-X1Docker ps --all --filter "label=tripbora.x1.run=$x1RunId" --format '{{.Names}}')
+            foreach ($name in @($runner, $db)) {
+                if ($remaining -ccontains $name) { Remove-X1Container $name }
+            }
+        }
+    }
+    & (Join-Path $PSScriptRoot 'compare.ps1') -ResultsDirectory $x1Results | ForEach-Object {
+        Add-Content -LiteralPath (Join-Path $x1Results 'compare.log') -Encoding UTF8 -Value $_
+        $_
+    }
+    $x1Verdict = $LASTEXITCODE
+    "X1_RESULTS $x1Results"
+} finally {
+    foreach ($key in $previousEnvironment.Keys) {
+        [Environment]::SetEnvironmentVariable($key, $previousEnvironment[$key], 'Process')
+    }
+    $net = @(Invoke-X1Docker network ls --filter "label=tripbora.x1.run=$x1RunId" --format '{{.Name}}')
+    if ($net -ccontains $x1Network) { Invoke-X1Docker network rm $x1Network | Out-Null }
+}
+
+$containers = @(Invoke-X1Docker ps --all --filter "label=tripbora.x1.run=$x1RunId" --format '{{.Names}}')
+$networks = @(Invoke-X1Docker network ls --filter "label=tripbora.x1.run=$x1RunId" --format '{{.Name}}')
+if ($containers.Count -or $networks.Count) { throw 'X1 temporary Docker resources remain.' }
+"X1_CLEANUP containers=0 networks=0" | Tee-Object -FilePath (Join-Path $x1Results 'cleanup.log')
+exit $x1Verdict

@@ -1,0 +1,102 @@
+-- X1 전용 일회용 MySQL의 합성 데이터 구조. 실행 스크립트가 초기화 경로에 읽기 전용으로 연결한다.
+CREATE TABLE x1_fixture_marker (id INT PRIMARY KEY) ENGINE=InnoDB;
+INSERT INTO x1_fixture_marker VALUES (1);
+CREATE TABLE country_categories (id BIGINT PRIMARY KEY, region_name VARCHAR(100) NOT NULL) ENGINE=InnoDB;
+INSERT INTO country_categories VALUES (1, 'test');
+CREATE TABLE destinations (
+    id BIGINT PRIMARY KEY, region_id BIGINT NOT NULL, is_public TINYINT NOT NULL DEFAULT 1,
+    FOREIGN KEY (region_id) REFERENCES country_categories(id)
+) ENGINE=InnoDB;
+CREATE TABLE bookmarks (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL, target_type VARCHAR(20) NOT NULL, target_id BIGINT NOT NULL,
+    UNIQUE (user_id, target_type, target_id), KEY idx_bookmarks_target (target_type, target_id)
+) ENGINE=InnoDB;
+CREATE TABLE destination_images (
+    id BIGINT PRIMARY KEY, destination_id BIGINT, image_url VARCHAR(255), source_type VARCHAR(30),
+    source_name TEXT, external_content_id TEXT, source_title TEXT, photographer TEXT, license_type TEXT,
+    license_detail TEXT, source_url TEXT, source_image_url TEXT, license_checked_at DATETIME,
+    is_main TINYINT DEFAULT 0, is_slide TINYINT DEFAULT 0, order_index INT DEFAULT 1,
+    card_position_x TINYINT DEFAULT 50, card_position_y TINYINT DEFAULT 50, created_at TIMESTAMP NULL,
+    FOREIGN KEY (destination_id) REFERENCES destinations(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE destination_image_sources (
+    destination_image_id BIGINT PRIMARY KEY, source_name TEXT, external_content_id TEXT, source_title TEXT,
+    author_text TEXT, license_type TEXT, license_detail TEXT, legacy_source_url TEXT, common_source_url TEXT,
+    work_page_url TEXT, license_name TEXT, license_url TEXT, custom_attribution TEXT, commons_file_title TEXT,
+    wikidata_qid TEXT, original_image_url TEXT, license_checked_at DATETIME,
+    FOREIGN KEY (destination_image_id) REFERENCES destination_images(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE destination_comments (
+    id BIGINT PRIMARY KEY, destination_id BIGINT, deleted TINYINT NOT NULL,
+    FOREIGN KEY (destination_id) REFERENCES destinations(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE destination_comment_images (
+    id BIGINT PRIMARY KEY, comment_id BIGINT NOT NULL, image_url VARCHAR(255) NOT NULL, display_order INT NOT NULL,
+    UNIQUE (comment_id, display_order),
+    FOREIGN KEY (comment_id) REFERENCES destination_comments(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE comment_likes (
+    user_id BIGINT NOT NULL, comment_id BIGINT NOT NULL, PRIMARY KEY (user_id, comment_id),
+    FOREIGN KEY (comment_id) REFERENCES destination_comments(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE destination_translations (
+    id BIGINT PRIMARY KEY, destination_id BIGINT NOT NULL, language_code VARCHAR(10) NOT NULL,
+    UNIQUE (language_code, destination_id),
+    FOREIGN KEY (destination_id) REFERENCES destinations(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE destination_translation_sources (
+    destination_translation_id BIGINT PRIMARY KEY,
+    FOREIGN KEY (destination_translation_id) REFERENCES destination_translations(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE destination_categories (
+    category_id BIGINT NOT NULL, destination_id BIGINT NOT NULL, PRIMARY KEY (category_id, destination_id),
+    FOREIGN KEY (destination_id) REFERENCES destinations(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE destination_view_daily (
+    destination_id BIGINT NOT NULL, view_date DATE NOT NULL, PRIMARY KEY (destination_id, view_date),
+    FOREIGN KEY (destination_id) REFERENCES destinations(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE courses (
+    id BIGINT PRIMARY KEY, user_id BIGINT DEFAULT 1, country_id BIGINT DEFAULT 1,
+    course_kind VARCHAR(20) DEFAULT 'TRAVELER', status VARCHAR(20) DEFAULT 'PUBLISHED', title TEXT,
+    title_source_language VARCHAR(10), content TEXT, content_source_language VARCHAR(10),
+    cover_image_url TEXT, summary TEXT, updated_at TIMESTAMP NULL, deleted TINYINT DEFAULT 0
+) ENGINE=InnoDB;
+CREATE TABLE course_destinations (
+    id BIGINT PRIMARY KEY, visit_order INT NOT NULL, course_id BIGINT NOT NULL, destination_id BIGINT NOT NULL,
+    FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+    FOREIGN KEY (destination_id) REFERENCES destinations(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE course_days (
+    id BIGINT PRIMARY KEY, course_id BIGINT NOT NULL, day_number INT NOT NULL,
+    UNIQUE (course_id, day_number),
+    FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE course_items (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY, course_day_id BIGINT NOT NULL, display_order INT NOT NULL,
+    item_type VARCHAR(20) NOT NULL, destination_id BIGINT NULL, country_id BIGINT, place_name VARCHAR(255),
+    address TEXT, latitude DECIMAL(10,8), longitude DECIMAL(11,8), start_time TIME, end_time TIME, memo TEXT,
+    UNIQUE (course_day_id, display_order), CHECK (display_order >= 1),
+    FOREIGN KEY (course_day_id) REFERENCES course_days(id) ON DELETE CASCADE,
+    FOREIGN KEY (destination_id) REFERENCES destinations(id) ON DELETE SET NULL,
+    FOREIGN KEY (country_id) REFERENCES country_categories(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- 실패 플래그는 삭제 서비스가 사용 중인 JDBC 세션에만 설정한다.
+DELIMITER $$
+CREATE TRIGGER x1_stop_failure BEFORE UPDATE ON course_destinations FOR EACH ROW
+BEGIN
+    IF @x1_failure = 'stop' AND OLD.id = 104 THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X1_STOP';
+    END IF;
+END$$
+CREATE TRIGGER x1_late_failure BEFORE DELETE ON destinations FOR EACH ROW
+BEGIN
+    IF @x1_failure = 'late' AND OLD.id = 3 THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X1_LATE';
+    END IF;
+END$$
+DELIMITER ;
+GRANT SELECT ON performance_schema.data_lock_waits TO 'tripbora_x1_runner'@'%';
+GRANT SELECT ON performance_schema.threads TO 'tripbora_x1_runner'@'%';

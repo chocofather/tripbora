@@ -1,0 +1,36 @@
+// X1 전후 소스와 매퍼만 별도 출력 디렉터리에 빌드한다. 앱과 DB는 기동하지 않는다.
+gradle.beforeProject { project ->
+    if (project == project.rootProject) {
+        def stage = project.hasProperty('x1Baseline') ? 'baseline' : 'candidate'
+        project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/phase06-x1/bundles/${stage}"))
+    }
+}
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def main = project.sourceSets.main
+    if (project.hasProperty('x1Baseline')) {
+        main.java.setSrcDirs(['build/phase06-x1/baseline-source/src/main/java'])
+        main.resources.setSrcDirs(['build/phase06-x1/baseline-source/src/main/resources'])
+    }
+    def runner = project.tasks.register('compileX1Verification', JavaCompile) {
+        source project.file('dev/refactor/x1/X1Verification.java')
+        classpath = main.runtimeClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('runner'))
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        dependsOn project.tasks.named('classes')
+    }
+    project.tasks.register('prepareX1Verification', Sync) {
+        dependsOn runner
+        from(runner.flatMap { it.destinationDirectory }) { into 'runner' }
+        from(main.output.classesDirs) { into 'app' }
+        from(main.resources) {
+            include 'mapper/DestinationMapper.xml', 'mapper/DestinationCommentImageMapper.xml',
+                    'mapper/BookmarkMapper.xml', 'mapper/CourseMapper.xml', 'mapper/CourseStructureMapper.xml'
+            into 'app'
+        }
+        from(project.configurations.runtimeClasspath) { into 'lib' }
+        into project.layout.buildDirectory.dir('bundle')
+    }
+}

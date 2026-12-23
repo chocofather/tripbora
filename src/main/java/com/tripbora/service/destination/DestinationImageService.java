@@ -271,6 +271,12 @@ public class DestinationImageService {
         return destinationMapper.findImagesByDestinationId(destId);
     }
 
+    /** 여행지 이미지 행을 지우기 전에 커밋 후 정리할 원본 URL을 조회 순서대로 수집한다. */
+    public List<String> findImageUrlsForDeletion(Long destinationId) {
+        List<DestinationImage> images = getImages(destinationId);
+        return images == null ? List.of() : images.stream().map(DestinationImage::getImageUrl).toList();
+    }
+
     @Transactional
     public void setMainImage(Long destinationId, Long imageId) {
         requireDestinationImage(destinationId, imageId);

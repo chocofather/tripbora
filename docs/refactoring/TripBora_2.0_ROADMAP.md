@@ -388,7 +388,10 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [ ] 기존 `destination_comments.likes`의 음수·실제 좋아요 행 수 불일치를 별도 승인된 복제본에서 감사한다. 발생 범위와 보정 필요 여부를 확인한다. [P4 후속 추적](phase06-plan.adoc#phase06-p4-follow-ups)
 - [x] F2에서 여행지 썸네일의 변경금지 판정을 카탈로그에, 캐시 정리 계획과 실행을 운영 서비스에 귀속했다. 변경 전후 집중 Java 각각 121건과 격리 Linux 파일 검증 각각 10건이 통과했다. Linux 실행에서 Windows 링크 생성 문제로 실패하던 S1 테스트 7건을 확인했다. REST·HTTP·STOMP 계약은 일치했고 모듈 경계 예외는 257건에서 253건으로 줄었다. [F2 구현 및 검증](phase06-plan.adoc#phase06-f2)
 - [ ] F1의 MVC 확인은 파일 수와 총량만 비교하고 REST는 fingerprint도 비교한다. 같은 크기의 경로 교체에서 두 동작을 재현했다. MVC 폼과 확인 정책은 별도 유지보수 항목이다. [F1 확인 절차 재현](phase06-plan.adoc#phase06-f2)
-- [ ] X1의 R9·P3·P4·F2 선행 조건을 모두 충족했다. 실제 착수에는 별도 승인이 필요하다. [X1 착수 조건](phase06-plan.adoc#phase06-f2)
+- [x] X1의 R9·P3·P4·F2 완료 근거를 대조하고 여행지·댓글 사진 조회와 영향 코스 조회·STOP 복구를 소유 서비스에 위임했다. 변경 전 184건과 REST 회귀 2건을 포함한 변경 후 186건이 통과했다. REST·HTTP·STOMP 계약은 일치했고 모듈 경계 예외는 253건을 유지했다. [X1 구현 및 자동 검증](phase06-plan.adoc#phase06-x1)
+- [x] X1의 합성 MySQL·임시 파일 검증 7개 시나리오와 전후 비교기를 준비했다. 두 번들의 서비스·Mapper 로딩과 비교기의 합성 로그 처리를 확인했다. [격리 검증 준비](phase06-plan.adoc#phase06-x1-dev)
+- [x] X1 최종 완료. 격리 MySQL 실행 `adf6c0a4c415`에서 변경 전후 각각 7건의 정합성·트랜잭션 결과와 SQL 호출 순서·행 수가 일치했다. `X1_COMPARE MATCH 7`, `X1_VERDICT PASS`, `X1_CLEANUP containers=0 networks=0`을 대조했다. [통합 검증 결과](phase06-plan.adoc#phase06-x1-dev)
+- [ ] X2는 관리자 MVC·REST의 단건·일괄 삭제를 공통 트랜잭션 조율 서비스로 옮긴다. 선행 작업 X1은 완료했으며 X2는 착수 승인 대기 상태다. [X2 범위 및 검증 방법](phase06-plan.adoc#phase06-x2)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인

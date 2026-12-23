@@ -7,7 +7,7 @@ import com.tripbora.model.DestinationComment;
 import com.tripbora.model.User;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
-import com.tripbora.repository.destination.DestinationMapper;
+import com.tripbora.service.destination.DestinationAccessService;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.service.translation.LocalContentLanguageDetector;
@@ -84,7 +84,7 @@ class DestinationCommentServicePagingTest {
     }
 
     @Mock
-    private DestinationMapper destinationMapper;
+    private DestinationAccessService destinationAccess;
     @Mock
     private DestinationCommentMapper commentMapper;
     @Mock
@@ -99,7 +99,7 @@ class DestinationCommentServicePagingTest {
     @BeforeEach
     void setUp() {
         service = new DestinationCommentService(
-                destinationMapper, commentMapper, commentImageMapper, new CommunityActorLookup(userMapper), fileUploadService,
+                destinationAccess, commentMapper, commentImageMapper, new CommunityActorLookup(userMapper), fileUploadService,
                 new LocalContentLanguageDetector(), TestWithdrawnMemberName.real());
     }
 

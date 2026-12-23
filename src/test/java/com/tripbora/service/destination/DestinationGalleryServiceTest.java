@@ -42,7 +42,8 @@ class DestinationGalleryServiceTest {
     @BeforeEach void setup() {
         destinations = mock(DestinationMapper.class); reviews = mock(DestinationCommentImageMapper.class);
         files = mock(FileUploadService.class);
-        var reviewService = new DestinationCommentService(destinations, mock(DestinationCommentMapper.class), reviews,
+        var reviewService = new DestinationCommentService(new DestinationAccessService(destinations),
+                mock(DestinationCommentMapper.class), reviews,
                 new CommunityActorLookup(mock(UserMapper.class)), files,
                 mock(LocalContentLanguageDetector.class), mock(WithdrawnMemberName.class));
         service = new DestinationGalleryService(new DestinationImageService(destinations, files), reviewService, files);

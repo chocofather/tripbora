@@ -9,7 +9,7 @@ import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
-import com.tripbora.repository.destination.DestinationMapper;
+import com.tripbora.service.destination.DestinationAccessService;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.service.translation.LocalContentLanguageDetector;
@@ -43,7 +43,7 @@ class DestinationCommentAdminFlagLookupTest {
     private static final long VIEWER_ID = 99L;
 
     @Mock
-    private DestinationMapper destinationMapper;
+    private DestinationAccessService destinationAccess;
     @Mock
     private DestinationCommentMapper commentMapper;
     @Mock
@@ -58,7 +58,7 @@ class DestinationCommentAdminFlagLookupTest {
     @BeforeEach
     void setUp() {
         service = new DestinationCommentService(
-                destinationMapper, commentMapper, commentImageMapper, new CommunityActorLookup(userMapper), fileUploadService,
+                destinationAccess, commentMapper, commentImageMapper, new CommunityActorLookup(userMapper), fileUploadService,
                 new LocalContentLanguageDetector(), TestWithdrawnMemberName.real());
     }
 

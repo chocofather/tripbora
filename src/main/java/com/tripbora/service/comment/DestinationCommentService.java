@@ -11,14 +11,13 @@ import com.tripbora.dto.PageResult;
 import com.tripbora.dto.WriterDto;
 import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.DestinationComment;
-import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationCommentImage;
 import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.comment.DestinationCommentMapper;
-import com.tripbora.repository.destination.DestinationMapper;
+import com.tripbora.service.destination.DestinationAccessService;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.service.destination.DestinationNotFoundException;
 import com.tripbora.config.i18n.SupportedLanguage;
@@ -52,7 +51,7 @@ public class DestinationCommentService {
     /** 상단 사진 후기에 노출할 사진 수 (기존 정책 유지) */
     private static final int MAIN_REVIEW_GALLERY_LIMIT = 30;
 
-    private final DestinationMapper destinationMapper; // 또는 별도 CommentMapper
+    private final DestinationAccessService destinationAccess;
     private final DestinationCommentMapper destinationCommentMapper;
     private final DestinationCommentImageMapper destinationCommentImageMapper;
     private final CommunityActorLookup actors;
@@ -72,10 +71,7 @@ public class DestinationCommentService {
     /** 공개 댓글 API는 숨김 여행지를 열람할 수 있는 관리자 요청만 예외로 허용한다. */
     @Transactional(readOnly = true)
     public void requireDestinationAccessible(Long destinationId, boolean administrator) {
-        Destination destination = destinationMapper.findById(destinationId);
-        if (destination == null || (!destination.isPublicVisible() && !administrator)) {
-            throw new DestinationNotFoundException();
-        }
+        destinationAccess.requireAccessible(destinationId, administrator);
     }
 
     /** 번역 요청에는 여행지 ID가 없으므로 댓글의 실제 소속 여행지를 기준으로 검사한다. */
@@ -86,6 +82,16 @@ public class DestinationCommentService {
             throw new DestinationNotFoundException();
         }
         requireDestinationAccessible(comment.getDestinationId(), administrator);
+    }
+
+    /** 좋아요 행을 추가한 트랜잭션에서 댓글 집계를 갱신한다. */
+    public void incrementLikeCount(Long commentId) {
+        destinationCommentMapper.incrementCommentLikeCount(commentId);
+    }
+
+    /** 좋아요 행을 삭제한 트랜잭션에서 댓글 집계를 갱신한다. */
+    public void decrementLikeCount(Long commentId) {
+        destinationCommentMapper.decrementCommentLikeCount(commentId);
     }
 
     public List<DestinationComment> getCommentsByDestination(Long destinationId) {

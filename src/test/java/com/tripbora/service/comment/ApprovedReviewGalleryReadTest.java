@@ -3,7 +3,7 @@ package com.tripbora.service.comment;
 import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.dto.ReviewGalleryPhoto;
 import com.tripbora.repository.comment.*;
-import com.tripbora.repository.destination.DestinationMapper;
+import com.tripbora.service.destination.DestinationAccessService;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.service.translation.LocalContentLanguageDetector;
@@ -24,7 +24,7 @@ class ApprovedReviewGalleryReadTest {
     @BeforeEach void setup() {
         images=mock(DestinationCommentImageMapper.class);
         files=new FileUploadService(root.toString());
-        service=new DestinationCommentService(mock(DestinationMapper.class),mock(DestinationCommentMapper.class),images,
+        service=new DestinationCommentService(mock(DestinationAccessService.class),mock(DestinationCommentMapper.class),images,
                 new CommunityActorLookup(mock(UserMapper.class)),files,new LocalContentLanguageDetector(),TestWithdrawnMemberName.real());
     }
     private ReviewGalleryPhoto photo(long id,String name) {

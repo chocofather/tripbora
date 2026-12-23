@@ -21,6 +21,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -42,6 +43,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -64,6 +67,29 @@ class DestinationCommentSecurityTest {
     private CustomLogoutSuccessHandler customLogoutSuccessHandler;
     @MockitoBean
     private UserMapper userMapper;
+
+    @Test
+    void likeToggleRequiresMemberAndCsrfAndKeepsTheExistingResponseBody() throws Exception {
+        User user = new User();
+        user.setId(7L);
+        user.setUserRole(UserRole.USER);
+        CustomUserDetails principal = new CustomUserDetails(user);
+        var actor = authentication(new UsernamePasswordAuthenticationToken(
+                principal, "n/a", principal.getAuthorities()));
+        String path = "/comments/35/like-toggle";
+
+        mockMvc.perform(post(path).with(csrf()).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post(path).with(actor).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+        verify(commentLikeService, never()).toggleLike(7L, 35L);
+
+        when(commentLikeService.toggleLike(7L, 35L)).thenReturn(true, false);
+        mockMvc.perform(post(path).with(actor).with(csrf()))
+                .andExpect(status().isOk()).andExpect(content().string("liked"));
+        mockMvc.perform(post(path).with(actor).with(csrf()))
+                .andExpect(status().isOk()).andExpect(content().string("unliked"));
+    }
 
     @Test
     void hiddenDestinationRejectsEveryPublicCommentReadRoute() throws Exception {

@@ -776,20 +776,6 @@
         DELETE FROM destination_categories WHERE destination_id = #{destinationId}
     </delete>
 
-    <!-- 좋아요 수 +1 -->
-    <update id="incrementCommentLikeCount">
-        UPDATE destination_comments
-        SET likes = likes + 1
-        WHERE id = #{commentId}
-    </update>
-
-    <!-- 좋아요 수 -1 -->
-    <update id="decrementCommentLikeCount">
-        UPDATE destination_comments
-        SET likes = likes - 1
-        WHERE id = #{commentId}
-    </update>
-
     <update id="updateDestination" parameterType="com.tripbora.model.Destination">
         UPDATE destinations
         SET

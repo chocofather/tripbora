@@ -3,7 +3,7 @@ package com.tripbora.service.comment;
 import com.tripbora.identity.contract.CommunityActorLookup;
 import com.tripbora.model.*;
 import com.tripbora.repository.comment.*;
-import com.tripbora.repository.destination.DestinationMapper;
+import com.tripbora.service.destination.DestinationAccessService;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.service.translation.LocalContentLanguageDetector;
@@ -37,7 +37,7 @@ class DestinationReviewWriteTest {
         when(comments.findById(20L)).thenReturn(legacy);
         when(images.lockComment(20L)).thenReturn(legacy);
         when(comments.findBlockingReviewId(anyLong(), anyLong(), any())).thenReturn(null);
-        service = new DestinationCommentService(mock(DestinationMapper.class), comments, images, new CommunityActorLookup(users), files,
+        service = new DestinationCommentService(mock(DestinationAccessService.class), comments, images, new CommunityActorLookup(users), files,
                 new LocalContentLanguageDetector(), TestWithdrawnMemberName.real());
         photoService = new ReviewImageService(images, comments, new CommunityActorLookup(users), files);
     }
@@ -254,7 +254,7 @@ class DestinationReviewWriteTest {
         var users = mock(UserMapper.class);
         User owner = new User(); owner.setId(7L); owner.setUserRole(UserRole.USER);
         when(users.findById(7L)).thenReturn(owner);
-        var service = new DestinationCommentService(mock(DestinationMapper.class), comments,
+        var service = new DestinationCommentService(mock(DestinationAccessService.class), comments,
                 mock(DestinationCommentImageMapper.class), new CommunityActorLookup(users), mock(FileUploadService.class),
                 new LocalContentLanguageDetector(), TestWithdrawnMemberName.real());
         assertThatThrownBy(() -> service.create(10L, 7L, "방문 경험", List.of(), null))

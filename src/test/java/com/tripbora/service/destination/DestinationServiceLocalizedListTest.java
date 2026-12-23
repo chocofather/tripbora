@@ -46,7 +46,7 @@ class DestinationServiceLocalizedListTest {
     @BeforeEach
     void setUp() {
         localization = new DestinationLocalizationService(destinationMapper);
-        var comments = new DestinationCommentService(destinationMapper, commentMapper,
+        var comments = new DestinationCommentService(new DestinationAccessService(destinationMapper), commentMapper,
                 mock(DestinationCommentImageMapper.class), new CommunityActorLookup(mock(UserMapper.class)),
                 mock(FileUploadService.class), mock(LocalContentLanguageDetector.class), mock(WithdrawnMemberName.class));
         service = new DestinationCardQuery(localization, new DestinationBookmarkService(bookmarkMapper), comments);

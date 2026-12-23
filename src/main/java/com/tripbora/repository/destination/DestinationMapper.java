@@ -179,11 +179,6 @@
 
         void deleteDestinationCategoriesByDestinationId(Long destinationId);
 
-        // 댓글 좋아요 관련
-        void incrementCommentLikeCount(@Param("commentId") Long commentId);
-
-        void decrementCommentLikeCount(@Param("commentId") Long commentId);
-
         // 수정 관련
         void updateDestination(Destination destination); // 여행지 기본 정보 수정
 

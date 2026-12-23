@@ -67,6 +67,10 @@ public interface DestinationCommentMapper {
     // 좋아요 여부 체크
     boolean existsLikeByUserAndComment(@Param("userId") Long userId, @Param("commentId") Long commentId);
 
+    void incrementCommentLikeCount(@Param("commentId") Long commentId);
+
+    void decrementCommentLikeCount(@Param("commentId") Long commentId);
+
     // 기본 정렬 (오래된 순)
     List<DestinationComment> findByDestinationIdWithWriter(@Param("destinationId") Long destinationId);
 

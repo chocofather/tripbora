@@ -188,6 +188,20 @@
         WHERE id = #{id}
     </update>
 
+    <!-- 좋아요 수 +1 -->
+    <update id="incrementCommentLikeCount">
+        UPDATE destination_comments
+        SET likes = likes + 1
+        WHERE id = #{commentId}
+    </update>
+
+    <!-- 좋아요 수 -1 -->
+    <update id="decrementCommentLikeCount">
+        UPDATE destination_comments
+        SET likes = likes - 1
+        WHERE id = #{commentId}
+    </update>
+
     <!-- 댓글 수정 쿼리: 내용 + 수정시간 갱신 -->
     <update id="updateContent" parameterType="com.tripbora.model.DestinationComment">
         UPDATE destination_comments

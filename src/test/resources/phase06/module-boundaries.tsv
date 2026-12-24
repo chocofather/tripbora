@@ -38,11 +38,9 @@ cycle	discovery	shared
 cycle	discovery	travelinfo
 cycle	files	travelinfo
 cycle	identity	community
-cycle	identity	diary
 cycle	identity	files
 cycle	identity	policy
 cycle	identity	shared
-cycle	identity	translation
 cycle	identity	web
 cycle	ingestion	catalog
 cycle	ingestion	reference
@@ -57,6 +55,7 @@ cycle	operations	ingestion
 cycle	operations	reference
 cycle	operations	shared
 cycle	operations	support
+cycle	operations	translation
 cycle	operations	travelinfo
 cycle	operations	web
 cycle	policy	shared
@@ -202,8 +201,6 @@ direction	service.travelinfo.HomeFestivalRegionService	dto.kto.KtoTourRegionMatc
 direction	service.travelinfo.HomeFestivalRegionService	dto.kto.KtoTourRegionMatchResponse$RegionPathItem
 direction	service.travelinfo.HomeFestivalRegionService	service.kto.KtoTourRegionMatchService
 direction	service.travelinfo.TravelInfoService	repository.bookmark.BookmarkMapper
-direction	service.user.AccountPurgeTransactionService	community.contract.MemberCommunityCleanup
-direction	service.user.AccountPurgeTransactionService	diary.contract.MemberDiaryCleanup
 direction	service.user.SocialSignupAuthenticationService	config.CustomLoginSuccessHandler
 direction	service.user.UserService	security.AccountAbuseGuard
 direction	service.user.UserService	security.AccountAbuseGuard$RecoveryEmailKind

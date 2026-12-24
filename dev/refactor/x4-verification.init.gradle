@@ -1,0 +1,40 @@
+gradle.beforeProject { project ->
+    if (project == project.rootProject) {
+        def stage = project.hasProperty('x4Baseline') ? 'baseline' : 'candidate'
+        project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/phase06-x4/bundles/${stage}"))
+    }
+}
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def main = project.sourceSets.main
+    if (project.hasProperty('x4Baseline')) {
+        // X4 구조 변경 전이며 일기 사진 삭제 수정(X4-0)이 들어간 커밋 b29575a5의 소스
+        main.java.setSrcDirs(['build/phase06-x4/baseline-source/src/main/java'])
+        main.resources.setSrcDirs(['build/phase06-x4/baseline-source/src/main/resources'])
+    }
+    // X4 러너는 X3 러너의 시나리오와 조립 방식을 물려받는다. 두 번들이 같은 소스를 그대로 컴파일한다.
+    def compileRunner = project.tasks.register('compileX4Verification', JavaCompile) {
+        source 'dev/refactor/x3/X3Verification.java', 'dev/refactor/x4/X4Verification.java'
+        classpath = main.runtimeClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('runner'))
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        dependsOn project.tasks.named('classes')
+    }
+    project.tasks.register('prepareX4Verification', Sync) {
+        dependsOn compileRunner
+        from(compileRunner.flatMap { it.destinationDirectory }) { into 'runner' }
+        from(main.output.classesDirs) { into 'app' }
+        from(main.resources) {
+            include 'mapper/UserMapper.xml', 'mapper/AccountPurgeMapper.xml', 'mapper/SocialAccountMapper.xml',
+                    'mapper/AccountRecoveryTokenMapper.xml', 'mapper/DestinationCommentImageMapper.xml',
+                    'mapper/CommentLikeMapper.xml', 'mapper/PostCommentMapper.xml', 'mapper/CourseCommentMapper.xml',
+                    'mapper/BookmarkMapper.xml', 'mapper/DiaryMapper.xml', 'mapper/DiaryCoverDesignMapper.xml',
+                    'mapper/GoogleTranslationDailyUsageMapper.xml'
+            into 'app'
+        }
+        from(project.configurations.runtimeClasspath) { into 'lib' }
+        into project.layout.buildDirectory.dir('bundle')
+    }
+}

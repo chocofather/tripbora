@@ -1,5 +1,6 @@
 package com.tripbora.service.user;
 
+import com.tripbora.identity.contract.AccountPurger;
 import com.tripbora.model.AccountPurgeJobStatus;
 import com.tripbora.repository.user.UserMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,13 +23,13 @@ class AccountPurgeBatchServiceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 9, 11, 3, 0);
 
     @Mock private UserMapper userMapper;
-    @Mock private AccountPurgeTransactionService accountPurgeTransactionService;
+    @Mock private AccountPurger accountPurger;
 
     private AccountPurgeBatchService service;
 
     @BeforeEach
     void setUp() {
-        service = new AccountPurgeBatchService(userMapper, accountPurgeTransactionService);
+        service = new AccountPurgeBatchService(userMapper, accountPurger);
     }
 
     /** 전체 대상을 한 번에 읽지 않는다. */
@@ -46,14 +47,14 @@ class AccountPurgeBatchServiceTest {
     void everyDueAccountIsPurgedInItsOwnCall() {
         when(userMapper.findDueWithdrawalUserIds(eq(NOW), org.mockito.ArgumentMatchers.anyInt()))
                 .thenReturn(List.of(1L, 2L, 3L));
-        when(accountPurgeTransactionService.purgeOne(org.mockito.ArgumentMatchers.anyLong(), eq(NOW)))
+        when(accountPurger.purgeOne(org.mockito.ArgumentMatchers.anyLong(), eq(NOW)))
                 .thenReturn(purged());
 
         assertThat(service.purgeDueAccounts(NOW)).isEqualTo(3);
 
-        verify(accountPurgeTransactionService).purgeOne(1L, NOW);
-        verify(accountPurgeTransactionService).purgeOne(2L, NOW);
-        verify(accountPurgeTransactionService).purgeOne(3L, NOW);
+        verify(accountPurger).purgeOne(1L, NOW);
+        verify(accountPurger).purgeOne(2L, NOW);
+        verify(accountPurger).purgeOne(3L, NOW);
     }
 
     /** 한 회원의 실패가 다음 회원 처리를 멈추면 안 된다. */
@@ -61,14 +62,14 @@ class AccountPurgeBatchServiceTest {
     void oneFailingAccountDoesNotStopTheRest() {
         when(userMapper.findDueWithdrawalUserIds(eq(NOW), org.mockito.ArgumentMatchers.anyInt()))
                 .thenReturn(List.of(1L, 2L, 3L));
-        when(accountPurgeTransactionService.purgeOne(1L, NOW)).thenReturn(purged());
-        when(accountPurgeTransactionService.purgeOne(2L, NOW))
+        when(accountPurger.purgeOne(1L, NOW)).thenReturn(purged());
+        when(accountPurger.purgeOne(2L, NOW))
                 .thenThrow(new IllegalStateException("boom"));
-        when(accountPurgeTransactionService.purgeOne(3L, NOW)).thenReturn(purged());
+        when(accountPurger.purgeOne(3L, NOW)).thenReturn(purged());
 
         assertThat(service.purgeDueAccounts(NOW)).isEqualTo(2);
 
-        verify(accountPurgeTransactionService).purgeOne(3L, NOW);
+        verify(accountPurger).purgeOne(3L, NOW);
     }
 
     /** 복구된 회원은 no-op 으로 돌아오고 파기 건수에 들어가지 않는다. */
@@ -76,9 +77,9 @@ class AccountPurgeBatchServiceTest {
     void skippedAccountsAreNotCountedAsPurged() {
         when(userMapper.findDueWithdrawalUserIds(eq(NOW), org.mockito.ArgumentMatchers.anyInt()))
                 .thenReturn(List.of(1L, 2L));
-        when(accountPurgeTransactionService.purgeOne(1L, NOW))
-                .thenReturn(AccountPurgeTransactionService.PurgeOutcome.skipped());
-        when(accountPurgeTransactionService.purgeOne(2L, NOW)).thenReturn(purged());
+        when(accountPurger.purgeOne(1L, NOW))
+                .thenReturn(AccountPurger.PurgeOutcome.skipped());
+        when(accountPurger.purgeOne(2L, NOW)).thenReturn(purged());
 
         assertThat(service.purgeDueAccounts(NOW)).isEqualTo(1);
     }
@@ -90,7 +91,7 @@ class AccountPurgeBatchServiceTest {
 
         assertThat(service.purgeDueAccounts(NOW)).isZero();
 
-        org.mockito.Mockito.verifyNoInteractions(accountPurgeTransactionService);
+        org.mockito.Mockito.verifyNoInteractions(accountPurger);
     }
 
     /** 배치 자체는 트랜잭션을 열지 않는다. 경계는 회원별 purgeOne 이 갖는다. */
@@ -104,8 +105,8 @@ class AccountPurgeBatchServiceTest {
                 .isNull();
     }
 
-    private AccountPurgeTransactionService.PurgeOutcome purged() {
-        return new AccountPurgeTransactionService.PurgeOutcome(
+    private AccountPurger.PurgeOutcome purged() {
+        return new AccountPurger.PurgeOutcome(
                 true, 100L, 0, AccountPurgeJobStatus.COMPLETED);
     }
 }

@@ -2,6 +2,7 @@ package com.tripbora.service.user;
 
 import com.tripbora.community.contract.MemberCommunityCleanup;
 import com.tripbora.diary.contract.MemberDiaryCleanup;
+import com.tripbora.identity.contract.MemberAccountPurge;
 import com.tripbora.model.AccountPurgeJob;
 import com.tripbora.model.AccountPurgeJobStatus;
 import com.tripbora.model.AccountPurgeTask;
@@ -12,6 +13,7 @@ import com.tripbora.model.SocialProvider;
 import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
+import com.tripbora.operations.application.AccountPurgeTransactionService;
 import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.comment.CommentLikeMapper;
 import com.tripbora.repository.comment.DestinationCommentImageMapper;
@@ -78,13 +80,13 @@ class AccountPurgeTransactionServiceTest {
     @BeforeEach
     void setUp() {
         service = new AccountPurgeTransactionService(
-                userMapper, accountPurgeMapper, accountAnonymizationService,
                 // 소유 서비스는 실제 구현을 쓰고, 검증은 그 아래 Mapper 호출로 한다.
+                new MemberAccountPurge(userMapper, accountPurgeMapper, accountAnonymizationService,
+                        accountRecoveryTokenMapper, socialAccountMapper),
                 new MemberCommunityCleanup(commentImageMapper, commentLikeMapper,
                         postCommentMapper, courseCommentMapper, bookmarkMapper),
-                new MemberDiaryCleanup(diaryMapper, diaryCoverDesignMapper), accountRecoveryTokenMapper,
-                new GoogleTranslationDailyUsageService(googleTranslationDailyUsageMapper, null, null),
-                socialAccountMapper);
+                new MemberDiaryCleanup(diaryMapper, diaryCoverDesignMapper),
+                new GoogleTranslationDailyUsageService(googleTranslationDailyUsageMapper, null, null));
 
         when(userMapper.findPurgeTargetByIdForUpdate(USER_ID, NOW)).thenReturn(target(null));
         when(accountPurgeMapper.findJobByUserIdForUpdate(USER_ID)).thenReturn(null);
@@ -312,9 +314,12 @@ class AccountPurgeTransactionServiceTest {
     void inquiriesAreNotTouchedByTheAccountPurge() {
         service.purgeOne(USER_ID, NOW);
 
-        assertThat(AccountPurgeTransactionService.class.getDeclaredFields())
-                .extracting(field -> field.getType().getSimpleName())
-                .doesNotContain("InquiryMapper", "InquiryRetentionTransactionService");
+        // 순서를 정하는 쪽과 회원 SQL을 실행하는 쪽 모두 문의 정리 수단을 갖지 않는다.
+        for (Class<?> type : List.of(AccountPurgeTransactionService.class, MemberAccountPurge.class)) {
+            assertThat(type.getDeclaredFields())
+                    .extracting(field -> field.getType().getSimpleName())
+                    .doesNotContain("InquiryMapper", "InquiryRetentionTransactionService");
+        }
     }
 
     @Test

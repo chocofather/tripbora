@@ -1,5 +1,6 @@
 package com.tripbora.service.user;
 
+import com.tripbora.identity.contract.AccountPurger;
 import com.tripbora.model.AccountPurgeJobStatus;
 import com.tripbora.model.SocialProvider;
 import com.tripbora.model.User;
@@ -45,16 +46,16 @@ class WithdrawalGraceServiceTest {
     @Mock
     private UserMapper userMapper;
     @Mock
-    private AccountPurgeTransactionService accountPurgeTransactionService;
+    private AccountPurger accountPurger;
 
     private WithdrawalGraceService service;
 
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneId.of("UTC"));
-        service = new WithdrawalGraceService(userMapper, accountPurgeTransactionService, clock);
-        when(accountPurgeTransactionService.purgeOne(any(), any(), any()))
-                .thenReturn(new AccountPurgeTransactionService.PurgeOutcome(
+        service = new WithdrawalGraceService(userMapper, accountPurger, clock);
+        when(accountPurger.purgeOne(any(), any(), any()))
+                .thenReturn(new AccountPurger.PurgeOutcome(
                         true, 100L, 0, AccountPurgeJobStatus.COMPLETED));
     }
 
@@ -70,7 +71,7 @@ class WithdrawalGraceServiceTest {
 
         verify(userMapper).findWithdrawalPendingById(USER_ID);
         verifyNoMoreInteractions(userMapper);
-        verifyNoInteractions(accountPurgeTransactionService);
+        verifyNoInteractions(accountPurger);
     }
 
     @Test
@@ -79,7 +80,7 @@ class WithdrawalGraceServiceTest {
 
         assertThat(service.resolveAccess(USER_ID, null))
                 .isEqualTo(WithdrawalGraceService.Outcome.IN_GRACE);
-        verifyNoInteractions(accountPurgeTransactionService);
+        verifyNoInteractions(accountPurger);
     }
 
     /** 정확히 파기 예정 시각이면 이미 끝난 것으로 본다. 배치의 대상 조건과 같은 경계다. */
@@ -97,7 +98,7 @@ class WithdrawalGraceServiceTest {
 
         assertThat(service.resolveAccess(USER_ID, null))
                 .isEqualTo(WithdrawalGraceService.Outcome.GRACE_ENDED);
-        verify(accountPurgeTransactionService).purgeOne(eq(USER_ID), eq(NOW), any());
+        verify(accountPurger).purgeOne(eq(USER_ID), eq(NOW), any());
     }
 
     /** 일정이 비어 있으면 끝났다고 단정할 근거가 없다. 파괴적 처리라 판정을 미룬다. */
@@ -107,7 +108,7 @@ class WithdrawalGraceServiceTest {
 
         assertThat(service.resolveAccess(USER_ID, null))
                 .isEqualTo(WithdrawalGraceService.Outcome.IN_GRACE);
-        verifyNoInteractions(accountPurgeTransactionService);
+        verifyNoInteractions(accountPurger);
     }
 
     @Test
@@ -117,7 +118,7 @@ class WithdrawalGraceServiceTest {
         assertThat(service.resolveAccess(USER_ID, null))
                 .isEqualTo(WithdrawalGraceService.Outcome.NOT_PENDING);
         verify(userMapper, never()).findWithdrawalPendingById(USER_ID);
-        verifyNoInteractions(accountPurgeTransactionService);
+        verifyNoInteractions(accountPurger);
     }
 
     /** 복구가 먼저 끝나 상태가 바뀐 경우. 잠금 조회 전에 이미 대상이 아니다. */
@@ -128,7 +129,7 @@ class WithdrawalGraceServiceTest {
 
         assertThat(service.resolveAccess(USER_ID, null))
                 .isEqualTo(WithdrawalGraceService.Outcome.NOT_PENDING);
-        verifyNoInteractions(accountPurgeTransactionService);
+        verifyNoInteractions(accountPurger);
     }
 
     /** 일반 로그인에는 지금 인증한 provider 가 없으므로 기존 파기 정책을 그대로 쓴다. */
@@ -160,7 +161,7 @@ class WithdrawalGraceServiceTest {
     @Test
     void aFailedPurgeStillReportsTheGraceAsEnded() {
         givenWithdrawalPending(NOW.minusDays(1));
-        when(accountPurgeTransactionService.purgeOne(any(), any(), any()))
+        when(accountPurger.purgeOne(any(), any(), any()))
                 .thenThrow(new IllegalStateException("db down"));
 
         assertThat(service.resolveAccess(USER_ID, null))
@@ -171,7 +172,7 @@ class WithdrawalGraceServiceTest {
     void anAnonymousRequestIsNotPending() {
         assertThat(service.resolveAccess(null, null))
                 .isEqualTo(WithdrawalGraceService.Outcome.NOT_PENDING);
-        verifyNoInteractions(userMapper, accountPurgeTransactionService);
+        verifyNoInteractions(userMapper, accountPurger);
     }
 
     private void givenWithdrawalPending(LocalDateTime purgeScheduledAt) {
@@ -186,7 +187,7 @@ class WithdrawalGraceServiceTest {
     private AccountPurgeOptions capturedOptions() {
         ArgumentCaptor<AccountPurgeOptions> captor =
                 ArgumentCaptor.forClass(AccountPurgeOptions.class);
-        verify(accountPurgeTransactionService).purgeOne(eq(USER_ID), eq(NOW), captor.capture());
+        verify(accountPurger).purgeOne(eq(USER_ID), eq(NOW), captor.capture());
         return captor.getValue();
     }
 }

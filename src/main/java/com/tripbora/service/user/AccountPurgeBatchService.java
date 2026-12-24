@@ -1,5 +1,6 @@
 package com.tripbora.service.user;
 
+import com.tripbora.identity.contract.AccountPurger;
 import com.tripbora.repository.user.UserMapper;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -13,7 +14,7 @@ import java.util.List;
  * 유예가 끝난 회원을 모아 한 명씩 최종 파기한다.
  *
  * <p>여기에는 트랜잭션을 걸지 않는다. 회원 한 명의 경계는
- * {@link AccountPurgeTransactionService#purgeOne}이 갖고, 이 클래스가 별도 빈을 거쳐 호출하므로
+ * {@link AccountPurger#purgeOne(Long, LocalDateTime)}의 구현이 갖고, 이 클래스가 별도 빈을 거쳐 호출하므로
  * Spring 프록시를 정상적으로 통과한다(같은 클래스 안에서 부르면 @Transactional 이 무시된다).
  *
  * <p>한 회원의 실패는 그 회원의 트랜잭션만 되돌리고 다음 회원 처리를 막지 않는다.
@@ -29,7 +30,7 @@ public class AccountPurgeBatchService {
     private static final Logger log = LoggerFactory.getLogger(AccountPurgeBatchService.class);
 
     private final UserMapper userMapper;
-    private final AccountPurgeTransactionService accountPurgeTransactionService;
+    private final AccountPurger accountPurger;
 
     /**
      * @return 실제로 파기한 회원 수
@@ -44,8 +45,7 @@ public class AccountPurgeBatchService {
         int failed = 0;
         for (Long userId : dueUserIds) {
             try {
-                AccountPurgeTransactionService.PurgeOutcome outcome =
-                        accountPurgeTransactionService.purgeOne(userId, currentTime);
+                AccountPurger.PurgeOutcome outcome = accountPurger.purgeOne(userId, currentTime);
                 if (!outcome.purged()) {
                     // 복구됐거나 다른 실행이 먼저 처리한 회원이다.
                     continue;

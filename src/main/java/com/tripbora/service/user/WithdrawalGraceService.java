@@ -1,5 +1,6 @@
 package com.tripbora.service.user;
 
+import com.tripbora.identity.contract.AccountPurger;
 import com.tripbora.model.SocialProvider;
 import com.tripbora.model.User;
 import com.tripbora.model.UserStatus;
@@ -30,20 +31,17 @@ public class WithdrawalGraceService {
     private static final Logger log = LoggerFactory.getLogger(WithdrawalGraceService.class);
 
     private final UserMapper userMapper;
-    private final AccountPurgeTransactionService accountPurgeTransactionService;
+    private final AccountPurger accountPurger;
     private final Clock clock;
 
     @Autowired
-    public WithdrawalGraceService(UserMapper userMapper,
-                                  AccountPurgeTransactionService accountPurgeTransactionService) {
-        this(userMapper, accountPurgeTransactionService, Clock.systemDefaultZone());
+    public WithdrawalGraceService(UserMapper userMapper, AccountPurger accountPurger) {
+        this(userMapper, accountPurger, Clock.systemDefaultZone());
     }
 
-    WithdrawalGraceService(UserMapper userMapper,
-                           AccountPurgeTransactionService accountPurgeTransactionService,
-                           Clock clock) {
+    WithdrawalGraceService(UserMapper userMapper, AccountPurger accountPurger, Clock clock) {
         this.userMapper = userMapper;
-        this.accountPurgeTransactionService = accountPurgeTransactionService;
+        this.accountPurger = accountPurger;
         this.clock = clock;
     }
 
@@ -100,8 +98,8 @@ public class WithdrawalGraceService {
                 ? AccountPurgeOptions.scheduled()
                 : AccountPurgeOptions.reauthenticated(reauthenticatedProvider);
         try {
-            AccountPurgeTransactionService.PurgeOutcome outcome =
-                    accountPurgeTransactionService.purgeOne(userId, LocalDateTime.now(clock), options);
+            AccountPurger.PurgeOutcome outcome =
+                    accountPurger.purgeOne(userId, LocalDateTime.now(clock), options);
             log.info("Expired withdrawal finalized on access: userId={}, purged={}, purgeJobId={}",
                     userId, outcome.purged(), outcome.purgeJobId());
         } catch (RuntimeException exception) {

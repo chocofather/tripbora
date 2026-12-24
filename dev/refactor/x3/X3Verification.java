@@ -7,8 +7,6 @@ import com.tripbora.service.file.ManagedUploadFileDeleter;
 import com.tripbora.service.user.AccountPurgeFileTaskWorker;
 import com.tripbora.service.user.AccountPurgeOptions;
 import com.tripbora.service.user.AccountPurgeTaskTransactionService;
-import com.tripbora.service.user.AccountPurgeTransactionService;
-import com.tripbora.service.user.AccountPurgeTransactionService.PurgeOutcome;
 import com.tripbora.service.user.AccountRecoveryService;
 import com.tripbora.service.user.ResetTokenHasher;
 import com.tripbora.repository.user.AccountPurgeMapper;
@@ -41,6 +39,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.io.IOException;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -77,8 +76,8 @@ public class X3Verification {
     private static final int TIMEOUT = 25;
     private static final String CONSTRAINTS = "fk=49 check=50 unique=18 triggers=16";
     private static final LocalDateTime EARLIER = LocalDateTime.of(2026, 1, 2, 3, 4, 5);
-    private static final LocalDateTime DUE = LocalDateTime.of(2026, 5, 31, 0, 0);
-    private static final LocalDateTime NOW = LocalDateTime.of(2026, 6, 1, 3, 0);
+    static final LocalDateTime DUE = LocalDateTime.of(2026, 5, 31, 0, 0);
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 6, 1, 3, 0);
     private static final Pattern TOMBSTONE_NICKNAME = Pattern.compile("탈퇴[0-9a-f]{10}");
     private static final List<String> MAPPERS = List.of("User", "AccountPurge", "SocialAccount", "AccountRecoveryToken",
             "DestinationCommentImage", "CommentLike", "PostComment", "CourseComment", "Bookmark", "Diary",
@@ -97,7 +96,7 @@ public class X3Verification {
             "google_translation_daily_usage", "user_id = ?");
 
     /** 후처리 5건과 카카오 연결 해제가 있는 회원의 SQL 순서. 소유 Mapper가 바뀌어도 이 목록은 그대로여야 한다. */
-    private static final List<String> FULL_ORDER = Stream.of(
+    static final List<String> FULL_ORDER = Stream.of(
             List.of("lock:users", "update:destination_comment_images", "lock:account_purge_jobs", "insert:account_purge_jobs",
                     "select:diaries", "select:diary_cover_design_elements"),
             Collections.nCopies(5, "insert:account_purge_tasks"),
@@ -107,7 +106,7 @@ public class X3Verification {
                     "delete:google_translation_daily_usage", "delete:social_accounts", "update:users",
                     "update:account_purge_jobs")).flatMap(List::stream).toList();
     /** {@link #full}로 만든 회원 한 명을 파기했을 때 달라져야 하는 행. +는 추가, -는 삭제, ~는 변경이다. */
-    private static final Map<String, Integer> FULL_CHANGES = Map.ofEntries(Map.entry("~users", 1),
+    static final Map<String, Integer> FULL_CHANGES = Map.ofEntries(Map.entry("~users", 1),
             Map.entry("~destination_comment_images", 6), Map.entry("+account_purge_jobs", 1), Map.entry("+account_purge_tasks", 6),
             Map.entry("~destination_comments", 1), Map.entry("-comment_likes", 1), Map.entry("-post_comment_likes", 1),
             Map.entry("-course_comment_likes", 1), Map.entry("-bookmarks", 2), Map.entry("-diaries", 1),
@@ -119,19 +118,21 @@ public class X3Verification {
             Map.entry("~diary_cover_library_items", 1));
     private static final ThreadLocal<Trace> TRACE = new ThreadLocal<>();
 
-    private final JdbcTemplate jdbc;
+    final JdbcTemplate jdbc;
+    private final String phase;
     private final DataSourceTransactionManager transactions;
-    private final SqlSessionTemplate session;
-    private final AccountPurgeTransactionService purge;
+    final SqlSessionTemplate session;
+    final Purge purge;
     private final AccountRecoveryService recovery;
-    private final AccountPurgeFileTaskWorker files;
+    final AccountPurgeFileTaskWorker files;
     private final ManagedUploadFileDeleter deleter;
-    private final Path root;
+    final Path root;
     private final ExecutorService workers = Executors.newFixedThreadPool(2);
     private final List<Trace> traces = new ArrayList<>();
     private int sequence;
 
-    private X3Verification(String stage, String password, Path root) throws Exception {
+    X3Verification(String phase, String stage, String password, Path root) throws Exception {
+        this.phase = phase;
         String url = password == null ? "jdbc:tripbora-offline:"
                 : "jdbc:mysql://x3-mysql:3306/tripbora_x3_fixture?sslMode=DISABLED&allowPublicKeyRetrieval=true"
                         + "&connectTimeout=5000&socketTimeout=35000&sessionVariables=innodb_lock_wait_timeout=20";
@@ -154,17 +155,31 @@ public class X3Verification {
         String uploads = root.resolve("public").toString();
         deleter = new ManagedUploadFileDeleter(uploads, new DiaryPrivatePhotoStorage(new FileUploadService(uploads), uploads,
                 root.resolve("diary").toString()));
-        purge = build(AccountPurgeTransactionService.class);
+        Class<?> purgeType = purgeType();
+        purge = new Purge(build(purgeType));
         recovery = proxy(new AccountRecoveryService(session.getMapper(UserMapper.class),
                 session.getMapper(AccountRecoveryTokenMapper.class), null));
         files = new AccountPurgeFileTaskWorker(session.getMapper(AccountPurgeMapper.class),
                 build(AccountPurgeTaskTransactionService.class), deleter);
 
-        // 소유권을 옮기기 전에는 파기 서비스가 일기 Mapper를, 옮긴 뒤에는 일기 도메인의 계약을 받는다.
-        List<String> dependencies = Arrays.stream(constructor(AccountPurgeTransactionService.class).getParameterTypes())
+        List<String> dependencies = Arrays.stream(constructor(purgeType).getParameterTypes())
                 .map(Class::getSimpleName).toList();
-        require(dependencies.contains("DiaryMapper") == stage.equals("baseline")
-                && dependencies.contains("MemberDiaryCleanup") == stage.equals("candidate"), "Bundle does not match " + stage);
+        require(matches(stage, dependencies), "Bundle does not match " + stage);
+    }
+
+    /** 소유권을 옮기기 전에는 파기 서비스가 일기 Mapper를, 옮긴 뒤에는 일기 도메인의 계약을 받는다. */
+    boolean matches(String stage, List<String> dependencies) {
+        return dependencies.contains("DiaryMapper") == stage.equals("baseline")
+                && dependencies.contains("MemberDiaryCleanup") == stage.equals("candidate");
+    }
+
+    /** 파기 서비스는 X4에서 operations 모듈로 옮겼다. X3 기준본도 계속 실행할 수 있게 두 위치를 모두 찾는다. */
+    private static Class<?> purgeType() throws ClassNotFoundException {
+        try {
+            return Class.forName("com.tripbora.service.user.AccountPurgeTransactionService");
+        } catch (ClassNotFoundException moved) {
+            return Class.forName("com.tripbora.operations.application.AccountPurgeTransactionService");
+        }
     }
 
     /** 생성자를 따라가며 실제 서비스와 Mapper를 Spring 트랜잭션 프록시로 조립한다. 두 번들이 같은 러너를 쓰게 하는 부분이다. */
@@ -179,7 +194,7 @@ public class X3Verification {
         return proxy(type.cast(constructor.newInstance(arguments.toArray())));
     }
 
-    private static Constructor<?> constructor(Class<?> type) {
+    static Constructor<?> constructor(Class<?> type) {
         Constructor<?>[] constructors = type.getDeclaredConstructors();
         return constructors.length == 1 ? constructors[0] : Arrays.stream(constructors)
                 .filter(candidate -> candidate.isAnnotationPresent(Autowired.class)).findFirst().orElseThrow();
@@ -194,16 +209,20 @@ public class X3Verification {
     }
 
     public static void main(String[] args) throws Exception {
+        launch("X3", args, (stage, password, root) -> new X3Verification("X3", stage, password, root));
+    }
+
+    static void launch(String phase, String[] args, Factory factory) throws Exception {
         require(args.length >= 1 && List.of("baseline", "candidate").contains(args[0]), "Expected baseline or candidate");
         if (args.length == 2 && args[1].equals("--check-bundle")) {
-            checkBundle(args[0]);
+            checkBundle(args[0], factory);
             return;
         }
-        String password = System.getenv("X3_TEST_PASSWORD");
+        String password = System.getenv(phase + "_TEST_PASSWORD");
         require(args.length == 1 && password != null && !password.isBlank(), "Missing isolated runner credential");
         Path tmp = Path.of("/tmp");
         require(Files.getFileStore(tmp).type().equals("tmpfs") && !Files.isSymbolicLink(tmp), "Expected tmpfs");
-        var runner = new X3Verification(args[0], password, Files.createTempDirectory(tmp, "x3-files-"));
+        var runner = factory.create(args[0], password, Files.createTempDirectory(tmp, "x3-files-"));
         try {
             runner.run();
         } finally {
@@ -212,9 +231,9 @@ public class X3Verification {
     }
 
     /** DB 없이 서비스 조립, 파기 SQL, 다섯 종류의 파일 삭제를 확인하고 비교기와 맞춰 볼 시나리오 목록을 출력한다. */
-    private static void checkBundle(String stage) throws Exception {
+    private static void checkBundle(String stage, Factory factory) throws Exception {
         Path root = Files.createTempDirectory("x3-bundle-");
-        var runner = new X3Verification(stage, null, root);
+        var runner = factory.create(stage, null, root);
         try {
             var labels = new TreeSet<String>();
             for (Object statement : runner.session.getConfiguration().getMappedStatements())
@@ -230,8 +249,9 @@ public class X3Verification {
                     "Managed file cannot be deleted");
             require(runner.files().isEmpty(), "Managed file remains");
             for (Scenario scenario : runner.scenarios())
-                System.out.printf("X3_SCENARIO %s requests=%d %s%n", scenario.name, scenario.requests, scenario.result);
-            System.out.println("X3_BUNDLE_OK " + stage + " " + CONSTRAINTS);
+                System.out.printf("%s_SCENARIO %s requests=%d %s%n", runner.phase, scenario.name, scenario.requests,
+                        scenario.result);
+            System.out.println(runner.phase + "_BUNDLE_OK " + stage + " " + CONSTRAINTS);
         } finally {
             runner.workers.shutdownNow();
             try (Stream<Path> walk = Files.walk(root)) {
@@ -240,7 +260,7 @@ public class X3Verification {
         }
     }
 
-    private List<Scenario> scenarios() {
+    List<Scenario> scenarios() {
         return List.of(
                 new Scenario("full-purge", 2, "cleanup=all tombstone=anonymous others=unchanged again=skipped", this::fullPurge),
                 new Scenario("preserve", 1, "consents=kept content=kept inquiries=kept shared-covers=kept", this::preserve),
@@ -268,14 +288,14 @@ public class X3Verification {
                 && number("SELECT COUNT(*) FROM country_categories") == 1, "Unexpected fixture tables");
         String engine = jdbc.queryForObject("SELECT CONCAT(VERSION(),' ',@@transaction_isolation)", String.class);
         require(engine != null && engine.matches("9\\.2\\.0\\S* REPEATABLE-READ"), "Unexpected MySQL engine settings");
-        System.out.println("X3_DB " + engine);
+        System.out.println(phase + "_DB " + engine);
         requireConstraints();
-        System.out.println("X3_CONSTRAINTS " + CONSTRAINTS);
+        System.out.println(phase + "_CONSTRAINTS " + CONSTRAINTS);
         // 파기 대상이 아닌 회원 한 명을 같은 구성으로 두어 다른 회원의 데이터가 섞여 지워지면 행 수에서 드러나게 한다.
         full(LocalDateTime.of(2030, 1, 1, 0, 0));
         List<Scenario> scenarios = scenarios();
         for (Scenario scenario : scenarios) execute(scenario);
-        System.out.println("X3_RUN COMPLETE " + scenarios.size());
+        System.out.println(phase + "_RUN COMPLETE " + scenarios.size());
     }
 
     /** 레퍼런스의 FK·CHECK·유일 키가 모두 만들어졌고 실제로 강제되는지 확인한다. */
@@ -708,17 +728,17 @@ public class X3Verification {
         require(files().containsKey(linked.sharedFile) && files().containsKey(member.sharedFile), "Shared photo was deleted");
     }
 
-    private void requireJob(long job, String status) {
+    void requireJob(long job, String status) {
         require(number("SELECT COUNT(*) FROM account_purge_jobs WHERE id = ? AND status = ? AND (completed_at IS NULL) = "
                 + "(status = 'DB_DONE')", job, status) == 1, "Purge job is not " + status);
     }
 
-    private void requireErased(long member) {
+    void requireErased(long member) {
         ERASED.forEach((table, condition) -> require(number("SELECT COUNT(*) FROM " + table + " WHERE " + condition, member) == 0,
                 "Personal rows remain in " + table));
     }
 
-    private void requireTombstone(long member, LocalDateTime deletedAt) {
+    void requireTombstone(long member, LocalDateTime deletedAt) {
         var row = rows("users", "id = " + member).get(0);
         for (String column : List.of("full_name", "user_phone", "user_birth", "user_password", "verification_token",
                 "verification_token_exp", "verification_requested_at", "email_verification_purpose", "profile_image",
@@ -732,7 +752,7 @@ public class X3Verification {
                 """, member, deletedAt, EARLIER, EARLIER) == 1, "Tombstone differs");
     }
 
-    private void requireStillDue(long member) {
+    void requireStillDue(long member) {
         require(session.getMapper(UserMapper.class).findDueWithdrawalUserIds(NOW, 100).contains(member),
                 "Failed member is not selected by the next batch");
     }
@@ -774,7 +794,7 @@ public class X3Verification {
         throw new AssertionError("MySQL did not report the expected lock wait");
     }
 
-    private Trace request(Action action) {
+    Trace request(Action action) {
         Trace trace = new Trace(false, null);
         traces.add(trace);
         execute(trace, action);
@@ -782,26 +802,28 @@ public class X3Verification {
     }
 
     /** fixture 트리거로 지정한 단계만 실패시키고 행과 파일이 요청 전과 완전히 같은지 확인한다. */
-    private Trace failed(String fault, long target, String outcome, Action action) throws IOException {
-        jdbc.update("UPDATE x3_fixture_fault SET fault = ?, target = ? WHERE id = 1", fault, target);
+    Trace failed(String fault, long target, String outcome, Action action) throws IOException {
         State before = state();
-        Trace trace;
-        try {
-            trace = request(action);
-        } finally {
-            jdbc.update("UPDATE x3_fixture_fault SET fault = NULL, target = NULL WHERE id = 1");
-        }
+        Trace trace = faulty(fault, target, action);
         require(trace.outcome.equals(outcome) && trace.rolledBack(), "Injected failure differs: " + fault + " " + trace.outcome);
         require(state().equals(before), "Rolled back purge left rows or files: " + fault);
         return trace;
     }
 
+    /** 요청 하나를 처리하는 동안에만 fixture 트리거의 실패 조건을 켠다. */
+    Trace faulty(String fault, long target, Action action) {
+        jdbc.update("UPDATE x3_fixture_fault SET fault = ?, target = ? WHERE id = 1", fault, target);
+        try {
+            return request(action);
+        } finally {
+            jdbc.update("UPDATE x3_fixture_fault SET fault = NULL, target = NULL WHERE id = 1");
+        }
+    }
+
     private static void execute(Trace trace, Action action) {
         TRACE.set(trace);
         try {
-            Object result = action.run();
-            trace.outcome = result instanceof PurgeOutcome outcome
-                    ? outcome.purged() ? outcome.jobStatus() + ":" + outcome.taskCount() : "skipped" : String.valueOf(result);
+            trace.outcome = String.valueOf(action.run());
         } catch (Exception failure) {
             int code = sqlCode(failure);
             trace.outcome = code == 0 ? failure.getClass().getSimpleName() : "sql-" + code;
@@ -819,7 +841,7 @@ public class X3Verification {
     }
 
     /** 파기가 다루는 데이터와 보존하는 데이터를 모두 가진 회원. */
-    private Full full(LocalDateTime due) throws IOException {
+    Full full(LocalDateTime due) throws IOException {
         long member = member(due);
         long photo = photos(member).entrySet().stream().filter(entry -> entry.getValue().status.equals("APPROVED"))
                 .findFirst().orElseThrow().getKey();
@@ -866,7 +888,7 @@ public class X3Verification {
     }
 
     /** 개인정보 컬럼을 모두 채운 회원. due가 null이면 탈퇴를 신청하지 않은 회원이다. */
-    private long member(LocalDateTime due) throws IOException {
+    long member(LocalDateTime due) throws IOException {
         int number = ++sequence;
         return insert("users", "full_name", "fixture name", "user_phone", "phone-" + number, "user_birth",
                 LocalDate.of(2000, 1, 1), "user_email", "member-" + number + "@example.invalid", "user_password", "fixture",
@@ -961,7 +983,7 @@ public class X3Verification {
         return key;
     }
 
-    private String uploaded(long member, String directory) {
+    String uploaded(long member, String directory) {
         String sql = directory.equals("diary-covers") ? "SELECT cover_image_url FROM diaries WHERE user_id = ?" : """
                 SELECT e.image_url FROM diary_elements e JOIN diary_pages p ON p.id = e.page_id
                 JOIN diaries d ON d.id = p.diary_id WHERE d.user_id = ? AND e.element_type = 'PHOTO'
@@ -969,7 +991,7 @@ public class X3Verification {
         return text(sql, member);
     }
 
-    private static String relative(String key) {
+    static String relative(String key) {
         return key.substring("/uploads/".length());
     }
 
@@ -977,7 +999,7 @@ public class X3Verification {
         return String.format("%08x-0000-4000-8000-%012x", number, number);
     }
 
-    private static void write(Path file, String content) throws IOException {
+    static void write(Path file, String content) throws IOException {
         Files.createDirectories(file.getParent());
         Files.writeString(file, content);
     }
@@ -1007,7 +1029,7 @@ public class X3Verification {
     }
 
     /** 모든 표의 전체 컬럼과 저장소의 파일 내용. */
-    private State state() throws IOException {
+    State state()throws IOException {
         var rows = new LinkedHashMap<String, Map<String, Object>>();
         for (String table : TABLES)
             for (var row : rows(table, "TRUE"))
@@ -1016,7 +1038,7 @@ public class X3Verification {
         return new State(rows, files());
     }
 
-    private TreeMap<String, String> files() throws IOException {
+    TreeMap<String, String> files()throws IOException {
         var found = new TreeMap<String, String>();
         try (Stream<Path> walk = Files.walk(root)) {
             for (Path file : walk.filter(Files::isRegularFile).toList())
@@ -1026,7 +1048,7 @@ public class X3Verification {
     }
 
     /** 파기 전후에 추가·삭제·변경된 행의 수가 기대와 정확히 같고 파일은 그대로여야 한다. */
-    private void requireChanges(State before, Map<String, Integer> expected) throws IOException {
+    void requireChanges(State before, Map<String, Integer> expected) throws IOException {
         State after = state();
         var changes = new TreeMap<String, Integer>();
         var keys = new TreeSet<>(before.rows.keySet());
@@ -1045,7 +1067,7 @@ public class X3Verification {
         return jdbc.queryForObject(sql, String.class, args);
     }
 
-    private long number(String sql, Object... args) {
+    long number(String sql, Object... args) {
         return jdbc.queryForObject(sql, Long.class, args);
     }
 
@@ -1055,7 +1077,7 @@ public class X3Verification {
             scenario.action.run();
         } catch (Exception | AssertionError failure) {
             // 실패한 요청의 결과를 함께 남겨 다시 실행하지 않고도 원인을 좁힐 수 있게 한다.
-            System.out.printf("X3_FAILED %s requests=%d last=%s%n", scenario.name, traces.size(),
+            System.out.printf("%s_FAILED %s requests=%d last=%s%n", phase, scenario.name, traces.size(),
                     traces.isEmpty() ? "-" : traces.get(traces.size() - 1).summary());
             throw failure;
         }
@@ -1065,7 +1087,7 @@ public class X3Verification {
         String detail = traces.stream().map(trace -> trace.outcome + trace.completions
                 + trace.steps.stream().map(step -> step.label() + step.sql).collect(Collectors.joining("\n")))
                 .collect(Collectors.joining("\n"));
-        System.out.printf("X3_RESULT %s integrity=OK %s order=%s data=%s sql=%s%n", scenario.name, scenario.result, order,
+        System.out.printf("%s_RESULT %s integrity=OK %s order=%s data=%s sql=%s%n", phase, scenario.name, scenario.result, order,
                 sha256(state().normalized().getBytes(StandardCharsets.UTF_8)), sha256(detail.getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -1096,27 +1118,61 @@ public class X3Verification {
         }
     }
 
-    private static void require(boolean condition, String reason) {
+    static void require(boolean condition, String reason) {
         if (!condition) throw new AssertionError(reason);
     }
 
-    private interface Action {
+    interface Factory {
+        X3Verification create(String stage, String password, Path root) throws Exception;
+    }
+
+    interface Action {
         Object run() throws Exception;
     }
 
-    private interface Check {
+    interface Check {
         void run() throws Exception;
     }
 
-    private record Scenario(String name, int requests, String result, Check action) {}
+    /** 패키지를 옮긴 파기 서비스를 이름 없이 호출한다. 결과는 "작업 상태:후처리 수" 또는 skipped로 줄인다. */
+    record Purge(Object service) {
+        String purgeOne(Long userId, LocalDateTime now) throws Exception {
+            return summary(invoke(service, "purgeOne", new Class<?>[]{Long.class, LocalDateTime.class}, userId, now));
+        }
 
-    private record Full(long id, long photo, long liked, long item, long asset, String sharedFile) {}
+        String purgeOne(Long userId, LocalDateTime now, AccountPurgeOptions options) throws Exception {
+            return summary(invoke(service, "purgeOne",
+                    new Class<?>[]{Long.class, LocalDateTime.class, AccountPurgeOptions.class}, userId, now, options));
+        }
+
+        private static String summary(Object outcome) throws Exception {
+            return (boolean) read(outcome, "purged") ? read(outcome, "jobStatus") + ":" + read(outcome, "taskCount") : "skipped";
+        }
+
+        private static Object read(Object outcome, String component) throws Exception {
+            return invoke(outcome, component, new Class<?>[0]);
+        }
+
+        /** 서비스가 던진 예외를 감싸지 않고 그대로 올려 직접 호출한 것과 같은 결과를 남긴다. */
+        private static Object invoke(Object target, String method, Class<?>[] types, Object... arguments) throws Exception {
+            try {
+                return target.getClass().getMethod(method, types).invoke(target, arguments);
+            } catch (InvocationTargetException failure) {
+                if (failure.getCause() instanceof Error error) throw error;
+                throw (Exception) failure.getCause();
+            }
+        }
+    }
+
+    record Scenario(String name, int requests, String result, Check action) {}
+
+    record Full(long id, long photo, long liked, long item, long asset, String sharedFile) {}
 
     private record Photo(String status, boolean licensed) {}
 
     private record Shared(long item, long asset, String file) {}
 
-    private record State(Map<String, Map<String, Object>> rows, TreeMap<String, String> files) {
+    record State(Map<String, Map<String, Object>> rows, TreeMap<String, String> files) {
         /** 실행마다 달라지는 시각과 익명화 난수만 지운 전체 데이터. 기준본과 적용본의 저장 결과를 비교하는 데 쓴다. */
         String normalized() {
             var lines = new ArrayList<String>();
@@ -1128,13 +1184,13 @@ public class X3Verification {
         }
     }
 
-    private record Step(String name, String scope, String rows, String sql) {
+    record Step(String name, String scope, String rows, String sql) {
         String label() {
             return name + "@" + scope + (rows == null ? "" : "#" + rows);
         }
     }
 
-    private static final class Trace implements TransactionSynchronization {
+    static final class Trace implements TransactionSynchronization {
         private final boolean pauseCommit;
         private final String pauseAfter;
         private final CountDownLatch entered = new CountDownLatch(1);
@@ -1143,10 +1199,10 @@ public class X3Verification {
         private final CountDownLatch paused = new CountDownLatch(1);
         private final CountDownLatch resume = new CountDownLatch(1);
         private final List<Step> steps = new ArrayList<>();
-        private final List<Integer> completions = new ArrayList<>();
+        final List<Integer> completions = new ArrayList<>();
         private Connection connection;
         private volatile long connectionId;
-        private String outcome = "none";
+        String outcome = "none";
 
         Trace(boolean pauseCommit, String pauseAfter) {
             this.pauseCommit = pauseCommit;

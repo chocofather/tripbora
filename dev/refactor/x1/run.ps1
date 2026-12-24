@@ -2,7 +2,7 @@
 param(
     [string]$BaselineBundle,
     [Alias('X1Bundle')][string]$CandidateBundle,
-    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1', 'X3')][string]$Phase = 'X1'
+    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1', 'X3', 'X4')][string]$Phase = 'X1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,7 +35,8 @@ if ($Phase -eq 'P1') {
     $database = 'tripbora_d1_fixture'
     $databaseUser = 'tripbora_d1_runner'
     $databaseHost = 'd1-mysql'
-} elseif ($Phase -eq 'X3') {
+} elseif ($Phase -in 'X3', 'X4') {
+    # X4는 X3의 합성 데이터와 시나리오를 그대로 이어서 쓴다.
     $fixtureDirectory = Join-Path $PSScriptRoot '../x3'
     $database = 'tripbora_x3_fixture'
     $databaseUser = 'tripbora_x3_runner'
@@ -51,6 +52,7 @@ $requiredMappers = @{
         'DestinationCommentImageMapper', 'CommentLikeMapper', 'PostCommentMapper', 'CourseCommentMapper', 'BookmarkMapper',
         'DiaryMapper', 'DiaryCoverDesignMapper', 'GoogleTranslationDailyUsageMapper'
 }
+$requiredMappers.X4 = $requiredMappers.X3
 $x1Fixture = (Resolve-Path -LiteralPath (Join-Path $fixtureDirectory 'fixture.sql.in')).Path
 $x1Results = Join-Path (Get-Location).Path "$phaseFolder/results/$x1RunId"
 $x1Bundles = @{

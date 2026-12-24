@@ -19,7 +19,6 @@ Import-Csv -LiteralPath $baseline -Delimiter "`t" -Encoding UTF8 | ForEach-Objec
 }
 
 $total = $passed = $failed = $skipped = 0
-$knownFlake = 'com.tripbora.service.wikidata.CommonsPhotoImportServiceTest::rateLimitedDownloadCleansTheOtherFileAndIsReportedAsATemporaryLimit()'
 $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 $differences = [System.Collections.Generic.List[string]]::new()
 foreach ($report in $reports) {
@@ -38,23 +37,7 @@ foreach ($report in $reports) {
             $type = $problem.GetAttribute('type')
             $frame = [regex]::Match($problem.InnerText, '(?m)^\s*at (?:\S*/)?(com\.tripbora[\w.$]+)\(').Groups[1].Value
             if (-not $frame) { $frame = '-' }
-            $flakeReason = $null
-            if ($key -ceq $knownFlake) {
-                $message = $problem.GetAttribute('message')
-                if ($type -eq 'org.mockito.exceptions.verification.WantedButNotInvoked' -and
-                    $message -match 'deleteDownloadedPhoto' -and
-                    $problem.InnerText -match '(?m)^\s*at (?:\S*/)?com\.tripbora\.service\.wikidata\.CommonsPhotoImportServiceTest\.rateLimitedDownloadCleansTheOtherFileAndIsReportedAsATemporaryLimit\(') {
-                    $flakeReason = 'download cleanup verification'
-                }
-                if ($type -eq 'org.opentest4j.AssertionFailedError' -and
-                    $frame -like '*.lambda$rateLimitedDownloadCleansTheOtherFileAndIsReportedAsATemporaryLimit$*' -and
-                    $message -match '(?s)\bexpected: 20S\s+but was: 19\.99\d*S\b') {
-                    $flakeReason = 'Retry-After remaining time within 10 ms of 20 s'
-                }
-            }
-            if ($flakeReason) {
-                Write-Output "Known intermittent Wikimedia failure [$flakeReason] [$key]"
-            } elseif (-not $before -or $before.status -ne 'failure') {
+            if (-not $before -or $before.status -ne 'failure') {
                 $differences.Add("New failure [$key] [$type]")
             } elseif ($type -cne $before.type -or $frame -cne $before.frame) {
                 $differences.Add("Changed failure signature [$key] [$type, $frame]")

@@ -1,10 +1,6 @@
-package com.tripbora.service.destination;
+package com.tripbora.service.kto;
 
 import com.tripbora.dto.kto.KtoSelectedPhotoRequest;
-import com.tripbora.service.kto.KtoPhotoDownloadException;
-import com.tripbora.service.kto.KtoPhotoImportPersistenceService;
-import com.tripbora.service.kto.KtoPhotoImportService;
-import com.tripbora.service.kto.PreparedKtoPhoto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

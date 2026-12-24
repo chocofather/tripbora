@@ -17,11 +17,11 @@ import com.tripbora.service.destination.DestinationDuplicateCheck;
 import com.tripbora.service.destination.DestinationDuplicateReason;
 import com.tripbora.service.destination.DestinationDuplicateStatus;
 import com.tripbora.service.destination.DestinationImageService;
-import com.tripbora.service.destination.DestinationKtoImageManagementService;
 import com.tripbora.service.destination.DestinationPixabayImageManagementService;
 import com.tripbora.service.destination.DestinationSaveOrchestrationService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destination.DuplicateDestinationException;
+import com.tripbora.service.kto.DestinationKtoImageManagementService;
 import com.tripbora.service.kto.KtoPhotoItemFailureException;
 import com.tripbora.service.kto.KtoSelectedPhotoRequestParser;
 import com.tripbora.service.kto.KtoTourApiException;
@@ -260,6 +260,20 @@ class AdminExternalImportContractTest {
         mvc.perform(jsonCommand(IMAGES + "/pixabay", "{\"photoIds\":[\"9\"]}")).andExpect(status().isGatewayTimeout())
                 .andExpect(jsonPath("$.code").value("UPSTREAM_TIMEOUT"))
                 .andExpect(content().string(not(containsString("internal-provider-data"))));
+    }
+
+    /** 제한을 기록한 뒤 응답할 때까지 시계가 조금 흘러도 헤더는 공급자가 알린 20초를 초 단위로 올림해 유지한다. */
+    @Test
+    void retryAfterStaysTwentySecondsWhenPartOfTheFirstSecondHasPassed() throws Exception {
+        when(destinations.findById(7L)).thenReturn(new Destination());
+        for (Duration remaining : List.of(Duration.ofSeconds(20), Duration.ofNanos(19_999_002_300L),
+                Duration.ofNanos(19_997_272_500L), Duration.ofNanos(19_000_000_001L))) {
+            doThrow(new CommonsRateLimitException(remaining)).when(commons).addPhotos(eq(7L), any());
+
+            mvc.perform(jsonCommand(IMAGES + "/commons", COMMONS_SEARCH)).andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.code").value("UPSTREAM_RATE_LIMITED"))
+                    .andExpect(header().string("Retry-After", "20"));
+        }
     }
 
     private static MockHttpServletRequestBuilder jsonCommand(String path, String body) {

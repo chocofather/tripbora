@@ -77,7 +77,10 @@ function loadImagePage(response = candidates, {qid = 'Q243', query = ''} = {}) {
     const body = typeof response === 'function' ? response(url) : response;
     return {ok: true, redirected: false, url: 'http://localhost/admin/api', json: async () => body};
   };
-  const sandbox = {document, fetch, URL, console, setTimeout, encodeURIComponent};
+  // 브라우저의 window처럼 이벤트를 등록하고 발생시킨다(뒤로 돌아왔을 때의 pageshow).
+  const windowEvents = new FakeElement('window');
+  const sandbox = {document, fetch, URL, console, setTimeout, encodeURIComponent,
+    addEventListener: (type, listener) => windowEvents.addEventListener(type, listener)};
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   for (const file of ['admin-commons-photo-picker.js', 'admin-destination-commons-add.js']) {
@@ -87,7 +90,8 @@ function loadImagePage(response = candidates, {qid = 'Q243', query = ''} = {}) {
   const card = fileName => area.querySelectorAll('article').find(node => node.text().includes(fileName));
   const checkbox = fileName => card(fileName).querySelectorAll('input')[0];
   const mainButton = fileName => card(fileName).querySelectorAll('button')[0];
-  return {root, load, searchForm, message, area, form, field, status, submit, requests, card, checkbox, mainButton};
+  return {root, load, searchForm, message, area, form, field, status, submit, requests, card, checkbox, mainButton,
+    windowEvents};
 }
 
 function check(box, checked = true) {
@@ -159,6 +163,38 @@ test('existing destination: several photos are sent together and the main photo 
   const again = new FakeEvent('submit');
   page.form.dispatchEvent(again);
   assert.equal(again.defaultPrevented, true, '진행 중에는 다시 제출하지 않는다');
+});
+
+test('existing destination: returning from the page cache unlocks the submitted form and keeps the selection', async () => {
+  const page = loadImagePage();
+  const label = page.submit.textContent;
+  const show = persisted => page.windowEvents.dispatchEvent(Object.assign(new FakeEvent('pageshow'), {persisted}));
+  page.load.click();
+  await flush();
+  check(page.checkbox('New A.jpg'));
+  const selection = page.field.value;
+  page.form.dispatchEvent(new FakeEvent('submit'));
+  await flush();
+  assert.equal(page.submit.disabled, true);
+
+  show(false);
+  assert.equal(page.submit.disabled, true, '페이지 캐시 복원이 아니면 잠금을 풀지 않는다');
+  assert.equal(page.submit.textContent, '추가 중…');
+  assert.equal(page.load.disabled, true);
+
+  show(true);
+  assert.equal(page.submit.disabled, false);
+  assert.equal(page.submit.textContent, label);
+  assert.equal(page.load.disabled, false);
+  assert.equal(page.searchForm.querySelector('button').disabled, false);
+  assert.equal(page.status.hidden, true);
+  assert.equal(page.field.value, selection, '고른 사진은 그대로다');
+  assert.equal(page.requests.length, 1, '돌아왔다고 후보를 다시 부르지 않는다');
+
+  const again = new FakeEvent('submit');
+  page.form.dispatchEvent(again);
+  assert.equal(again.defaultPrevented, false, '돌아온 뒤에는 다시 추가할 수 있다');
+  assert.equal(page.submit.disabled, true);
 });
 
 test('show more appends the next page once, without duplicates, keeping selection, main photo and the limit', async () => {

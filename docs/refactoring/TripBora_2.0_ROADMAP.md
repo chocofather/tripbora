@@ -412,6 +412,7 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] X4 최종 완료. 격리 MySQL 실행 `830aea6e1143`에서 변경 전후 17개 시나리오의 결과, SQL 호출 순서, 쓰기 행 수, SQL·데이터 해시가 일치했다. 유예 만료 접근과 배치의 실패 롤백·재처리, 일기 사진 삭제 실패의 재시도와 10회 실패 후 상태를 확인했다. `X4_COMPARE MATCH 17`, `X4_VERDICT PASS`, `X4_CLEANUP containers=0 networks=0`을 대조했다. [X4 통합 검증 결과](phase06-plan.adoc#phase06-x4-result)
 - [x] P5에서 여행정보·축제의 북마크 표시 조회와 삭제를 `TravelInfoBookmarks` 계약으로 분리하고 커뮤니티가 구현하게 했다. 삭제 순서와 트랜잭션, 커밋 후 파일 삭제는 유지했다. 집중 테스트 1,669건의 결과가 전후 같고 새 테스트 22건이 통과했으며 신규 회귀는 0건이다. 모듈 경계 예외는 225건에서 220건으로 줄었다. [P5 구현 및 자동 검증](phase06-plan.adoc#phase06-p5)
 - [x] P5 최종 완료. 격리 MySQL 실행 `447ba92129ed`에서 변경 전후 12개 시나리오의 결과, SQL 호출 순서, 쓰기 행 수, SQL·데이터 해시가 일치했다. 여행정보·축제 삭제와 북마크의 경합, 동시 삭제, 북마크와 본체의 전체 롤백을 확인했다. 글 삭제 중 이웃 글 북마크의 대기는 관측되지 않았다. `P5_COMPARE MATCH 12`, `P5_VERDICT PASS`, `P5_CLEANUP containers=0 networks=0`을 대조했다. [P5 통합 검증 결과](phase06-plan.adoc#phase06-p5-result)
+- [x] I1 선행 조건 J1·W1 완료. 둘 다 테스트의 문제였고 운영 코드는 바꾸지 않았다. J1은 기존 실패 5건을 해소해 8건이 모두 통과했고, 실제 Chrome에서 뒤로가기와 페이지 캐시 복원을 확인했다. W1은 완료 순서 4가지를 각각 120회 반복해 모두 통과했으며, 받은 파일만 한 번 지우고 `Retry-After` 20초를 유지한다. 집중 Java 1,791건의 결과가 전후 같고 신규 회귀는 0건이다. I1 구현은 시작하지 않았다. [J1·W1 결과](phase06-plan.adoc#phase06-j1-w1)
 - [ ] `operations → translation` 순환 행의 근본 원인인 `shared → web` 참조를 Z1에서 검토한다. [원인과 해소 방안](phase06-plan.adoc#phase06-x4-boundary)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선

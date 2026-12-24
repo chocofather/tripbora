@@ -3,23 +3,33 @@ package com.tripbora.service.wikidata;
 import com.tripbora.service.kto.KtoDownloadedPhoto;
 import com.tripbora.service.kto.KtoPhotoDownloadException;
 import com.tripbora.service.kto.KtoPhotoDownloadService;
+import com.tripbora.service.kto.PhotoDownloadRateLimitedException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -29,6 +39,14 @@ class CommonsPhotoImportServiceTest {
     private static final String RENDITION =
             "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Tour.jpg/1920px-Tour.jpg";
     private static final String TRACKING = "?utm_source=commons.wikimedia.org&utm_campaign=imageinfo";
+    /** 병렬 다운로드의 완료 순서를 제어한 검증은 순서마다 이만큼 반복한다. */
+    private static final int ORDER_REPETITIONS = 120;
+    private static final String ORDER_TEST_NAME = "{displayName} {currentRepetition}/{totalRepetitions}";
+    private static final int ORDER_TIMEOUT_SECONDS = 10;
+    private static final Clock LIMIT_CLOCK = Clock.fixed(Instant.parse("2026-09-25T01:00:00Z"), ZoneId.of("Asia/Seoul"));
+    private static final List<CommonsPhotoImportService.Selection> TWO_PHOTOS = List.of(
+            new CommonsPhotoImportService.Selection("Tour Eiffel.jpg", true),
+            new CommonsPhotoImportService.Selection("Other view.jpg", false));
     private final ObjectMapper mapper = new ObjectMapper();
     private final WikidataApiClient wikidata = mock(WikidataApiClient.class);
     private final CommonsApiClient commons = mock(CommonsApiClient.class);
@@ -215,24 +233,110 @@ class CommonsPhotoImportServiceTest {
 
     @Test
     void rateLimitedDownloadCleansTheOtherFileAndIsReportedAsATemporaryLimit() throws Exception {
-        stubPhotoEntity("Tour Eiffel.jpg", "Eiffel Tower");
-        when(commons.listCategoryFiles("Eiffel Tower")).thenReturn(List.of("File:Other view.jpg"));
-        when(commons.getImageInfoForSave(anyList())).thenReturn(imageInfo(
-                page("File:Tour Eiffel.jpg", "cc-by-4.0", "CC BY 4.0",
-                        "https://creativecommons.org/licenses/by/4.0", "Artist", "image/jpeg"),
-                page("File:Other view.jpg", "cc-by-4.0", "CC BY 4.0",
-                        "https://creativecommons.org/licenses/by/4.0", "Artist", "image/jpeg")));
-        when(downloads.downloadCommonsImage(RENDITION))
-                .thenReturn(new KtoDownloadedPhoto("/uploads/destinations/a.jpg", RENDITION, "image/jpeg", 10));
-        when(downloads.downloadCommonsImage(rendition("File:Other view.jpg")))
-                .thenThrow(new com.tripbora.service.kto.PhotoDownloadRateLimitedException("20"));
+        stubTwoPhotos();
+        // 두 다운로드는 병렬이라, 받은 사진이 있어야 하는 이 검증은 다른 사진이 내려받기를 마친 뒤에 제한을 받게 한다.
+        CountDownLatch otherDownloaded = new CountDownLatch(1);
+        when(downloads.downloadCommonsImage(RENDITION)).thenAnswer(invocation -> {
+            otherDownloaded.countDown();
+            return downloadedTour();
+        });
+        when(downloads.downloadCommonsImage(rendition("File:Other view.jpg"))).thenAnswer(invocation -> {
+            await(otherDownloaded);
+            throw new PhotoDownloadRateLimitedException("20");
+        });
 
-        assertThatThrownBy(() -> service.prepare("Q243", List.of(
-                new CommonsPhotoImportService.Selection("Tour Eiffel.jpg", true),
-                new CommonsPhotoImportService.Selection("Other view.jpg", false)), false))
+        assertThatThrownBy(() -> service.prepare("Q243", TWO_PHOTOS, false))
                 .isInstanceOfSatisfying(CommonsRateLimitException.class,
-                        limited -> assertThat(limited.retryAfter()).isEqualTo(java.time.Duration.ofSeconds(20)));
+                        limited -> assertThat(limited.retryAfter()).isEqualTo(Duration.ofSeconds(20)));
         verify(downloads).deleteDownloadedPhoto("/uploads/destinations/a.jpg");
+    }
+
+    /** 성공 선행: 한 장을 받은 뒤 다른 사진이 제한되면, 받은 파일만 한 번 지운다. */
+    @RepeatedTest(value = ORDER_REPETITIONS, name = ORDER_TEST_NAME)
+    void photoDownloadedBeforeTheLimitIsDeletedExactlyOnce() throws Exception {
+        CountDownLatch otherDownloaded = new CountDownLatch(1);
+        when(downloads.downloadCommonsImage(RENDITION)).thenAnswer(invocation -> {
+            otherDownloaded.countDown();
+            return downloadedTour();
+        });
+        when(downloads.downloadCommonsImage(rendition("File:Other view.jpg"))).thenAnswer(invocation -> {
+            await(otherDownloaded);
+            throw new PhotoDownloadRateLimitedException("20");
+        });
+
+        assertThat(prepareUntilLimited(new OrderedLimiter(LIMIT_CLOCK, false)).retryAfter()).isEqualTo(Duration.ofSeconds(20));
+
+        verifyOnlyDownloadedFileIsDeletedOnce("/uploads/destinations/a.jpg");
+    }
+
+    /** 동시 완료: 두 다운로드가 함께 끝나 결과 처리 순서가 정해지지 않아도 받은 파일만 한 번 지운다. */
+    @RepeatedTest(value = ORDER_REPETITIONS, name = ORDER_TEST_NAME)
+    void photoDownloadedTogetherWithTheLimitIsDeletedExactlyOnce() throws Exception {
+        CyclicBarrier together = new CyclicBarrier(2);
+        when(downloads.downloadCommonsImage(RENDITION)).thenAnswer(invocation -> {
+            together.await(ORDER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            return downloadedTour();
+        });
+        when(downloads.downloadCommonsImage(rendition("File:Other view.jpg"))).thenAnswer(invocation -> {
+            together.await(ORDER_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            throw new PhotoDownloadRateLimitedException("20");
+        });
+
+        assertThat(prepareUntilLimited(new OrderedLimiter(LIMIT_CLOCK, false)).retryAfter()).isEqualTo(Duration.ofSeconds(20));
+
+        verifyOnlyDownloadedFileIsDeletedOnce("/uploads/destinations/a.jpg");
+    }
+
+    /**
+     * 제한 선행(내려받는 중): 제한이 먼저 기록돼도 이미 시작한 다운로드는 끝까지 기다렸다가 그 파일을 한 번 지운다.
+     * 첫 실패에서 바로 멈추면 뒤 사진의 파일이 남으므로, 제한된 사진을 목록 앞에 둔다.
+     */
+    @RepeatedTest(value = ORDER_REPETITIONS, name = ORDER_TEST_NAME)
+    void photoStillDownloadingWhenTheLimitArrivesIsDeletedExactlyOnce() throws Exception {
+        OrderedLimiter limiter = new OrderedLimiter(LIMIT_CLOCK, false);
+        CountDownLatch otherStarted = new CountDownLatch(1);
+        when(downloads.downloadCommonsImage(RENDITION)).thenAnswer(invocation -> {
+            await(otherStarted);
+            throw new PhotoDownloadRateLimitedException("20");
+        });
+        when(downloads.downloadCommonsImage(rendition("File:Other view.jpg"))).thenAnswer(invocation -> {
+            otherStarted.countDown();
+            await(limiter.limitRecorded);
+            return new KtoDownloadedPhoto("/uploads/destinations/b.jpg", RENDITION, "image/jpeg", 10);
+        });
+
+        assertThat(prepareUntilLimited(limiter).retryAfter()).isEqualTo(Duration.ofSeconds(20));
+
+        verifyOnlyDownloadedFileIsDeletedOnce("/uploads/destinations/b.jpg");
+    }
+
+    /** 제한 선행(시작 전): 제한을 먼저 본 사진은 내려받기를 시작하지 않으므로 지울 파일도, 삭제 호출도 없다. */
+    @RepeatedTest(value = ORDER_REPETITIONS, name = ORDER_TEST_NAME)
+    void photoNotStartedBecauseOfTheLimitIsNeitherDownloadedNorDeleted() throws Exception {
+        limitTheFirstDownloadOnly();
+
+        assertThat(prepareUntilLimited(new OrderedLimiter(LIMIT_CLOCK, true)).retryAfter()).isEqualTo(Duration.ofSeconds(20));
+
+        verify(downloads, times(1)).downloadCommonsImage(anyString());
+        verify(downloads, never()).deleteDownloadedPhoto(anyString());
+    }
+
+    /**
+     * 제한이 기록된 뒤 다른 사진이 남은 시간을 볼 때까지 시계는 조금 흐른다. 남은 시간은 그만큼만 줄고 늘지 않으며,
+     * 관리자에게는 올림한 20초로 안내한다(REST 응답의 Retry-After 도 초 단위로 올림한다).
+     */
+    @Test
+    void remainingWaitShrinksWithTheClockButIsStillReportedAsTwentySeconds() throws Exception {
+        limitTheFirstDownloadOnly();
+        AtomicLong readings = new AtomicLong();
+        Clock running = mock(Clock.class);
+        when(running.instant()).thenAnswer(invocation ->
+                LIMIT_CLOCK.instant().plus(Duration.ofNanos(1_002_300L * readings.getAndIncrement())));
+
+        CommonsRateLimitException limited = prepareUntilLimited(new OrderedLimiter(running, true));
+
+        assertThat(limited.retryAfter()).isGreaterThan(Duration.ofMillis(19_900)).isLessThan(Duration.ofSeconds(20));
+        assertThat(limited).hasMessageContaining("약 20초 뒤 가능");
     }
 
     @Test
@@ -371,6 +475,85 @@ class CommonsPhotoImportServiceTest {
         assertThat(service.prepareSearchResultsForExistingDestination(
                 List.of(new CommonsPhotoImportService.Selection("Petronas Towers.jpg", false)), false)
                 .get(0).main()).isTrue();
+    }
+
+    /** P18 사진(Tour Eiffel)과 카테고리 사진(Other view) 두 장을 모두 저장할 수 있는 상태로 둔다. */
+    private void stubTwoPhotos() {
+        stubPhotoEntity("Tour Eiffel.jpg", "Eiffel Tower");
+        when(commons.listCategoryFiles("Eiffel Tower")).thenReturn(List.of("File:Other view.jpg"));
+        when(commons.getImageInfoForSave(anyList())).thenReturn(imageInfo(
+                page("File:Tour Eiffel.jpg", "cc-by-4.0", "CC BY 4.0",
+                        "https://creativecommons.org/licenses/by/4.0", "Artist", "image/jpeg"),
+                page("File:Other view.jpg", "cc-by-4.0", "CC BY 4.0",
+                        "https://creativecommons.org/licenses/by/4.0", "Artist", "image/jpeg")));
+    }
+
+    private static KtoDownloadedPhoto downloadedTour() {
+        return new KtoDownloadedPhoto("/uploads/destinations/a.jpg", RENDITION, "image/jpeg", 10);
+    }
+
+    /** 먼저 내려받기를 시작한 사진만 제한한다. 다른 사진까지 시작하면 성공하므로 호출 횟수로 드러난다. */
+    private void limitTheFirstDownloadOnly() {
+        AtomicInteger started = new AtomicInteger();
+        when(downloads.downloadCommonsImage(anyString())).thenAnswer(invocation -> {
+            if (started.incrementAndGet() == 1) throw new PhotoDownloadRateLimitedException("20");
+            return downloadedTour();
+        });
+    }
+
+    private CommonsRateLimitException prepareUntilLimited(ExternalApiRateLimiter limiter) {
+        stubTwoPhotos();
+        CommonsPhotoImportService target = new CommonsPhotoImportService(
+                new CommonsPhotoPreviewService(wikidata, commons, new WikidataAutofillCache(wikidata)),
+                commons, downloads, mapper, LIMIT_CLOCK, limiter);
+        try {
+            return catchThrowableOfType(CommonsRateLimitException.class, () -> target.prepare("Q243", TWO_PHOTOS, false));
+        } finally {
+            target.stop();
+        }
+    }
+
+    private void verifyOnlyDownloadedFileIsDeletedOnce(String localImageUrl) {
+        verify(downloads, times(2)).downloadCommonsImage(anyString());
+        verify(downloads, times(1)).deleteDownloadedPhoto(anyString());
+        verify(downloads).deleteDownloadedPhoto(localImageUrl);
+    }
+
+    private static void await(CountDownLatch latch) throws InterruptedException {
+        if (!latch.await(ORDER_TIMEOUT_SECONDS, TimeUnit.SECONDS)) throw new IllegalStateException("완료 순서 제어 시간 초과");
+    }
+
+    /** 시도 횟수는 운영과 같다. 20초는 요청 안에서 기다리는 한도를 넘으므로 잠들면 실패로 본다. */
+    private static final class OrderedLimiter extends ExternalApiRateLimiter {
+        private final CountDownLatch limitRecorded = new CountDownLatch(1);
+        private final AtomicInteger arrivals = new AtomicInteger();
+        private final boolean secondWaitsForTheLimit;
+
+        OrderedLimiter(Clock clock, boolean secondWaitsForTheLimit) {
+            super(clock, duration -> {
+                throw new IllegalStateException("20초 제한을 요청 안에서 기다리면 안 됩니다.");
+            }, () -> 0.5, MAX_ATTEMPTS);
+            this.secondWaitsForTheLimit = secondWaitsForTheLimit;
+        }
+
+        @Override
+        public Duration remaining(Service service) {
+            if (arrivals.incrementAndGet() == 2 && secondWaitsForTheLimit) {
+                try {
+                    await(limitRecorded);
+                } catch (InterruptedException exception) {
+                    throw new IllegalStateException(exception);
+                }
+            }
+            return super.remaining(service);
+        }
+
+        @Override
+        Duration recordLimited(Service service, Duration retryAfter) {
+            Duration delay = super.recordLimited(service, retryAfter);
+            limitRecorded.countDown();
+            return delay;
+        }
     }
 
     /** 저장 전 재검증은 P18·P373 claims와 commonswiki 연결을 새로 받는다(전체 claims 아님). */

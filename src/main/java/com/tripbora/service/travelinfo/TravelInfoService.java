@@ -9,7 +9,6 @@ import com.tripbora.dto.TravelInfoListItemDto;
 import com.tripbora.dto.TravelInfoPeriodDto;
 import com.tripbora.dto.TravelInfoTranslationForm;
 import com.tripbora.config.i18n.SupportedLanguage;
-import com.tripbora.model.BookmarkTargetType;
 import com.tripbora.model.FestivalInfo;
 import com.tripbora.model.InfoCategory;
 import com.tripbora.model.InfoImage;
@@ -19,7 +18,6 @@ import com.tripbora.model.TravelInfoContentFormat;
 import com.tripbora.model.TravelInfoContentType;
 import com.tripbora.model.TravelInfoScope;
 import com.tripbora.model.TravelInfoTranslation;
-import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.category.InfoCategoryMapper;
 import com.tripbora.repository.travelinfo.FestivalInfoMapper;
 import com.tripbora.repository.travelinfo.TravelInfoMapper;
@@ -30,6 +28,7 @@ import com.tripbora.service.travelinfo.structured.StructuredContent;
 import com.tripbora.service.travelinfo.structured.StructuredContentService;
 import com.tripbora.service.travelinfo.structured.StructuredContentImageCleanup;
 import com.tripbora.service.travelinfo.structured.StructuredImagePolicy;
+import com.tripbora.travelinfo.contract.TravelInfoBookmarks;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -69,7 +68,7 @@ public class TravelInfoService {
     private final TravelInfoMapper travelInfoMapper;
     /** 축제 글의 개최연도를 이 경로에서 바꾸지 못하게 확인할 때만 쓴다. */
     private final FestivalInfoMapper festivalInfoMapper;
-    private final BookmarkMapper bookmarkMapper;
+    private final TravelInfoBookmarks travelInfoBookmarks;
     private final InfoCategoryMapper infoCategoryMapper;
     private final PostContentSanitizer postContentSanitizer;
     private final FileUploadService fileUploadService;
@@ -302,8 +301,7 @@ public class TravelInfoService {
             return;
         }
 
-        Set<Long> bookmarkedIds = bookmarkMapper.findBookmarkedTargetIds(
-                currentUserId, BookmarkTargetType.TRAVEL_INFO.name(), infoIds);
+        Set<Long> bookmarkedIds = travelInfoBookmarks.findBookmarkedIds(currentUserId, infoIds);
         Set<Long> safeBookmarkedIds = bookmarkedIds == null ? Set.of() : bookmarkedIds;
         travelInfoList.forEach(item -> item.setBookmarked(
                 item.getId() != null && safeBookmarkedIds.contains(item.getId())));
@@ -318,8 +316,7 @@ public class TravelInfoService {
         if (currentUserId == null || detail.getId() == null) {
             return;
         }
-        detail.setBookmarked(bookmarkMapper.findByUserAndTarget(
-                currentUserId, BookmarkTargetType.TRAVEL_INFO.name(), detail.getId()) != null);
+        detail.setBookmarked(travelInfoBookmarks.isBookmarked(currentUserId, detail.getId()));
     }
 
     @Transactional
@@ -569,7 +566,7 @@ public class TravelInfoService {
         Set<String> contentImages = contentImageUrls(travelInfo);
         List<String> previousThumbnailUrls = mainThumbnailUrls(id);
         boolean lifecycleRegistered = registerFileLifecycle(null, previousThumbnailUrls);
-        bookmarkMapper.deleteByTarget(BookmarkTargetType.TRAVEL_INFO.name(), id);
+        travelInfoBookmarks.deleteAllForInfo(id);
         if (travelInfoMapper.deleteTravelInfo(id) != 1) {
             throw notFound();
         }

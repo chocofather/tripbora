@@ -1,5 +1,6 @@
 package com.tripbora.service.travelinfo;
 
+import com.tripbora.community.application.TravelInfoBookmarkService;
 import com.tripbora.dto.TravelInfoForm;
 import com.tripbora.model.InfoCategory;
 import com.tripbora.model.TravelInfo;
@@ -76,7 +77,7 @@ class TravelInfoStructuredImageLifecycleTest {
     @BeforeEach
     void setUp() {
         travelInfoService = new TravelInfoService(
-                travelInfoMapper, festivalInfoMapper, bookmarkMapper, infoCategoryMapper,
+                travelInfoMapper, festivalInfoMapper, new TravelInfoBookmarkService(bookmarkMapper), infoCategoryMapper,
                 new PostContentSanitizer(), fileUploadService,
                 new TravelInfoLocalizationService(travelInfoMapper),
                 new ReferenceNameLocalizationService(

@@ -1,5 +1,6 @@
 package com.tripbora.service.travelinfo;
 
+import com.tripbora.community.application.TravelInfoBookmarkService;
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.AdminTravelInfoListItemDto;
 import com.tripbora.dto.TravelInfoDetailDto;
@@ -60,7 +61,7 @@ class TravelInfoPublicLocalizationTest {
                 travelInfoMapper,
                 org.mockito.Mockito.mock(
                         com.tripbora.repository.travelinfo.FestivalInfoMapper.class),
-                bookmarkMapper, infoCategoryMapper,
+                new TravelInfoBookmarkService(bookmarkMapper), infoCategoryMapper,
                 new PostContentSanitizer(), fileUploadService,
                 new TravelInfoLocalizationService(travelInfoMapper),
                 new ReferenceNameLocalizationService(

@@ -2,7 +2,7 @@
 param(
     [string]$BaselineBundle,
     [Alias('X1Bundle')][string]$CandidateBundle,
-    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1', 'X3', 'X4')][string]$Phase = 'X1'
+    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1', 'X3', 'X4', 'P5')][string]$Phase = 'X1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,6 +41,11 @@ if ($Phase -eq 'P1') {
     $database = 'tripbora_x3_fixture'
     $databaseUser = 'tripbora_x3_runner'
     $databaseHost = 'x3-mysql'
+} elseif ($Phase -eq 'P5') {
+    $fixtureDirectory = Join-Path $PSScriptRoot '../p5'
+    $database = 'tripbora_p5_fixture'
+    $databaseUser = 'tripbora_p5_runner'
+    $databaseHost = 'p5-mysql'
 }
 $requiredMappers = @{
     P1 = 'UserMapper', 'UserPolicyConsentMapper', 'PolicyMapper'
@@ -51,6 +56,7 @@ $requiredMappers = @{
     X3 = 'UserMapper', 'AccountPurgeMapper', 'SocialAccountMapper', 'AccountRecoveryTokenMapper',
         'DestinationCommentImageMapper', 'CommentLikeMapper', 'PostCommentMapper', 'CourseCommentMapper', 'BookmarkMapper',
         'DiaryMapper', 'DiaryCoverDesignMapper', 'GoogleTranslationDailyUsageMapper'
+    P5 = 'BookmarkMapper', 'MyPageBookmarkMapper', 'TravelInfoMapper', 'FestivalInfoMapper', 'InfoCategoryMapper'
 }
 $requiredMappers.X4 = $requiredMappers.X3
 $x1Fixture = (Resolve-Path -LiteralPath (Join-Path $fixtureDirectory 'fixture.sql.in')).Path

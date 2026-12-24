@@ -1,0 +1,45 @@
+gradle.beforeProject { project ->
+    if (project == project.rootProject) {
+        def stage = project.hasProperty('p5Baseline') ? 'baseline' : 'candidate'
+        project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/phase06-p5/bundles/${stage}"))
+    }
+}
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def main = project.sourceSets.main
+    if (project.hasProperty('p5Baseline')) {
+        // P5 구조 변경 전인 X4 커밋 75dc5de6의 소스
+        main.java.setSrcDirs(['build/phase06-p5/baseline-source/src/main/java'])
+        main.resources.setSrcDirs(['build/phase06-p5/baseline-source/src/main/resources'])
+    }
+    // 두 번들이 같은 러너 소스를 그대로 컴파일한다. P3 러너는 바뀐 생성자에서도 조립되는지 함께 컴파일해 확인한다.
+    def compileRunner = project.tasks.register('compileP5Verification', JavaCompile) {
+        source 'dev/refactor/p5/P5Verification.java'
+        classpath = main.runtimeClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('runner'))
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        dependsOn project.tasks.named('classes')
+    }
+    project.tasks.register('compileP3Verification', JavaCompile) {
+        source 'dev/refactor/p3/P3Verification.java'
+        classpath = main.runtimeClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('p3-runner'))
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        dependsOn project.tasks.named('classes')
+    }
+    project.tasks.register('prepareP5Verification', Sync) {
+        dependsOn compileRunner
+        from(compileRunner.flatMap { it.destinationDirectory }) { into 'runner' }
+        from(main.output.classesDirs) { into 'app' }
+        from(main.resources) {
+            include 'mapper/BookmarkMapper.xml', 'mapper/MyPageBookmarkMapper.xml', 'mapper/TravelInfoMapper.xml',
+                    'mapper/FestivalInfoMapper.xml', 'mapper/InfoCategoryMapper.xml'
+            into 'app'
+        }
+        from(project.configurations.runtimeClasspath) { into 'lib' }
+        into project.layout.buildDirectory.dir('bundle')
+    }
+}

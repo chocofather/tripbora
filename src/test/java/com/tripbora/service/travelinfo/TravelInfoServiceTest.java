@@ -1,5 +1,6 @@
 package com.tripbora.service.travelinfo;
 
+import com.tripbora.community.application.TravelInfoBookmarkService;
 import com.tripbora.dto.AdminTravelInfoDetailDto;
 import com.tripbora.dto.InfoPeriodForm;
 import com.tripbora.dto.TravelInfoForm;
@@ -72,7 +73,7 @@ class TravelInfoServiceTest {
     @BeforeEach
     void setUp() {
         travelInfoService = new TravelInfoService(
-                travelInfoMapper, festivalInfoMapper, bookmarkMapper, infoCategoryMapper,
+                travelInfoMapper, festivalInfoMapper, new TravelInfoBookmarkService(bookmarkMapper), infoCategoryMapper,
                 new PostContentSanitizer(), fileUploadService,
                 new TravelInfoLocalizationService(travelInfoMapper),
                 new ReferenceNameLocalizationService(

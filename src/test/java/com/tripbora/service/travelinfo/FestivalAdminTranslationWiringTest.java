@@ -1,5 +1,6 @@
 package com.tripbora.service.travelinfo;
 
+import com.tripbora.community.application.TravelInfoBookmarkService;
 import com.tripbora.dto.FestivalCreateForm;
 import com.tripbora.dto.FestivalEditData;
 import com.tripbora.dto.FestivalEditForm;
@@ -78,7 +79,7 @@ class FestivalAdminTranslationWiringTest {
     void setUp() {
         PostContentSanitizer sanitizer = new PostContentSanitizer();
         travelInfoService = new TravelInfoService(
-                travelInfoMapper, festivalInfoMapper, bookmarkMapper, infoCategoryMapper,
+                travelInfoMapper, festivalInfoMapper, new TravelInfoBookmarkService(bookmarkMapper), infoCategoryMapper,
                 sanitizer, fileUploadService,
                 new TravelInfoLocalizationService(travelInfoMapper),
                 new ReferenceNameLocalizationService(
@@ -92,7 +93,7 @@ class FestivalAdminTranslationWiringTest {
                 ktoFestivalService, festivalImageDownloadService, travelInfoService,
                 festivalInfoService);
         adminService = new FestivalAdminService(
-                travelInfoMapper, festivalInfoMapper, infoCategoryMapper, bookmarkMapper,
+                travelInfoMapper, festivalInfoMapper, infoCategoryMapper, new TravelInfoBookmarkService(bookmarkMapper),
                 sanitizer, festivalImageDownloadService, travelInfoService, festivalInfoService);
     }
 

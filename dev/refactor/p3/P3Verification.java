@@ -110,12 +110,28 @@ public class P3Verification {
                     BookmarkMapper.class, PostService.class, CourseService.class, TravelInfoService.class)
                     .newInstance(bookmarks, new PostServiceImpl(posts, null, null),
                             new CourseServiceImpl(courses, null, null, null, null, null, null, null, null, null),
-                            new TravelInfoService(travelInfo, null, bookmarks, null, null, null, null, null, null));
+                            travelInfoService());
         } catch (NoSuchMethodException baseline) {
             return ContentBookmarkService.class.getConstructor(
                     BookmarkMapper.class, PostMapper.class, CourseMapper.class, TravelInfoMapper.class)
                     .newInstance(bookmarks, posts, courses, travelInfo);
         }
+    }
+
+    /** P5부터 여행정보 서비스는 북마크 Mapper 대신 커뮤니티가 구현한 계약을 받는다. 두 생성자를 모두 조립한다. */
+    private TravelInfoService travelInfoService() throws ReflectiveOperationException {
+        var constructor = TravelInfoService.class.getConstructors()[0];
+        Object owned = bookmarks;
+        if (constructor.getParameterTypes()[2] != BookmarkMapper.class) {
+            try {
+                owned = Class.forName("com.tripbora.community.application.TravelInfoBookmarkService")
+                        .getConstructor(BookmarkMapper.class).newInstance(bookmarks);
+            } catch (NoSuchMethodException changed) {
+                // 바깥의 P3 이전 조립으로 잘못 넘어가지 않게 한다.
+                throw new IllegalStateException(changed);
+            }
+        }
+        return (TravelInfoService) constructor.newInstance(travelInfo, null, owned, null, null, null, null, null, null);
     }
 
     public static void main(String[] args) throws Exception {

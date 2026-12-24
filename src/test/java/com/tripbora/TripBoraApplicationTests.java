@@ -1,5 +1,6 @@
 package com.tripbora;
 
+import com.tripbora.community.application.TravelInfoBookmarkService;
 import com.tripbora.identity.contract.AccountPurger;
 import com.tripbora.identity.contract.MemberAccountPurge;
 import com.tripbora.operations.application.AccountPurgeTransactionService;
@@ -12,6 +13,7 @@ import com.tripbora.service.post.PostCommentTranslationSourceReader;
 import com.tripbora.service.post.UserPostTranslationSourceReader;
 import com.tripbora.service.translation.TranslatableContentType;
 import com.tripbora.service.translation.TranslationSourceRegistry;
+import com.tripbora.travelinfo.contract.TravelInfoBookmarks;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +45,7 @@ class TripBoraApplicationTests {
     @Autowired private TranslationSourceRegistry sources;
     @Autowired private AccountPurger accountPurger;
     @Autowired private MemberAccountPurge memberAccountPurge;
+    @Autowired private TravelInfoBookmarks travelInfoBookmarks;
     @MockitoBean private ClientRegistrationRepository clientRegistrationRepository;
     /*
       기준 데이터 적재는 실제 DB 를 요구한다. 이 테스트가 보는 것은 "메일 자격증명 없이도
@@ -76,6 +79,15 @@ class TripBoraApplicationTests {
         assertThat(AopUtils.isAopProxy(accountPurger)).isTrue();
         // 위임한 회원 단계는 파기 트랜잭션 없이 시작하지 못한다. DB에 연결하기 전에 거절한다.
         assertThatThrownBy(() -> memberAccountPurge.lockTarget(1L, LocalDateTime.now()))
+                .isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    /** 여행정보와 축제가 받는 북마크 구현은 하나이고, 글을 지우는 트랜잭션 밖에서는 북마크를 지우지 않는다. */
+    @Test
+    void travelInfoBookmarksAreProvidedByCommunityBehindATransactionalProxy() {
+        assertThat(AopUtils.getTargetClass(travelInfoBookmarks)).isEqualTo(TravelInfoBookmarkService.class);
+        assertThat(AopUtils.isAopProxy(travelInfoBookmarks)).isTrue();
+        assertThatThrownBy(() -> travelInfoBookmarks.deleteAllForInfo(1L))
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 

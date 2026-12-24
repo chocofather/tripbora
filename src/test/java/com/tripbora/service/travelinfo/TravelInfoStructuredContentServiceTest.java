@@ -1,5 +1,6 @@
 package com.tripbora.service.travelinfo;
 
+import com.tripbora.community.application.TravelInfoBookmarkService;
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.AdminTravelInfoDetailDto;
 import com.tripbora.dto.TravelInfoDetailDto;
@@ -98,7 +99,7 @@ class TravelInfoStructuredContentServiceTest {
     @BeforeEach
     void setUp() {
         travelInfoService = new TravelInfoService(
-                travelInfoMapper, festivalInfoMapper, bookmarkMapper, infoCategoryMapper,
+                travelInfoMapper, festivalInfoMapper, new TravelInfoBookmarkService(bookmarkMapper), infoCategoryMapper,
                 new PostContentSanitizer(), fileUploadService,
                 new TravelInfoLocalizationService(travelInfoMapper),
                 new ReferenceNameLocalizationService(

@@ -31,12 +31,12 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 계정 파기 서비스를 DB 연결 없이 실제 Spring 트랜잭션 프록시로 조립하고 실행하는 SQL을 넘겨준다.
+ * 계정 파기처럼 여러 표를 지우는 서비스를 DB 연결 없이 실제 Spring 트랜잭션 프록시로 조립하고 실행하는 SQL을 넘겨준다.
  *
  * <p>필요한 구현은 생성자를 따라가며 찾고, Mapper 호출은 Mapper XML의 실제 SQL로 바꾼다.
  * 어느 서비스나 모듈이 SQL을 소유하는지는 알지 못하므로 책임을 옮겨도 그대로 쓸 수 있다.
  */
-final class PurgeSqlRecorder {
+public final class PurgeSqlRecorder {
     private static final Configuration MYBATIS = mybatis();
     private static final Pattern STATEMENT =
             Pattern.compile("^(SELECT|INSERT|UPDATE|DELETE)\\b(?:.*?\\b(?:FROM|INTO)\\b|)\\s+(\\w+)");
@@ -45,13 +45,19 @@ final class PurgeSqlRecorder {
     private final Sql sql;
 
     /** @param transactionEvents 트랜잭션의 begin, commit, rollback을 순서대로 남길 목록 */
-    PurgeSqlRecorder(List<String> transactionEvents, Sql sql) {
+    public PurgeSqlRecorder(List<String> transactionEvents, Sql sql) {
         this.transactionEvents = transactionEvents;
         this.sql = sql;
     }
 
     AnnotationConfigApplicationContext context(Class<?>... services) {
+        return context(Map.of(), services);
+    }
+
+    /** @param properties 조립할 서비스가 추가로 요구하는 설정값 */
+    public AnnotationConfigApplicationContext context(Map<String, Object> properties, Class<?>... services) {
         var context = new AnnotationConfigApplicationContext();
+        context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("service-test", properties));
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("purge-test", Map.of(
                 "translation.monthly-character-limit", "1",
                 "translation.daily-character-limit.authenticated", "1",
@@ -135,7 +141,7 @@ final class PurgeSqlRecorder {
     }
 
     /** SQL 한 건을 기록하고 Mapper가 돌려줄 값을 정한다. 실패를 만들려면 예외를 던진다. */
-    interface Sql {
+    public interface Sql {
         Object run(String mapperMethod, String statement, Object[] arguments);
     }
 

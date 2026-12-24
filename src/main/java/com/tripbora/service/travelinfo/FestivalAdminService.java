@@ -9,12 +9,12 @@ import com.tripbora.model.InfoPeriod;
 import com.tripbora.model.TravelInfo;
 import com.tripbora.model.TravelInfoContentType;
 import com.tripbora.model.TravelInfoScope;
-import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.category.InfoCategoryMapper;
 import com.tripbora.repository.travelinfo.FestivalInfoMapper;
 import com.tripbora.repository.travelinfo.TravelInfoMapper;
 import com.tripbora.service.kto.KtoFestivalImageDownloadService;
 import com.tripbora.service.post.PostContentSanitizer;
+import com.tripbora.travelinfo.contract.TravelInfoBookmarks;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -34,12 +34,11 @@ import java.util.Set;
 public class FestivalAdminService {
 
     private static final String ADMIN_SOURCE_TYPE = "ADMIN";
-    private static final String BOOKMARK_TARGET_TYPE = "TRAVEL_INFO";
 
     private final TravelInfoMapper travelInfoMapper;
     private final FestivalInfoMapper festivalInfoMapper;
     private final InfoCategoryMapper infoCategoryMapper;
-    private final BookmarkMapper bookmarkMapper;
+    private final TravelInfoBookmarks travelInfoBookmarks;
     private final PostContentSanitizer postContentSanitizer;
     private final KtoFestivalImageDownloadService festivalImageDownloadService;
     private final TravelInfoService travelInfoService;
@@ -134,7 +133,7 @@ public class FestivalAdminService {
                 .forEach(imageUrls::add);
         registerAfterCommitCleanup(imageUrls);
 
-        bookmarkMapper.deleteByTarget(BOOKMARK_TARGET_TYPE, id);
+        travelInfoBookmarks.deleteAllForInfo(id);
         requireSingleRow(travelInfoMapper.deleteTravelInfo(id),
                 "축제·행사를 삭제하지 못했습니다.");
     }

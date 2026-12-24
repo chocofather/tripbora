@@ -1,5 +1,6 @@
 package com.tripbora.service.travelinfo;
 
+import com.tripbora.community.application.TravelInfoBookmarkService;
 import com.tripbora.dto.FestivalEditData;
 import com.tripbora.dto.FestivalEditForm;
 import com.tripbora.model.FestivalInfo;
@@ -70,7 +71,7 @@ class FestivalAdminServiceTest {
     void setUp() {
         service = new FestivalAdminService(
                 travelInfoMapper, festivalInfoMapper, infoCategoryMapper,
-                bookmarkMapper, new PostContentSanitizer(), festivalImageDownloadService,
+                new TravelInfoBookmarkService(bookmarkMapper), new PostContentSanitizer(), festivalImageDownloadService,
                 travelInfoService, festivalInfoService);
     }
 

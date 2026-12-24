@@ -433,6 +433,16 @@
           AND i.gallery_status IN ('PENDING', 'APPROVED', 'REJECTED')
     </update>
 
+    <!-- 최종 탈퇴 파기용. 위의 회원 철회와 달리 업로드 이용조건을 가진 사진도 철회한다. -->
+    <update id="revokeReviewImageConsents">
+        UPDATE destination_comment_images i
+        JOIN destination_comments c ON c.id = i.comment_id
+        SET i.gallery_status = 'REVOKED',
+            i.gallery_consent_withdrawn_at = CURRENT_TIMESTAMP
+        WHERE c.user_id = #{userId}
+          AND i.gallery_status IN ('PENDING', 'APPROVED', 'REJECTED')
+    </update>
+
     <update id="review">
         UPDATE destination_comment_images
         SET gallery_status = #{status}, reviewed_by = #{adminId},

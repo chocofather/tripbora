@@ -2,6 +2,8 @@ package com.tripbora.service.translation;
 
 import com.tripbora.repository.translation.GoogleTranslationDailyUsageMapper;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -78,6 +80,24 @@ class GoogleTranslationDailyUsageServiceTest {
 
         assertThat(mapper.ip(LocalDate.of(2026, 9, 9), hasher.hash("203.0.113.9")).usedCharacters)
                 .isEqualTo(5_000L);
+    }
+
+    /** 최종 파기는 그 회원의 집계만 모든 날짜에서 지우고, 파기 트랜잭션 밖에서는 실행할 수 없다. */
+    @Test
+    void memberUsageIsDeletedOnlyForThatMemberAndOnlyInsideTheCallersTransaction() throws Exception {
+        InMemoryUsageMapper mapper = new InMemoryUsageMapper();
+        GoogleTranslationDailyUsageService service = service(mapper, "2026-09-09T12:00:00Z");
+        mapper.putUser(LocalDate.of(2026, 9, 8), 42L, 10L, 1L);
+        mapper.putUser(LocalDate.of(2026, 9, 9), 42L, 20L, 2L);
+        mapper.putUser(LocalDate.of(2026, 9, 9), 43L, 30L, 3L);
+        service.reserve("abc", "203.0.113.9", null);
+
+        service.deleteMemberUsage(42L);
+
+        assertThat(mapper.userValues.keySet()).containsExactly(new UserKey(LocalDate.of(2026, 9, 9), 43L));
+        assertThat(mapper.ipValues).hasSize(1);
+        assertThat(GoogleTranslationDailyUsageService.class.getMethod("deleteMemberUsage", Long.class)
+                .getAnnotation(Transactional.class).propagation()).isEqualTo(Propagation.MANDATORY);
     }
 
     @Test

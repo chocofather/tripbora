@@ -11,14 +11,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 최종 파기 작업(account_purge_jobs / account_purge_tasks)과
- * DB row 를 지우기 전에 모아 두어야 하는 파일 경로 조회.
+ * 최종 파기 작업(account_purge_jobs / account_purge_tasks).
+ * 다른 도메인의 데이터를 정리하는 SQL 은 그 도메인의 Mapper 가 갖는다.
  */
 @Mapper
 public interface AccountPurgeMapper {
-
-    /** 공개 댓글 사진은 보존하되 최종 탈퇴 시 갤러리 활용 동의를 철회한다. */
-    int revokeReviewImageConsents(@Param("userId") Long userId);
 
     /** 회원당 한 건만 있는 파기 작업. 같은 회원을 두 번 처리하지 않도록 잠그고 본다. */
     AccountPurgeJob findJobByUserIdForUpdate(@Param("userId") Long userId);
@@ -85,15 +82,4 @@ public interface AccountPurgeMapper {
      */
     int completeJobIfAllTasksDone(@Param("purgeJobId") Long purgeJobId,
                                   @Param("completedAt") LocalDateTime completedAt);
-
-    /**
-     * 다이어리가 쓰는 업로드 파일 경로. 대표 이미지와 페이지 PHOTO 요소, 그리고 다이어리에
-     * 실제로 적용된 표지의 PHOTO 요소를 함께 준다.
-     * STICKER/NOTE/TEXT 는 업로드 파일이 아니므로 여기에 들어오지 않는다.
-     * 라이브러리 공유 사진은 회원 파일이 아니라 공유 자산이므로 들어오지 않는다.
-     */
-    List<String> findDiaryImageUrlsByUserId(@Param("userId") Long userId);
-
-    /** 표지 디자인의 PHOTO 요소가 쓰는 업로드 파일 경로. */
-    List<String> findCoverDesignImageUrlsByUserId(@Param("userId") Long userId);
 }

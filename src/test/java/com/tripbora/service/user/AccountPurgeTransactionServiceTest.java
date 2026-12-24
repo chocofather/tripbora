@@ -1,5 +1,7 @@
 package com.tripbora.service.user;
 
+import com.tripbora.community.contract.MemberCommunityCleanup;
+import com.tripbora.diary.contract.MemberDiaryCleanup;
 import com.tripbora.model.AccountPurgeJob;
 import com.tripbora.model.AccountPurgeJobStatus;
 import com.tripbora.model.AccountPurgeTask;
@@ -10,13 +12,19 @@ import com.tripbora.model.SocialProvider;
 import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
+import com.tripbora.repository.bookmark.BookmarkMapper;
+import com.tripbora.repository.comment.CommentLikeMapper;
+import com.tripbora.repository.comment.DestinationCommentImageMapper;
+import com.tripbora.repository.course.CourseCommentMapper;
 import com.tripbora.repository.diary.DiaryCoverDesignMapper;
 import com.tripbora.repository.diary.DiaryMapper;
+import com.tripbora.repository.post.PostCommentMapper;
 import com.tripbora.repository.translation.GoogleTranslationDailyUsageMapper;
 import com.tripbora.repository.user.AccountPurgeMapper;
 import com.tripbora.repository.user.AccountRecoveryTokenMapper;
 import com.tripbora.repository.user.SocialAccountMapper;
 import com.tripbora.repository.user.UserMapper;
+import com.tripbora.service.translation.GoogleTranslationDailyUsageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,6 +49,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,6 +62,11 @@ class AccountPurgeTransactionServiceTest {
     @Mock private UserMapper userMapper;
     @Mock private AccountPurgeMapper accountPurgeMapper;
     @Mock private AccountAnonymizationService accountAnonymizationService;
+    @Mock private DestinationCommentImageMapper commentImageMapper;
+    @Mock private CommentLikeMapper commentLikeMapper;
+    @Mock private PostCommentMapper postCommentMapper;
+    @Mock private CourseCommentMapper courseCommentMapper;
+    @Mock private BookmarkMapper bookmarkMapper;
     @Mock private DiaryMapper diaryMapper;
     @Mock private DiaryCoverDesignMapper diaryCoverDesignMapper;
     @Mock private AccountRecoveryTokenMapper accountRecoveryTokenMapper;
@@ -65,8 +79,12 @@ class AccountPurgeTransactionServiceTest {
     void setUp() {
         service = new AccountPurgeTransactionService(
                 userMapper, accountPurgeMapper, accountAnonymizationService,
-                diaryMapper, diaryCoverDesignMapper, accountRecoveryTokenMapper,
-                googleTranslationDailyUsageMapper, socialAccountMapper);
+                // 소유 서비스는 실제 구현을 쓰고, 검증은 그 아래 Mapper 호출로 한다.
+                new MemberCommunityCleanup(commentImageMapper, commentLikeMapper,
+                        postCommentMapper, courseCommentMapper, bookmarkMapper),
+                new MemberDiaryCleanup(diaryMapper, diaryCoverDesignMapper), accountRecoveryTokenMapper,
+                new GoogleTranslationDailyUsageService(googleTranslationDailyUsageMapper, null, null),
+                socialAccountMapper);
 
         when(userMapper.findPurgeTargetByIdForUpdate(USER_ID, NOW)).thenReturn(target(null));
         when(accountPurgeMapper.findJobByUserIdForUpdate(USER_ID)).thenReturn(null);
@@ -74,8 +92,8 @@ class AccountPurgeTransactionServiceTest {
             invocation.getArgument(0, AccountPurgeJob.class).setId(100L);
             return 1;
         }).when(accountPurgeMapper).insertJob(any(AccountPurgeJob.class));
-        when(accountPurgeMapper.findDiaryImageUrlsByUserId(USER_ID)).thenReturn(List.of());
-        when(accountPurgeMapper.findCoverDesignImageUrlsByUserId(USER_ID)).thenReturn(List.of());
+        when(diaryMapper.findDiaryImageUrlsByUserId(USER_ID)).thenReturn(List.of());
+        when(diaryCoverDesignMapper.findCoverDesignImageUrlsByUserId(USER_ID)).thenReturn(List.of());
         when(socialAccountMapper.findAllByUserId(USER_ID)).thenReturn(List.of());
         when(accountAnonymizationService.anonymizedEmail(USER_ID))
                 .thenReturn("withdrawn-7-abc@example.invalid");
@@ -89,9 +107,9 @@ class AccountPurgeTransactionServiceTest {
     void finalWithdrawalRevokesGalleryConsentAfterLockingTheMember() {
         service.purgeOne(USER_ID, NOW);
 
-        org.mockito.InOrder order = org.mockito.Mockito.inOrder(userMapper, accountPurgeMapper);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(userMapper, commentImageMapper);
         order.verify(userMapper).findPurgeTargetByIdForUpdate(USER_ID, NOW);
-        order.verify(accountPurgeMapper).revokeReviewImageConsents(USER_ID);
+        order.verify(commentImageMapper).revokeReviewImageConsents(USER_ID);
         order.verify(userMapper).finalizeWithdrawal(eq(USER_ID), any(), any(), any(), any(), any());
     }
 
@@ -120,7 +138,8 @@ class AccountPurgeTransactionServiceTest {
         AccountPurgeTransactionService.PurgeOutcome outcome = service.purgeOne(USER_ID, NOW);
 
         assertThat(outcome.purged()).isFalse();
-        verifyNoInteractions(accountPurgeMapper, accountAnonymizationService, diaryMapper,
+        verifyNoInteractions(accountPurgeMapper, accountAnonymizationService, commentImageMapper,
+                commentLikeMapper, postCommentMapper, courseCommentMapper, bookmarkMapper, diaryMapper,
                 diaryCoverDesignMapper, accountRecoveryTokenMapper,
                 googleTranslationDailyUsageMapper, socialAccountMapper);
         verify(userMapper, never()).finalizeWithdrawal(any(), any(), any(), any(), any(), any());
@@ -139,11 +158,11 @@ class AccountPurgeTransactionServiceTest {
     void fileDeleteTasksAreRecordedBeforeTheRowsThatHoldTheUrlsAreDeleted() {
         when(userMapper.findPurgeTargetByIdForUpdate(USER_ID, NOW))
                 .thenReturn(target("/uploads/profiles/p.jpg"));
-        when(accountPurgeMapper.findDiaryImageUrlsByUserId(USER_ID)).thenReturn(List.of(
+        when(diaryMapper.findDiaryImageUrlsByUserId(USER_ID)).thenReturn(List.of(
                 "/uploads/diary-covers/c.jpg", "/uploads/diary-pages/e.jpg",
                 // 다이어리에 적용된 표지 사진도 같은 조회에서 함께 온다
                 "/uploads/diary-cover-elements/a.jpg"));
-        when(accountPurgeMapper.findCoverDesignImageUrlsByUserId(USER_ID)).thenReturn(List.of(
+        when(diaryCoverDesignMapper.findCoverDesignImageUrlsByUserId(USER_ID)).thenReturn(List.of(
                 "/uploads/diary-cover-designs/d.jpg"));
 
         service.purgeOne(USER_ID, NOW);
@@ -181,7 +200,7 @@ class AccountPurgeTransactionServiceTest {
     @Test
     void staticAndUnexpectedFileReferencesDoNotBecomeTasks() {
         when(userMapper.findPurgeTargetByIdForUpdate(USER_ID, NOW)).thenReturn(target(null));
-        when(accountPurgeMapper.findDiaryImageUrlsByUserId(USER_ID)).thenReturn(List.of(
+        when(diaryMapper.findDiaryImageUrlsByUserId(USER_ID)).thenReturn(List.of(
                 "/images/diary/stickers/travel/airplane.svg",
                 "https://example.test/uploads/diary-pages/x.jpg",
                 "/uploads/posts/public.jpg",
@@ -196,9 +215,9 @@ class AccountPurgeTransactionServiceTest {
 
     @Test
     void theSameFileReferencedTwiceProducesOneTask() {
-        when(accountPurgeMapper.findDiaryImageUrlsByUserId(USER_ID)).thenReturn(List.of(
+        when(diaryMapper.findDiaryImageUrlsByUserId(USER_ID)).thenReturn(List.of(
                 "/uploads/diary-pages/same.jpg", "/uploads/diary-pages/same.jpg"));
-        when(accountPurgeMapper.findCoverDesignImageUrlsByUserId(USER_ID)).thenReturn(List.of(
+        when(diaryCoverDesignMapper.findCoverDesignImageUrlsByUserId(USER_ID)).thenReturn(List.of(
                 "/uploads/diary-pages/same.jpg"));
 
         service.purgeOne(USER_ID, NOW);
@@ -302,7 +321,15 @@ class AccountPurgeTransactionServiceTest {
     void personalDataIsDeletedAndPublicContentIsLeftAlone() {
         service.purgeOne(USER_ID, NOW);
 
-        verify(accountAnonymizationService).clearPersonalTraces(USER_ID);
+        verify(commentLikeMapper).decrementDestinationLikeCountsByUserId(USER_ID);
+        verify(commentLikeMapper).deleteAllByUserId(USER_ID);
+        verify(postCommentMapper).deleteAllLikesByUserId(USER_ID);
+        verify(courseCommentMapper).deleteAllLikesByUserId(USER_ID);
+        verify(bookmarkMapper).deleteAllByUserId(USER_ID);
+        // 글·댓글·사진을 지우는 호출은 없고, 사진은 갤러리 활용만 철회한다.
+        verify(commentImageMapper).revokeReviewImageConsents(USER_ID);
+        verifyNoMoreInteractions(commentImageMapper, commentLikeMapper, postCommentMapper,
+                courseCommentMapper, bookmarkMapper);
         verify(diaryMapper).deleteAllByUserId(USER_ID);
         verify(diaryCoverDesignMapper).deleteAllByUserId(USER_ID);
         verify(accountRecoveryTokenMapper).deleteAllByUserId(USER_ID);
@@ -323,7 +350,7 @@ class AccountPurgeTransactionServiceTest {
 
     @Test
     void aJobWithPendingTasksStaysDbDone() {
-        when(accountPurgeMapper.findDiaryImageUrlsByUserId(USER_ID))
+        when(diaryMapper.findDiaryImageUrlsByUserId(USER_ID))
                 .thenReturn(List.of("/uploads/diary-pages/a.jpg"));
 
         AccountPurgeTransactionService.PurgeOutcome outcome = service.purgeOne(USER_ID, NOW);
@@ -362,7 +389,7 @@ class AccountPurgeTransactionServiceTest {
         existing.setUserId(USER_ID);
         existing.setStatus(AccountPurgeJobStatus.PENDING);
         when(accountPurgeMapper.findJobByUserIdForUpdate(USER_ID)).thenReturn(existing);
-        when(accountPurgeMapper.findDiaryImageUrlsByUserId(USER_ID))
+        when(diaryMapper.findDiaryImageUrlsByUserId(USER_ID))
                 .thenReturn(List.of("/uploads/diary-pages/a.jpg"));
 
         AccountPurgeTransactionService.PurgeOutcome outcome = service.purgeOne(USER_ID, NOW);

@@ -66,6 +66,12 @@ public interface DestinationCommentImageMapper {
     /** 회원이 과거 선택 동의를 철회할 때만 사용한다. 업로드 이용조건을 가진 사진은 바꾸지 않는다. */
     int revokeGalleryImages(@Param("userId") Long userId);
 
+    /**
+     * 최종 탈퇴 파기용. 공개 댓글 사진은 보존하되 갤러리 활용 동의를 철회한다.
+     * 업로드 이용조건을 가진 사진도 포함하므로 {@link #revokeGalleryImages}와 합치지 않는다.
+     */
+    int revokeReviewImageConsents(@Param("userId") Long userId);
+
     int review(@Param("imageId") Long imageId, @Param("status") String status,
                @Param("adminId") Long adminId, @Param("reason") String reason);
 

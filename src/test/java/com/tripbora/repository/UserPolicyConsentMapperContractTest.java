@@ -149,6 +149,26 @@ class UserPolicyConsentMapperContractTest {
                 .doesNotContain("DELETE FROM user_policy_consents");
     }
 
+    /**
+     * 최종 파기의 사진 철회는 회원이 직접 철회할 때와 대상이 다르다. 업로드 이용조건 사진까지 포함하고
+     * 동의 버전·시각과 이용조건 근거는 바꾸지 않는다. 두 SQL을 합치면 이 테스트가 깨져야 한다.
+     */
+    @Test
+    void theFinalPurgeUsesASeparateRevocationThatAlsoCoversLicensedPhotos() throws IOException {
+        String purge = statement(photoXml(), "update", "revokeReviewImageConsents");
+        String sql = purge.substring(purge.indexOf('>') + 1).replaceAll("\\s+", " ").strip();
+
+        assertThat(sql).isEqualTo("UPDATE destination_comment_images i "
+                + "JOIN destination_comments c ON c.id = i.comment_id "
+                + "SET i.gallery_status = 'REVOKED', i.gallery_consent_withdrawn_at = CURRENT_TIMESTAMP "
+                + "WHERE c.user_id = #{userId} AND i.gallery_status IN ('PENDING', 'APPROVED', 'REJECTED')");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> assertGalleryWithdrawal(purge))
+                .isInstanceOf(AssertionError.class);
+        // 파기 작업 Mapper에는 다른 도메인의 테이블이 남아 있지 않아야 한다.
+        assertThat(resource("mapper/AccountPurgeMapper.xml"))
+                .doesNotContain("destination_comment", "diary", "diaries", "gallery_status");
+    }
+
     /** 사진 철회 SQL은 사진 테이블을 소유한 community Mapper에 있다. */
     private String photoXml() throws IOException {
         return resource("mapper/DestinationCommentImageMapper.xml");

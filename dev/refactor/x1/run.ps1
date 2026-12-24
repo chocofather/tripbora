@@ -2,7 +2,7 @@
 param(
     [string]$BaselineBundle,
     [Alias('X1Bundle')][string]$CandidateBundle,
-    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1')][string]$Phase = 'X1'
+    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1', 'X3')][string]$Phase = 'X1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,6 +35,11 @@ if ($Phase -eq 'P1') {
     $database = 'tripbora_d1_fixture'
     $databaseUser = 'tripbora_d1_runner'
     $databaseHost = 'd1-mysql'
+} elseif ($Phase -eq 'X3') {
+    $fixtureDirectory = Join-Path $PSScriptRoot '../x3'
+    $database = 'tripbora_x3_fixture'
+    $databaseUser = 'tripbora_x3_runner'
+    $databaseHost = 'x3-mysql'
 }
 $requiredMappers = @{
     P1 = 'UserMapper', 'UserPolicyConsentMapper', 'PolicyMapper'
@@ -42,6 +47,9 @@ $requiredMappers = @{
     D1 = 'UserMapper', 'DiaryCoverDesignMapper', 'DiaryCoverDesignElementMapper', 'DiaryCoverLibraryItemMapper',
         'DiaryCoverLibraryPhotoAssetMapper', 'DiaryCoverLibraryElementMapper', 'DiaryCoverLibraryReportMapper',
         'DiaryCoverLibraryModerationActionMapper'
+    X3 = 'UserMapper', 'AccountPurgeMapper', 'SocialAccountMapper', 'AccountRecoveryTokenMapper',
+        'DestinationCommentImageMapper', 'CommentLikeMapper', 'PostCommentMapper', 'CourseCommentMapper', 'BookmarkMapper',
+        'DiaryMapper', 'DiaryCoverDesignMapper', 'GoogleTranslationDailyUsageMapper'
 }
 $x1Fixture = (Resolve-Path -LiteralPath (Join-Path $fixtureDirectory 'fixture.sql.in')).Path
 $x1Results = Join-Path (Get-Location).Path "$phaseFolder/results/$x1RunId"

@@ -37,6 +37,9 @@ public interface DiaryCoverDesignMapper {
     int deleteByIdAndUserId(@Param("designId") Long designId,
                             @Param("userId") Long userId);
 
+    /** 최종 탈퇴 파기용. 표지 디자인의 PHOTO 요소가 쓰는 업로드 파일 경로. */
+    List<String> findCoverDesignImageUrlsByUserId(@Param("userId") Long userId);
+
     /** 최종 탈퇴 파기용. 표지 요소는 FK ON DELETE CASCADE 로 함께 지워진다. */
     int deleteAllByUserId(@Param("userId") Long userId);
 }

@@ -1,0 +1,807 @@
+-- Disposable X3 schema. Tables are copied from docs/db/tripbora_schema_reference.md, plus the columns that
+-- later migrations added, so that every foreign key, CHECK and unique key is the real one.
+-- Unused analysis columns and other tables are left out. No application migration is run.
+SET FOREIGN_KEY_CHECKS = 0;
+
+CREATE TABLE `account_purge_jobs` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `status` varchar(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'PENDING',
+  `db_completed_at` datetime(6) DEFAULT NULL,
+  `completed_at` datetime(6) DEFAULT NULL,
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_account_purge_job_user` (`user_id`),
+  KEY `idx_account_purge_job_status` (`status`,`created_at`),
+  CONSTRAINT `fk_account_purge_job_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `account_purge_tasks` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `purge_job_id` bigint NOT NULL,
+  `task_type` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `provider` varchar(20) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `target_value` varchar(1024) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `status` varchar(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'PENDING',
+  `attempts` int unsigned NOT NULL DEFAULT '0',
+  `next_retry_at` datetime(6) DEFAULT NULL,
+  `last_attempt_at` datetime(6) DEFAULT NULL,
+  `completed_at` datetime(6) DEFAULT NULL,
+  `last_error` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`id`),
+  KEY `idx_account_purge_task_job` (`purge_job_id`),
+  KEY `idx_account_purge_task_ready` (`status`,`next_retry_at`,`id`),
+  CONSTRAINT `fk_account_purge_task_job` FOREIGN KEY (`purge_job_id`) REFERENCES `account_purge_jobs` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `account_recovery_tokens` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `token_hash` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `expires_at` datetime(6) NOT NULL,
+  `used_at` datetime(6) DEFAULT NULL,
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_account_recovery_token_hash` (`token_hash`),
+  KEY `idx_account_recovery_user` (`user_id`,`created_at`),
+  KEY `idx_account_recovery_expiry` (`expires_at`),
+  CONSTRAINT `fk_account_recovery_token_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `bookmarks` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `user_id` bigint NOT NULL,
+  `target_id` bigint NOT NULL,
+  `target_type` varchar(20) NOT NULL DEFAULT 'DESTINATION',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_bookmarks_user_type_target` (`user_id`,`target_type`,`target_id`),
+  KEY `fk_bookmark_users1_idx` (`user_id`),
+  KEY `idx_bookmarks_target` (`target_type`,`target_id`),
+  CONSTRAINT `bookmark_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `comment_likes` (
+  `user_id` bigint NOT NULL,
+  `comment_id` bigint NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`,`comment_id`),
+  KEY `fk_commentlike_coment` (`comment_id`),
+  CONSTRAINT `fk_commentlike_coment` FOREIGN KEY (`comment_id`) REFERENCES `destination_comments` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_commentlike_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `country_categories` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `region_name` varchar(100) NOT NULL,
+  `name_en` varchar(100) DEFAULT NULL,
+  `icon_path` varchar(255) DEFAULT NULL,
+  `code` varchar(20) DEFAULT NULL,
+  `parent_id` bigint DEFAULT NULL,
+  `depth` int DEFAULT '0',
+  `subregion` varchar(50) DEFAULT NULL,
+  `is_visible` tinyint DEFAULT '1',
+  PRIMARY KEY (`id`),
+  KEY `idx_country_categories_parent` (`parent_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `course_comment_likes` (
+  `user_id` bigint NOT NULL,
+  `comment_id` bigint NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`,`comment_id`),
+  KEY `fk_comment_likes_comment` (`comment_id`),
+  CONSTRAINT `fk_comment_likes_comment` FOREIGN KEY (`comment_id`) REFERENCES `course_comments` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_comment_likes_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `course_comments` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `parent_comment_id` bigint DEFAULT NULL,
+  `reply_to_comment_id` bigint DEFAULT NULL,
+  `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `source_language` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'und',
+  `likes` int DEFAULT '0',
+  `deleted` tinyint(1) DEFAULT '0',
+  `create_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `deleted_at` datetime DEFAULT NULL,
+  `user_id` bigint NOT NULL,
+  `course_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_course_comments_user` (`user_id`),
+  KEY `fk_course_comments_course` (`course_id`),
+  KEY `idx_course_comments_parent` (`parent_comment_id`),
+  KEY `idx_course_comments_reply_to` (`reply_to_comment_id`),
+  CONSTRAINT `fk_course_comments_course` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_course_comments_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `courses` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `title_source_language` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'und',
+  `content` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `content_source_language` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'und',
+  `views` int NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `deleted` tinyint DEFAULT '0',
+  `country_id` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_courses_user` (`user_id`),
+  KEY `idx_courses_country_id` (`country_id`),
+  CONSTRAINT `fk_courses_country` FOREIGN KEY (`country_id`) REFERENCES `country_categories` (`id`),
+  CONSTRAINT `fk_courses_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `destination_comments` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `parent_comment_id` bigint DEFAULT NULL,
+  `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `source_language` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'und',
+  `likes` int NOT NULL DEFAULT '0',
+  `deleted` tinyint NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `user_id` bigint DEFAULT NULL,
+  `destination_id` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_destinations_comment_users1_idx` (`user_id`),
+  KEY `fk_destinations_comment_destinations1_idx` (`destination_id`),
+  KEY `fk_destinations_comment_parent_idx` (`parent_comment_id`),
+  CONSTRAINT `fk_destinationcomments_destination` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_destinationcomments_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `destinations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `latitude` decimal(10,8) DEFAULT NULL,
+  `longitude` decimal(11,8) DEFAULT NULL,
+  `google_place_id` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `views` int NOT NULL DEFAULT '0',
+  `season` enum('SPRING','SUMMER','FALL','WINTER','ALL_SEASONS') NOT NULL,
+  `user_id` bigint NOT NULL,
+  `region_id` bigint NOT NULL,
+  `type` varchar(32) NOT NULL DEFAULT 'ATTRACTION',
+  `source_type` varchar(30) NOT NULL DEFAULT 'ADMIN',
+  `external_content_id` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_destinations_source_content` (`source_type`,`external_content_id`),
+  KEY `fk_destinations_users1_idx` (`user_id`),
+  KEY `fk_destinations_country_category2_idx` (`region_id`),
+  CONSTRAINT `fk_destinations_region` FOREIGN KEY (`region_id`) REFERENCES `country_categories` (`id`),
+  CONSTRAINT `fk_destinations_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `diaries` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `title` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `start_date` date NOT NULL,
+  `end_date` date NOT NULL,
+  `cover_image_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `cover_style` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'DEFAULT',
+  `notebook_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'CLASSIC',
+  `pin_hash` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_diaries_user` (`user_id`,`start_date`,`id`),
+  CONSTRAINT `fk_diaries_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_diaries_period` CHECK ((`end_date` >= `start_date`))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `diary_cover_design_elements` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `design_id` bigint NOT NULL,
+  `element_type` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `text_content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `image_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `library_photo_asset_id` bigint DEFAULT NULL,
+  `style_type` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `color_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `photo_style` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `text_font` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `text_color` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `position_x` decimal(6,5) NOT NULL DEFAULT '0.00000',
+  `position_y` decimal(6,5) NOT NULL DEFAULT '0.00000',
+  `width` decimal(6,5) NOT NULL DEFAULT '0.30000',
+  `height` decimal(6,5) NOT NULL DEFAULT '0.30000',
+  `rotation` decimal(6,2) NOT NULL DEFAULT '0.00',
+  `z_index` int NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_diary_cover_design_elements_design` (`design_id`,`z_index`,`id`),
+  KEY `idx_diary_cover_design_elements_library_asset` (`library_photo_asset_id`),
+  CONSTRAINT `fk_dcde_library_photo_asset` FOREIGN KEY (`library_photo_asset_id`) REFERENCES `diary_cover_library_photo_assets` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_diary_cover_design_elements_design` FOREIGN KEY (`design_id`) REFERENCES `diary_cover_designs` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_dcde_library_asset_usage` CHECK (((`library_photo_asset_id` is null) or ((`element_type` = _utf8mb4'PHOTO') and (`image_url` is null)))),
+  CONSTRAINT `chk_diary_cover_design_elements_payload` CHECK ((((`element_type` = _utf8mb4'PHOTO') and (`text_content` is null) and (`style_type` is null) and (((`image_url` is not null) and (`library_photo_asset_id` is null)) or ((`image_url` is null) and (`library_photo_asset_id` is not null)) or ((`image_url` is null) and (`library_photo_asset_id` is null)))) or ((`element_type` = _utf8mb4'STICKER') and (`image_url` is not null) and (`library_photo_asset_id` is null) and (`text_content` is null) and (`style_type` is null)) or ((`element_type` = _utf8mb4'NOTE') and (`text_content` is not null) and (`image_url` is null) and (`library_photo_asset_id` is null) and (`style_type` is not null)) or ((`element_type` = _utf8mb4'TEXT') and (`text_content` is not null) and (`image_url` is null) and (`library_photo_asset_id` is null) and (`style_type` is null)))),
+  CONSTRAINT `chk_diary_cover_design_elements_position` CHECK (((`position_x` between -(0.5) and 1.5) and (`position_y` between -(0.5) and 1.5))),
+  CONSTRAINT `chk_diary_cover_design_elements_rotation` CHECK ((`rotation` between -(360) and 360)),
+  CONSTRAINT `chk_diary_cover_design_elements_size` CHECK (((`width` > 0) and (`width` <= 1) and (`height` > 0) and (`height` <= 1))),
+  CONSTRAINT `chk_diary_cover_design_elements_type` CHECK ((`element_type` in (_utf8mb4'PHOTO',_utf8mb4'STICKER',_utf8mb4'NOTE',_utf8mb4'TEXT'))),
+  CONSTRAINT `chk_diary_cover_design_elements_z_index` CHECK ((`z_index` >= 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `diary_cover_designs` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `source_library_item_id` bigint DEFAULT NULL,
+  `name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `base_cover_style` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'DEFAULT',
+  `background_color` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_diary_cover_designs_user` (`user_id`,`updated_at`,`id`),
+  KEY `idx_diary_cover_designs_source_library` (`source_library_item_id`),
+  CONSTRAINT `fk_diary_cover_designs_source_library` FOREIGN KEY (`source_library_item_id`) REFERENCES `diary_cover_library_items` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_diary_cover_designs_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `diary_cover_elements` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `cover_id` bigint NOT NULL,
+  `element_type` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `text_content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `image_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `library_photo_asset_id` bigint DEFAULT NULL,
+  `style_type` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `color_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `photo_style` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `text_font` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `text_color` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `position_x` decimal(6,5) NOT NULL DEFAULT '0.00000',
+  `position_y` decimal(6,5) NOT NULL DEFAULT '0.00000',
+  `width` decimal(6,5) NOT NULL DEFAULT '0.30000',
+  `height` decimal(6,5) NOT NULL DEFAULT '0.30000',
+  `rotation` decimal(6,2) NOT NULL DEFAULT '0.00',
+  `z_index` int NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_diary_cover_elements_cover` (`cover_id`,`z_index`,`id`),
+  KEY `idx_diary_cover_elements_library_asset` (`library_photo_asset_id`),
+  CONSTRAINT `fk_dce_library_photo_asset` FOREIGN KEY (`library_photo_asset_id`) REFERENCES `diary_cover_library_photo_assets` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_diary_cover_elements_cover` FOREIGN KEY (`cover_id`) REFERENCES `diary_covers` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_dce_library_asset_usage` CHECK (((`library_photo_asset_id` is null) or ((`element_type` = _utf8mb4'PHOTO') and (`image_url` is null)))),
+  CONSTRAINT `chk_diary_cover_elements_payload` CHECK ((((`element_type` = _utf8mb4'PHOTO') and (`text_content` is null) and (`style_type` is null) and (((`image_url` is not null) and (`library_photo_asset_id` is null)) or ((`image_url` is null) and (`library_photo_asset_id` is not null)) or ((`image_url` is null) and (`library_photo_asset_id` is null)))) or ((`element_type` = _utf8mb4'STICKER') and (`image_url` is not null) and (`library_photo_asset_id` is null) and (`text_content` is null) and (`style_type` is null)) or ((`element_type` = _utf8mb4'NOTE') and (`text_content` is not null) and (`image_url` is null) and (`library_photo_asset_id` is null) and (`style_type` is not null)) or ((`element_type` = _utf8mb4'TEXT') and (`text_content` is not null) and (`image_url` is null) and (`library_photo_asset_id` is null) and (`style_type` is null)))),
+  CONSTRAINT `chk_diary_cover_elements_position` CHECK (((`position_x` between -(0.5) and 1.5) and (`position_y` between -(0.5) and 1.5))),
+  CONSTRAINT `chk_diary_cover_elements_rotation` CHECK ((`rotation` between -(360) and 360)),
+  CONSTRAINT `chk_diary_cover_elements_size` CHECK (((`width` > 0) and (`width` <= 1) and (`height` > 0) and (`height` <= 1))),
+  CONSTRAINT `chk_diary_cover_elements_type` CHECK ((`element_type` in (_utf8mb4'PHOTO',_utf8mb4'STICKER',_utf8mb4'NOTE',_utf8mb4'TEXT'))),
+  CONSTRAINT `chk_diary_cover_elements_z_index` CHECK ((`z_index` >= 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `diary_cover_library_elements` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `library_item_id` bigint NOT NULL,
+  `snapshot_version` int unsigned NOT NULL DEFAULT '1',
+  `element_type` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `text_content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `image_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `style_type` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `color_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `photo_style` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `text_font` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `text_color` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `photo_share_mode` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `photo_asset_id` bigint DEFAULT NULL,
+  `position_x` decimal(6,5) NOT NULL DEFAULT '0.00000',
+  `position_y` decimal(6,5) NOT NULL DEFAULT '0.00000',
+  `width` decimal(6,5) NOT NULL DEFAULT '0.30000',
+  `height` decimal(6,5) NOT NULL DEFAULT '0.30000',
+  `rotation` decimal(6,2) NOT NULL DEFAULT '0.00',
+  `z_index` int NOT NULL DEFAULT '0',
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`id`),
+  KEY `idx_dcle_item_version_order` (`library_item_id`,`snapshot_version`,`z_index`,`id`),
+  KEY `idx_dcle_photo_asset` (`library_item_id`,`photo_asset_id`),
+  CONSTRAINT `fk_dcle_library_item` FOREIGN KEY (`library_item_id`) REFERENCES `diary_cover_library_items` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_dcle_photo_asset` FOREIGN KEY (`library_item_id`, `photo_asset_id`) REFERENCES `diary_cover_library_photo_assets` (`library_item_id`, `id`) ON DELETE RESTRICT,
+  CONSTRAINT `chk_dcle_payload` CHECK ((((`element_type` = _utf8mb4'PHOTO') and (`text_content` is null) and (`image_url` is null) and (`style_type` is null) and (`color_type` is null) and (`photo_style` is not null) and (`photo_style` in (_utf8mb4'FULL',_utf8mb4'POLAROID')) and (`text_font` is null) and (`text_color` is null) and (`photo_share_mode` is not null) and (((`photo_share_mode` = _utf8mb4'EXCLUDED') and (`photo_asset_id` is null)) or ((`photo_share_mode` = _utf8mb4'INCLUDED') and (`photo_asset_id` is not null)))) or ((`element_type` = _utf8mb4'STICKER') and (`image_url` is not null) and (`text_content` is null) and (`style_type` is null) and (`color_type` is null) and (`photo_style` is null) and (`text_font` is null) and (`text_color` is null) and (`photo_share_mode` is null) and (`photo_asset_id` is null)) or ((`element_type` = _utf8mb4'NOTE') and (`text_content` is not null) and (`image_url` is null) and (`style_type` is not null) and (`photo_style` is null) and (`text_font` is null) and (`text_color` is null) and (`photo_share_mode` is null) and (`photo_asset_id` is null)) or ((`element_type` = _utf8mb4'TEXT') and (`text_content` is not null) and (`image_url` is null) and (`style_type` is null) and (`color_type` is null) and (`photo_style` is null) and (`photo_share_mode` is null) and (`photo_asset_id` is null)))),
+  CONSTRAINT `chk_dcle_position` CHECK (((`position_x` between -(0.5) and 1.5) and (`position_y` between -(0.5) and 1.5))),
+  CONSTRAINT `chk_dcle_rotation` CHECK ((`rotation` between -(360) and 360)),
+  CONSTRAINT `chk_dcle_size` CHECK (((`width` > 0) and (`width` <= 1) and (`height` > 0) and (`height` <= 1))),
+  CONSTRAINT `chk_dcle_snapshot_version` CHECK ((`snapshot_version` >= 1)),
+  CONSTRAINT `chk_dcle_type` CHECK ((`element_type` in (_utf8mb4'PHOTO',_utf8mb4'STICKER',_utf8mb4'NOTE',_utf8mb4'TEXT'))),
+  CONSTRAINT `chk_dcle_z_index` CHECK ((`z_index` >= 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `diary_cover_library_items` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `creator_user_id` bigint DEFAULT NULL,
+  `creator_display_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `source_cover_design_id` bigint DEFAULT NULL,
+  `title` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `base_cover_style` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'DEFAULT',
+  `background_color` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'PUBLISHED',
+  `download_count` bigint unsigned NOT NULL DEFAULT '0',
+  `snapshot_version` int unsigned NOT NULL DEFAULT '1',
+  `published_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `withdrawn_at` timestamp(6) NULL DEFAULT NULL,
+  `deleted_at` timestamp(6) NULL DEFAULT NULL,
+  `blocked_at` timestamp(6) NULL DEFAULT NULL,
+  `blocked_reason` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`id`),
+  KEY `idx_dcli_latest` (`status`,`published_at` DESC,`id` DESC),
+  KEY `idx_dcli_popular` (`status`,`download_count` DESC,`published_at` DESC,`id` DESC),
+  KEY `idx_dcli_creator` (`creator_user_id`,`status`,`updated_at` DESC,`id` DESC),
+  KEY `idx_dcli_source_design` (`source_cover_design_id`),
+  CONSTRAINT `fk_dcli_creator_user` FOREIGN KEY (`creator_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_dcli_source_design` FOREIGN KEY (`source_cover_design_id`) REFERENCES `diary_cover_designs` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `chk_dcli_creator_display_name` CHECK ((char_length(trim(`creator_display_name`)) > 0)),
+  CONSTRAINT `chk_dcli_snapshot_version` CHECK ((`snapshot_version` >= 1)),
+  CONSTRAINT `chk_dcli_status` CHECK ((`status` in (_utf8mb4'PUBLISHED',_utf8mb4'WITHDRAWN',_utf8mb4'DELETED',_utf8mb4'BLOCKED')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `diary_cover_library_photo_assets` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `library_item_id` bigint NOT NULL,
+  `original_uploader_user_id` bigint DEFAULT NULL,
+  `original_uploader_display_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `snapshot_version` int unsigned NOT NULL DEFAULT '1',
+  `storage_key` varchar(500) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `content_type` varchar(100) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL,
+  `file_size` bigint unsigned NOT NULL,
+  `status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'ACTIVE',
+  `rights_confirmed_at` timestamp(6) NOT NULL,
+  `rights_terms_version` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `blocked_at` timestamp(6) NULL DEFAULT NULL,
+  `blocked_reason` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `retired_at` timestamp(6) NULL DEFAULT NULL,
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_dclpa_storage_key` (`storage_key`),
+  UNIQUE KEY `uq_dclpa_item_asset` (`library_item_id`,`id`),
+  KEY `idx_dclpa_item_version` (`library_item_id`,`snapshot_version`,`id`),
+  KEY `idx_dclpa_uploader` (`original_uploader_user_id`,`created_at`,`id`),
+  CONSTRAINT `fk_dclpa_library_item` FOREIGN KEY (`library_item_id`) REFERENCES `diary_cover_library_items` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_dclpa_uploader` FOREIGN KEY (`original_uploader_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `chk_dclpa_file_size` CHECK ((`file_size` > 0)),
+  CONSTRAINT `chk_dclpa_rights_terms_version` CHECK ((char_length(trim(`rights_terms_version`)) > 0)),
+  CONSTRAINT `chk_dclpa_snapshot_version` CHECK ((`snapshot_version` >= 1)),
+  CONSTRAINT `chk_dclpa_status` CHECK ((`status` in (_utf8mb4'ACTIVE',_utf8mb4'BLOCKED'))),
+  CONSTRAINT `chk_dclpa_uploader_display_name` CHECK ((char_length(trim(`original_uploader_display_name`)) > 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `diary_covers` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `diary_id` bigint NOT NULL,
+  `base_cover_style` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'DEFAULT',
+  `background_color` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_diary_covers_diary` (`diary_id`),
+  CONSTRAINT `fk_diary_covers_diary` FOREIGN KEY (`diary_id`) REFERENCES `diaries` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `diary_elements` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `page_id` bigint NOT NULL,
+  `element_type` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `text_content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `image_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `style_type` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `color_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `photo_style` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `text_font` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `text_color` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `position_x` decimal(6,5) NOT NULL DEFAULT '0.00000',
+  `position_y` decimal(6,5) NOT NULL DEFAULT '0.00000',
+  `width` decimal(6,5) NOT NULL DEFAULT '0.30000',
+  `height` decimal(6,5) NOT NULL DEFAULT '0.30000',
+  `rotation` decimal(6,2) NOT NULL DEFAULT '0.00',
+  `z_index` int NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_diary_elements_page` (`page_id`,`z_index`,`id`),
+  CONSTRAINT `fk_diary_elements_page` FOREIGN KEY (`page_id`) REFERENCES `diary_pages` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_diary_elements_payload` CHECK ((((`element_type` = _utf8mb4'TEXT') and (`text_content` is not null) and (`image_url` is null) and (`style_type` is null)) or ((`element_type` in (_utf8mb4'PHOTO',_utf8mb4'STICKER')) and (`image_url` is not null) and (`text_content` is null) and (`style_type` is null)) or ((`element_type` = _utf8mb4'NOTE') and (`text_content` is not null) and (`image_url` is null) and (`style_type` is not null)))),
+  CONSTRAINT `chk_diary_elements_position` CHECK (((`position_x` between -(0.5) and 1.5) and (`position_y` between -(0.5) and 1.5))),
+  CONSTRAINT `chk_diary_elements_rotation` CHECK ((`rotation` between -(360) and 360)),
+  CONSTRAINT `chk_diary_elements_size` CHECK (((`width` > 0) and (`width` <= 1) and (`height` > 0) and (`height` <= 1))),
+  CONSTRAINT `chk_diary_elements_type` CHECK ((`element_type` in (_utf8mb4'TEXT',_utf8mb4'PHOTO',_utf8mb4'STICKER',_utf8mb4'NOTE'))),
+  CONSTRAINT `chk_diary_elements_z_index` CHECK ((`z_index` >= 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `diary_pages` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `diary_id` bigint NOT NULL,
+  `page_date` date NOT NULL,
+  `page_order` int NOT NULL,
+  `background_type` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'PLAIN',
+  `paper_color` varchar(7) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `page_header` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `page_header_font` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'DEFAULT',
+  `page_header_bold` tinyint(1) NOT NULL DEFAULT '0',
+  `content` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_diary_pages_order` (`diary_id`,`page_order`),
+  KEY `idx_diary_pages_date` (`diary_id`,`page_date`,`page_order`),
+  CONSTRAINT `fk_diary_pages_diary` FOREIGN KEY (`diary_id`) REFERENCES `diaries` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_diary_pages_order` CHECK ((`page_order` >= 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `google_translation_daily_usage` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `usage_date` date NOT NULL,
+  `subject_type` varchar(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `user_id` bigint DEFAULT NULL,
+  `ip_hash` binary(32) DEFAULT NULL,
+  `used_characters` bigint unsigned NOT NULL DEFAULT '0',
+  `provider_calls` bigint unsigned NOT NULL DEFAULT '0',
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_google_translation_daily_user` (`usage_date`,`subject_type`,`user_id`),
+  UNIQUE KEY `uq_google_translation_daily_ip` (`usage_date`,`subject_type`,`ip_hash`),
+  KEY `idx_google_translation_daily_user` (`user_id`),
+  CONSTRAINT `fk_google_translation_daily_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_google_translation_daily_subject` CHECK ((((`subject_type` = _utf8mb4'USER') and (`user_id` is not null) and (`ip_hash` is null)) or ((`subject_type` = _utf8mb4'IP') and (`user_id` is null) and (`ip_hash` is not null)))),
+  CONSTRAINT `chk_google_translation_daily_subject_type` CHECK ((`subject_type` in (_utf8mb4'USER',_utf8mb4'IP')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `inquiries` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `subject` varchar(255) NOT NULL,
+  `content` text NOT NULL,
+  `status` varchar(50) NOT NULL DEFAULT 'PENDING',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `user_id` bigint NOT NULL,
+  `inquiry_type` varchar(30) NOT NULL DEFAULT 'OTHER',
+  PRIMARY KEY (`id`),
+  KEY `fk_inquiry_users1_idx` (`user_id`),
+  KEY `idx_inquiries_user_created` (`user_id`,`created_at`,`id`),
+  KEY `idx_inquiries_status_created` (`status`,`created_at`,`id`),
+  CONSTRAINT `fk_inquiries_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `inquiry_answers` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `content` text NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `inquiry_id` bigint NOT NULL,
+  `user_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_inquiry_answers_inquiry_id` (`inquiry_id`),
+  KEY `fk_inquiry_answer_inquiry1_idx` (`inquiry_id`),
+  KEY `fk_inquiry_answer_users1_idx` (`user_id`),
+  CONSTRAINT `fk_inquiryanswers_inquiry` FOREIGN KEY (`inquiry_id`) REFERENCES `inquiries` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_inquiryanswers_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `policy_versions` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `policy_type` varchar(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `version` varchar(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `requires_consent` tinyint(1) NOT NULL DEFAULT '1',
+  `is_required` tinyint(1) NOT NULL DEFAULT '0',
+  `requires_reconsent` tinyint(1) NOT NULL DEFAULT '0',
+  `effective_at` datetime(6) NOT NULL,
+  `published_at` datetime(6) DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT '0',
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_policy_version` (`policy_type`,`version`),
+  KEY `idx_policy_active` (`policy_type`,`is_active`,`effective_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `post_comment_likes` (
+  `user_id` bigint NOT NULL,
+  `comment_id` bigint NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`,`comment_id`),
+  KEY `fk_post_comment_likes_comment` (`comment_id`),
+  CONSTRAINT `fk_post_comment_likes_comment` FOREIGN KEY (`comment_id`) REFERENCES `post_comments` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_post_comment_likes_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `post_comments` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `source_language` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'und',
+  `post_id` bigint NOT NULL,
+  `user_id` bigint NOT NULL,
+  `parent_comment_id` bigint DEFAULT NULL,
+  `reply_to_comment_id` bigint DEFAULT NULL,
+  `likes` int NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `deleted` tinyint DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `fk_post_comment_user_post1_idx` (`post_id`),
+  KEY `fk_post_comment_users1_idx` (`user_id`),
+  KEY `fk_comment_parent_idx` (`parent_comment_id`),
+  KEY `idx_post_comments_reply_to` (`reply_to_comment_id`),
+  CONSTRAINT `fk_postcomments_post` FOREIGN KEY (`post_id`) REFERENCES `user_posts` (`id`),
+  CONSTRAINT `fk_postcomments_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `social_accounts` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `provider` varchar(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `provider_user_id` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `provider_email` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `provider_email_verified` tinyint(1) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_social_accounts_provider_user` (`provider`,`provider_user_id`),
+  UNIQUE KEY `uq_social_accounts_user_provider` (`user_id`,`provider`),
+  CONSTRAINT `fk_social_accounts_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_social_accounts_provider` CHECK ((`provider` in (_utf8mb4'GOOGLE',_utf8mb4'KAKAO',_utf8mb4'NAVER')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `user_policy_consents` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `policy_version_id` bigint NOT NULL,
+  `agreed` tinyint(1) NOT NULL,
+  `locale` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `consent_source` varchar(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `created_at` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`id`),
+  KEY `idx_user_policy_consent_user` (`user_id`,`policy_version_id`,`created_at`),
+  KEY `idx_user_policy_consent_version` (`policy_version_id`,`created_at`),
+  CONSTRAINT `fk_user_policy_consent_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_user_policy_consent_version` FOREIGN KEY (`policy_version_id`) REFERENCES `policy_versions` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `chk_user_policy_consent_locale` CHECK ((`locale` in (_utf8mb4'ko',_utf8mb4'en',_utf8mb4'ja',_utf8mb4'zh-CN',_utf8mb4'zh-TW'))),
+  CONSTRAINT `chk_user_policy_consent_source` CHECK ((`consent_source` in (_utf8mb4'SIGNUP',_utf8mb4'SOCIAL_SIGNUP',_utf8mb4'MYPAGE',_utf8mb4'RECONSENT')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `user_posts` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `title_source_language` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'und',
+  `content` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `content_source_language` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'und',
+  `post_type` varchar(20) CHARACTER SET utf8mb3 NOT NULL,
+  `views` int NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `deleted` tinyint DEFAULT '0',
+  `user_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_user_post_users1_idx` (`user_id`),
+  CONSTRAINT `fk_userposts_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `full_name` varchar(50) DEFAULT NULL,
+  `user_phone` varchar(20) DEFAULT NULL,
+  `user_birth` date DEFAULT NULL,
+  `user_email` varchar(100) DEFAULT NULL,
+  `user_password` varchar(255) DEFAULT NULL,
+  `nickname` varchar(50) NOT NULL,
+  `user_role` varchar(50) NOT NULL,
+  `verification_token` varchar(255) DEFAULT NULL,
+  `verification_token_exp` datetime DEFAULT NULL,
+  `verification_requested_at` datetime DEFAULT NULL,
+  `email_verification_purpose` varchar(30) DEFAULT NULL,
+  `profile_image` varchar(255) DEFAULT NULL,
+  `status` enum('INACTIVE','ACTIVE','SUSPENDED','DEACTIVATED','RESTRICTED','WITHDRAWAL_PENDING') NOT NULL DEFAULT 'INACTIVE',
+  `last_login` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `withdrawal_requested_at` datetime(6) DEFAULT NULL,
+  `purge_scheduled_at` datetime(6) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `reset_token` varchar(255) DEFAULT NULL,
+  `reset_token_exp` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `nickname_UNIQUE` (`nickname`),
+  UNIQUE KEY `user_email_UNIQUE` (`user_email`),
+  UNIQUE KEY `verification_token_UNIQUE` (`verification_token`),
+  KEY `idx_users_withdrawal_purge` (`status`,`purge_scheduled_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+-- Final shape after V20261030_001/003, V20261102_004/005 and V20261106_001, without the analysis columns.
+CREATE TABLE `destination_comment_images` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `comment_id` bigint NOT NULL,
+  `image_url` varchar(255) NOT NULL,
+  `display_order` int NOT NULL DEFAULT '1',
+  `created_at` timestamp(6) NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `gallery_status` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'NONE',
+  `gallery_consent_at` datetime(6) DEFAULT NULL,
+  `gallery_consent_version` varchar(40) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `gallery_consent_withdrawn_at` datetime DEFAULT NULL,
+  `reviewed_by` bigint DEFAULT NULL,
+  `reviewed_at` datetime DEFAULT NULL,
+  `review_reason` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `gallery_priority` int DEFAULT NULL,
+  `gallery_consent_id` bigint DEFAULT NULL,
+  `gallery_license_policy_id` bigint DEFAULT NULL,
+  `gallery_license_accepted_at` datetime(6) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_destination_comment_images_order` (`comment_id`,`display_order`),
+  KEY `idx_destination_comment_images_comment` (`comment_id`),
+  KEY `idx_destination_comment_image_gallery_queue` (`gallery_status`,`created_at`,`id`),
+  CONSTRAINT `fk_destination_comment_images_comment` FOREIGN KEY (`comment_id`) REFERENCES `destination_comments` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_destination_comment_image_reviewer` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_destination_comment_image_consent` FOREIGN KEY (`gallery_consent_id`) REFERENCES `user_policy_consents` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_destination_comment_image_license_policy` FOREIGN KEY (`gallery_license_policy_id`) REFERENCES `policy_versions` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `chk_destination_comment_images_order` CHECK ((`display_order` between 1 and 5)),
+  CONSTRAINT `chk_destination_comment_image_gallery_status` CHECK (gallery_status IN ('NONE','PENDING','APPROVED','REJECTED','REVOKED')),
+  CONSTRAINT `chk_destination_comment_image_license_pair` CHECK ((gallery_license_policy_id IS NULL AND gallery_license_accepted_at IS NULL)
+      OR (gallery_license_policy_id IS NOT NULL AND gallery_license_accepted_at IS NOT NULL
+          AND gallery_consent_at IS NULL AND gallery_consent_version IS NULL)),
+  CONSTRAINT `chk_destination_comment_image_gallery_consent` CHECK (gallery_status NOT IN ('PENDING','APPROVED')
+      OR (gallery_consent_at IS NOT NULL AND gallery_consent_version IS NOT NULL AND gallery_consent_withdrawn_at IS NULL)
+      OR (gallery_license_policy_id IS NOT NULL AND gallery_license_accepted_at IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+-- V20261022_001, V20261030_004 and V20261102_003.
+ALTER TABLE destinations
+    ADD COLUMN is_public TINYINT(1) NOT NULL DEFAULT 1,
+    ADD CONSTRAINT chk_destinations_is_public CHECK (is_public IN (0, 1));
+ALTER TABLE destination_comments
+    ADD COLUMN rating TINYINT UNSIGNED NULL DEFAULT NULL,
+    ADD CONSTRAINT chk_destination_comment_rating CHECK (rating IS NULL OR rating BETWEEN 1 AND 5),
+    ADD CONSTRAINT chk_destination_comment_reply_rating CHECK (parent_comment_id IS NULL OR rating IS NULL),
+    ADD INDEX idx_destination_comment_user_review (user_id, destination_id, parent_comment_id, rating);
+ALTER TABLE policy_versions
+    ADD COLUMN consent_basis_version_id BIGINT NULL,
+    ADD CONSTRAINT fk_policy_consent_basis
+        FOREIGN KEY (consent_basis_version_id) REFERENCES policy_versions (id) ON DELETE RESTRICT;
+ALTER TABLE user_policy_consents
+    ADD COLUMN decision_action VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    ADD CONSTRAINT chk_policy_consent_decision_action
+        CHECK (decision_action IS NULL OR (decision_action = 'AGREE' AND agreed = 1)
+            OR (decision_action IN ('DECLINE', 'WITHDRAW') AND agreed = 0)),
+    ADD INDEX idx_user_policy_consent_latest (user_id, policy_version_id, id);
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- Single control row. NULL means no injected failure.
+CREATE TABLE x3_fixture_fault (
+    id INT PRIMARY KEY,
+    fault VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin,
+    target BIGINT
+) ENGINE=InnoDB;
+INSERT INTO x3_fixture_fault (id) VALUES (1);
+
+INSERT INTO users (id, nickname, user_role, status) VALUES (1, 'FixtureAdmin', 'ADMIN', 'ACTIVE');
+INSERT INTO country_categories (id, region_name) VALUES (1, 'Fixture region');
+INSERT INTO destinations (id, season, user_id, region_id) VALUES (1, 'ALL_SEASONS', 1, 1);
+INSERT INTO policy_versions (id, policy_type, version, requires_consent, effective_at, is_active) VALUES
+    (1, 'TERMS', 'terms-v1', 1, '2024-01-01', 1),
+    (40, 'REVIEW_GALLERY', 'gallery-v2', 1, '2024-01-01', 1),
+    (50, 'PHOTO_UPLOAD_NOTICE', 'upload-v2', 0, '2024-01-01', 1);
+
+-- One failure per purge statement that writes. The target is the member, except REVOKE (photo) and COUNTER (comment).
+DELIMITER $$
+CREATE TRIGGER x3_revoke BEFORE UPDATE ON destination_comment_images FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'REVOKE' AND target = OLD.id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_REVOKE';
+    END IF;
+END$$
+CREATE TRIGGER x3_job BEFORE INSERT ON account_purge_jobs FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'JOB' AND target = NEW.user_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_JOB';
+    END IF;
+END$$
+CREATE TRIGGER x3_task BEFORE INSERT ON account_purge_tasks FOR EACH ROW
+BEGIN
+    IF NEW.task_type = 'SOCIAL_UNLINK' AND EXISTS (SELECT 1 FROM x3_fixture_fault f
+        JOIN account_purge_jobs j ON j.user_id = f.target
+        WHERE f.id = 1 AND f.fault = 'TASK' AND j.id = NEW.purge_job_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_TASK';
+    END IF;
+END$$
+CREATE TRIGGER x3_counter BEFORE UPDATE ON destination_comments FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'COUNTER' AND target = OLD.id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_COUNTER';
+    END IF;
+END$$
+CREATE TRIGGER x3_comment_like BEFORE DELETE ON comment_likes FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'COMMENT_LIKE' AND target = OLD.user_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_COMMENT_LIKE';
+    END IF;
+END$$
+CREATE TRIGGER x3_post_like BEFORE DELETE ON post_comment_likes FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'POST_LIKE' AND target = OLD.user_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_POST_LIKE';
+    END IF;
+END$$
+CREATE TRIGGER x3_course_like BEFORE DELETE ON course_comment_likes FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'COURSE_LIKE' AND target = OLD.user_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_COURSE_LIKE';
+    END IF;
+END$$
+CREATE TRIGGER x3_bookmark BEFORE DELETE ON bookmarks FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'BOOKMARK' AND target = OLD.user_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_BOOKMARK';
+    END IF;
+END$$
+CREATE TRIGGER x3_diary BEFORE DELETE ON diaries FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'DIARY' AND target = OLD.user_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_DIARY';
+    END IF;
+END$$
+CREATE TRIGGER x3_design BEFORE DELETE ON diary_cover_designs FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'DESIGN' AND target = OLD.user_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_DESIGN';
+    END IF;
+END$$
+CREATE TRIGGER x3_token BEFORE DELETE ON account_recovery_tokens FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'TOKEN' AND target = OLD.user_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_TOKEN';
+    END IF;
+END$$
+CREATE TRIGGER x3_usage BEFORE DELETE ON google_translation_daily_usage FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'USAGE' AND target = OLD.user_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_USAGE';
+    END IF;
+END$$
+CREATE TRIGGER x3_social BEFORE DELETE ON social_accounts FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'SOCIAL' AND target = OLD.user_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_SOCIAL';
+    END IF;
+END$$
+CREATE TRIGGER x3_member BEFORE UPDATE ON users FOR EACH ROW
+BEGIN
+    IF NEW.status = 'DEACTIVATED' AND EXISTS (
+        SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'MEMBER' AND target = OLD.id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_MEMBER';
+    END IF;
+END$$
+CREATE TRIGGER x3_job_done BEFORE UPDATE ON account_purge_jobs FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault WHERE id = 1 AND fault = 'JOB_DONE' AND target = OLD.user_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'X3_JOB_DONE';
+    END IF;
+END$$
+-- Not an error: moves the member out of the purge condition inside the same transaction, so that the
+-- final conditional update matches no row and the application itself must roll everything back.
+CREATE TRIGGER x3_not_due AFTER INSERT ON account_purge_tasks FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM x3_fixture_fault f JOIN account_purge_jobs j ON j.user_id = f.target
+        WHERE f.id = 1 AND f.fault = 'NOT_DUE' AND j.id = NEW.purge_job_id) THEN
+        UPDATE users u JOIN account_purge_jobs j ON j.user_id = u.id
+        SET u.purge_scheduled_at = '2099-01-01' WHERE j.id = NEW.purge_job_id;
+    END IF;
+END$$
+DELIMITER ;
+GRANT SELECT ON performance_schema.data_lock_waits TO 'tripbora_x3_runner'@'%';
+GRANT SELECT ON performance_schema.threads TO 'tripbora_x3_runner'@'%';

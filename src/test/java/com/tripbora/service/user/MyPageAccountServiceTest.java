@@ -5,10 +5,6 @@ import com.tripbora.dto.PasswordChangeForm;
 import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
-import com.tripbora.repository.bookmark.BookmarkMapper;
-import com.tripbora.repository.comment.CommentLikeMapper;
-import com.tripbora.repository.course.CourseCommentMapper;
-import com.tripbora.repository.post.PostCommentMapper;
 import com.tripbora.repository.user.SocialAccountMapper;
 import com.tripbora.repository.user.UserMapper;
 import org.springframework.aop.framework.ProxyFactory;
@@ -43,10 +39,6 @@ import static org.mockito.Mockito.when;
 class MyPageAccountServiceTest {
 
     @Mock private UserMapper userMapper;
-    @Mock private BookmarkMapper bookmarkMapper;
-    @Mock private CommentLikeMapper commentLikeMapper;
-    @Mock private PostCommentMapper postCommentMapper;
-    @Mock private CourseCommentMapper courseCommentMapper;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private SocialAccountMapper socialAccountMapper;
 
@@ -54,12 +46,10 @@ class MyPageAccountServiceTest {
 
     @BeforeEach
     void setUp() {
-        // 익명화/흔적 정리는 관리자 강제탈퇴와 공용하는 실제 컴포넌트를 그대로 사용한다.
         // 유예 기한을 그대로 확인하려고 시계를 고정한다.
         service = new MyPageAccountService(
                 userMapper,
-                new AccountAnonymizationService(bookmarkMapper, commentLikeMapper,
-                        postCommentMapper, courseCommentMapper),
+                new AccountAnonymizationService(),
                 passwordEncoder,
                 socialAccountMapper,
                 messages(),
@@ -177,8 +167,7 @@ class MyPageAccountServiceTest {
         verify(userMapper, never()).requestWithdrawal(
                 org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
-        verifyNoInteractions(passwordEncoder, bookmarkMapper, commentLikeMapper,
-                postCommentMapper, courseCommentMapper);
+        verifyNoInteractions(passwordEncoder);
         verify(userMapper, never()).deactivateAccount(
                 org.mockito.ArgumentMatchers.anyLong(), anyString(), anyString(),
                 org.mockito.ArgumentMatchers.any());
@@ -227,8 +216,26 @@ class MyPageAccountServiceTest {
                 .isInstanceOf(AccountValidationException.class)
                 .hasMessage("관리자 계정은 마이페이지에서 탈퇴할 수 없습니다.");
 
-        verifyNoInteractions(passwordEncoder, bookmarkMapper, commentLikeMapper,
-                postCommentMapper, courseCommentMapper);
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    /**
+     * 탈퇴 신청은 유예 일정만 기록한다. 좋아요·북마크·일기 등을 정리하는 구현에
+     * 직접으로도 익명화 서비스를 거쳐서도 닿을 수 없어야 한다.
+     */
+    @Test
+    void withdrawalRequestCannotReachAnyCleanupOfMemberData() {
+        assertThat(instanceFieldTypes(MyPageAccountService.class)).containsExactlyInAnyOrder(
+                UserMapper.class, AccountAnonymizationService.class, PasswordEncoder.class,
+                SocialAccountMapper.class, org.springframework.context.MessageSource.class,
+                java.time.Clock.class);
+        assertThat(instanceFieldTypes(AccountAnonymizationService.class)).isEmpty();
+    }
+
+    private static java.util.List<Class<?>> instanceFieldTypes(Class<?> type) {
+        return java.util.Arrays.stream(type.getDeclaredFields())
+                .filter(field -> !java.lang.reflect.Modifier.isStatic(field.getModifiers()))
+                .<Class<?>>map(java.lang.reflect.Field::getType).toList();
     }
 
     @Test
@@ -253,8 +260,6 @@ class MyPageAccountServiceTest {
         verify(userMapper, never()).deactivateAccount(
                 org.mockito.ArgumentMatchers.anyLong(), anyString(), anyString(),
                 org.mockito.ArgumentMatchers.any());
-        verifyNoInteractions(bookmarkMapper, commentLikeMapper,
-                postCommentMapper, courseCommentMapper);
         verify(socialAccountMapper, never()).deleteAllByUserId(
                 org.mockito.ArgumentMatchers.anyLong());
         verify(socialAccountMapper, never()).deleteAllByUserId(7L);
@@ -293,8 +298,6 @@ class MyPageAccountServiceTest {
         verify(userMapper, never()).deactivateAccount(
                 org.mockito.ArgumentMatchers.anyLong(), anyString(), anyString(),
                 org.mockito.ArgumentMatchers.any());
-        verifyNoInteractions(bookmarkMapper, commentLikeMapper,
-                postCommentMapper, courseCommentMapper);
     }
 
     @Test

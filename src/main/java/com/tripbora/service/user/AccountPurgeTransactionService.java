@@ -1,5 +1,7 @@
 package com.tripbora.service.user;
 
+import com.tripbora.community.contract.MemberCommunityCleanup;
+import com.tripbora.diary.contract.MemberDiaryCleanup;
 import com.tripbora.model.AccountPurgeJob;
 import com.tripbora.model.AccountPurgeJobStatus;
 import com.tripbora.model.AccountPurgeTask;
@@ -7,13 +9,11 @@ import com.tripbora.model.SocialAccount;
 import com.tripbora.model.SocialProvider;
 import com.tripbora.model.User;
 import com.tripbora.model.UserStatus;
-import com.tripbora.repository.diary.DiaryCoverDesignMapper;
-import com.tripbora.repository.diary.DiaryMapper;
-import com.tripbora.repository.translation.GoogleTranslationDailyUsageMapper;
 import com.tripbora.repository.user.AccountPurgeMapper;
 import com.tripbora.repository.user.AccountRecoveryTokenMapper;
 import com.tripbora.repository.user.SocialAccountMapper;
 import com.tripbora.repository.user.UserMapper;
+import com.tripbora.service.translation.GoogleTranslationDailyUsageService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +34,9 @@ import java.util.Set;
  * 중간에 어디서 실패하든 job/task 생성과 삭제가 함께 롤백되므로, 그 회원은 여전히
  * WITHDRAWAL_PENDING 으로 남아 다음 배치에서 다시 선택된다.
  *
+ * <p>커뮤니티·일기·번역 데이터는 각 도메인이 자기 SQL 로 정리하고, 이 서비스는 순서와
+ * 트랜잭션, 회원 행과 파기 작업만 책임진다. 위임한 명령은 이 트랜잭션 밖에서 실행되지 않는다.
+ *
  * <p>파일 삭제와 provider unlink 는 여기서 실행하지 않는다. task 로 기록만 한다.
  */
 @Service
@@ -48,10 +51,10 @@ public class AccountPurgeTransactionService {
     private final UserMapper userMapper;
     private final AccountPurgeMapper accountPurgeMapper;
     private final AccountAnonymizationService accountAnonymizationService;
-    private final DiaryMapper diaryMapper;
-    private final DiaryCoverDesignMapper diaryCoverDesignMapper;
+    private final MemberCommunityCleanup memberCommunityCleanup;
+    private final MemberDiaryCleanup memberDiaryCleanup;
     private final AccountRecoveryTokenMapper accountRecoveryTokenMapper;
-    private final GoogleTranslationDailyUsageMapper googleTranslationDailyUsageMapper;
+    private final GoogleTranslationDailyUsageService googleTranslationDailyUsageService;
     private final SocialAccountMapper socialAccountMapper;
 
     /**
@@ -88,7 +91,7 @@ public class AccountPurgeTransactionService {
         }
 
         // 사진 관리도 같은 users 행을 먼저 잠그므로 심사·재동의와 최종 탈퇴가 직렬화된다.
-        accountPurgeMapper.revokeReviewImageConsents(userId);
+        memberCommunityCleanup.revokeReviewImages(userId);
 
         AccountPurgeJob job = openJob(userId);
 
@@ -98,11 +101,10 @@ public class AccountPurgeTransactionService {
         int taskCount = fileTasks + unlinkTasks;
 
         // 2) 개인 데이터 삭제. 공개 콘텐츠와 운영 기록은 건드리지 않는다.
-        accountAnonymizationService.clearPersonalTraces(userId);
-        diaryMapper.deleteAllByUserId(userId);
-        diaryCoverDesignMapper.deleteAllByUserId(userId);
+        memberCommunityCleanup.deletePersonalActivity(userId);
+        memberDiaryCleanup.deleteAll(userId);
         accountRecoveryTokenMapper.deleteAllByUserId(userId);
-        googleTranslationDailyUsageMapper.deleteAllByUserId(userId);
+        googleTranslationDailyUsageService.deleteMemberUsage(userId);
         socialAccountMapper.deleteAllByUserId(userId);
 
         // 3) 회원 익명화. WHERE 가 파기 대상 조건을 다시 확인하므로 0 이면 중단한다.
@@ -157,8 +159,7 @@ public class AccountPurgeTransactionService {
     private int recordFileDeleteTasks(Long purgeJobId, Long userId, String profileImage) {
         List<String> candidates = new ArrayList<>();
         candidates.add(profileImage);
-        candidates.addAll(accountPurgeMapper.findDiaryImageUrlsByUserId(userId));
-        candidates.addAll(accountPurgeMapper.findCoverDesignImageUrlsByUserId(userId));
+        candidates.addAll(memberDiaryCleanup.findUploadedImageUrls(userId));
 
         // 같은 파일이 여러 번 참조돼도 job 안에서는 한 번만 남긴다.
         Set<String> deletable = new LinkedHashSet<>();

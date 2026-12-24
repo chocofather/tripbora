@@ -68,6 +68,14 @@ public interface DiaryMapper {
     int delete(@Param("diaryId") Long diaryId,
                @Param("userId") Long userId);
 
+    /**
+     * 최종 탈퇴 파기용. 다이어리가 쓰는 업로드 파일 경로로, 대표 이미지와 페이지 PHOTO 요소,
+     * 다이어리에 실제로 적용된 표지의 PHOTO 요소를 함께 준다.
+     * STICKER/NOTE/TEXT 는 업로드 파일이 아니므로 여기에 들어오지 않는다.
+     * 라이브러리 공유 사진은 회원 파일이 아니라 공유 자산이므로 들어오지 않는다.
+     */
+    List<String> findDiaryImageUrlsByUserId(@Param("userId") Long userId);
+
     /** 최종 탈퇴 파기용. 페이지와 요소는 FK ON DELETE CASCADE 로 함께 지워진다. */
     int deleteAllByUserId(@Param("userId") Long userId);
 }

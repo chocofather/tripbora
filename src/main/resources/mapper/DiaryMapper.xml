@@ -164,6 +164,36 @@
           AND user_id = #{userId}
     </delete>
 
+    <!--
+      최종 탈퇴 파기용. 다이어리 대표 이미지와 페이지 PHOTO 요소의 업로드 경로.
+      STICKER 는 /images/diary/stickers/... 정적 리소스를 가리키므로 element_type 으로 먼저 거른다.
+      허용 경로 최종 판정은 저장 직전 애플리케이션(AccountPurgeFileTargets)이 한 번 더 한다.
+    -->
+    <select id="findDiaryImageUrlsByUserId" resultType="string">
+        SELECT d.cover_image_url AS image_url
+        FROM diaries d
+        WHERE d.user_id = #{userId}
+          AND d.cover_image_url IS NOT NULL
+        UNION
+        SELECT e.image_url
+        FROM diary_elements e
+                 JOIN diary_pages p ON p.id = e.page_id
+                 JOIN diaries d ON d.id = p.diary_id
+        WHERE d.user_id = #{userId}
+          AND e.element_type = 'PHOTO'
+          AND e.image_url IS NOT NULL
+        UNION
+        -- 다이어리에 적용된 표지의 사진. 보관함 원본과 다른 복사본이라 따로 지워야 한다.
+        -- (라이브러리에서 받은 사진은 image_url 이 비어 있어 여기에 들어오지 않는다)
+        SELECT e.image_url
+        FROM diary_cover_elements e
+                 JOIN diary_covers c ON c.id = e.cover_id
+                 JOIN diaries d ON d.id = c.diary_id
+        WHERE d.user_id = #{userId}
+          AND e.element_type = 'PHOTO'
+          AND e.image_url IS NOT NULL
+    </select>
+
     <!-- 최종 탈퇴 파기용. diary_pages -> diary_elements 는 FK CASCADE 로 함께 지워진다. -->
     <delete id="deleteAllByUserId">
         DELETE FROM diaries

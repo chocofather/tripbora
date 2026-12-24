@@ -96,13 +96,12 @@ class AccountPurgeMapperContractTest {
     /** 스티커 등 업로드가 아닌 요소가 파일 삭제 후보로 섞이지 않게 한다. */
     @Test
     void onlyPhotoElementsAreCollectedAsFileDeleteCandidates() throws IOException {
-        String purgeXml = resource("mapper/AccountPurgeMapper.xml");
-
-        assertThat(statement(purgeXml, "select", "findDiaryImageUrlsByUserId"))
+        assertThat(statement(resource("mapper/DiaryMapper.xml"), "select", "findDiaryImageUrlsByUserId"))
                 .contains("e.element_type = 'PHOTO'")
                 .contains("d.cover_image_url")
                 .contains("user_id = #{userId}");
-        assertThat(statement(purgeXml, "select", "findCoverDesignImageUrlsByUserId"))
+        assertThat(statement(resource("mapper/DiaryCoverDesignMapper.xml"), "select",
+                "findCoverDesignImageUrlsByUserId"))
                 .contains("e.element_type = 'PHOTO'")
                 .contains("user_id = #{userId}");
     }

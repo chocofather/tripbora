@@ -1,0 +1,52 @@
+gradle.beforeProject { project ->
+    if (project == project.rootProject) {
+        def stage = project.hasProperty('d1Baseline') ? 'baseline' : 'candidate'
+        project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/phase06-d1/bundles/${stage}"))
+    }
+}
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def main = project.sourceSets.main
+    def baseline = project.hasProperty('d1Baseline')
+    if (baseline) {
+        // D1 착수 전 커밋 edc57ba4의 소스
+        main.java.setSrcDirs(['build/phase06-d1/baseline-source/src/main/java'])
+        main.resources.setSrcDirs(['build/phase06-d1/baseline-source/src/main/resources'])
+    }
+    def fixtureSource = project.layout.buildDirectory.dir('fixture-source')
+    def prepareSource = project.tasks.register('prepareD1FixtureSource', Sync) {
+        from(project.file('dev/refactor/d1/D1Verification.java')) {
+            if (baseline) {
+                filter { line ->
+                    line.replace('new CommunityActorLookup(session.getMapper(UserMapper.class))',
+                            'session.getMapper(UserMapper.class)')
+                }
+            }
+        }
+        filteringCharset = 'UTF-8'
+        into fixtureSource
+    }
+    def compileRunner = project.tasks.register('compileD1Verification', JavaCompile) {
+        source fixtureSource
+        classpath = main.runtimeClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('runner'))
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        dependsOn prepareSource, project.tasks.named('classes')
+    }
+    project.tasks.register('prepareD1Verification', Sync) {
+        dependsOn compileRunner
+        from(compileRunner.flatMap { it.destinationDirectory }) { into 'runner' }
+        from(main.output.classesDirs) { into 'app' }
+        from(main.resources) {
+            include 'mapper/UserMapper.xml', 'mapper/DiaryCoverDesignMapper.xml', 'mapper/DiaryCoverDesignElementMapper.xml',
+                    'mapper/DiaryCoverLibraryItemMapper.xml', 'mapper/DiaryCoverLibraryPhotoAssetMapper.xml',
+                    'mapper/DiaryCoverLibraryElementMapper.xml', 'mapper/DiaryCoverLibraryReportMapper.xml',
+                    'mapper/DiaryCoverLibraryModerationActionMapper.xml'
+            into 'app'
+        }
+        from(project.configurations.runtimeClasspath) { into 'lib' }
+        into project.layout.buildDirectory.dir('bundle')
+    }
+}

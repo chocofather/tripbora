@@ -398,8 +398,13 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] P1 최종 완료. 격리 MySQL 실행 `f0e7895a9b20`에서 변경 전후 6개 시나리오의 결과와 SQL 호출 순서가 일치했다. 가입 롤백, 동의 증명 보존, 이메일 토큰의 재발급·만료·활성화를 확인했고 `P1_COMPARE MATCH 6`, `P1_VERDICT PASS`, `P1_CLEANUP containers=0 networks=0`을 대조했다. [P1 통합 검증 결과](phase06-plan.adoc#phase06-p1-dev)
 - [x] P2에서 정책·약관 조회와 철회 증명을 policy에, 회원 잠금·사진 권한·사진 철회를 community에 귀속했다. 같은 57개 클래스의 자동 검증에서 562건 중 561건 통과와 기존 건너뜀 1건을 확인했고 모듈 경계 예외는 244건에서 239건으로 줄었다. [P2 구현 및 자동 검증](phase06-plan.adoc#phase06-p2)
 - [x] P2 최종 완료. 격리 MySQL 실행 `c7295d8cd405`에서 변경 전후 7개 시나리오의 결과, SQL 호출 순서, 쓰기 행 수, SQL 해시가 일치했다. 철회 범위와 롤백, 승인·업로드 경합, 파일 정합성을 확인했고 `P2_COMPARE MATCH 7`, `P2_VERDICT PASS`, `P2_CLEANUP containers=0 networks=0`을 대조했다. [P2 통합 검증 결과](phase06-plan.adoc#phase06-p2-result)
-- [ ] 심사 대기·반려·철회·숨김 리뷰 사진과 탈퇴 회원의 사진이 직접 URL로 열리는 보안 문제를 별도로 다룬다. P2에서 해소되지 않았으며 접근 정책과 착수 시점의 결정이 필요하다. [리뷰 사진 직접 URL 노출](phase06-plan.adoc#phase06-p2-direct-url)
-- [ ] D1은 선행 조건 P2·S1·S2를 충족했으나 부분 완료다. S5 잔여 18건 분류, S8 18건 대조, 표지 등록·심사의 격리 DEV 검증이 남아 있고 X3는 착수하지 않았다. [D1 선행 조건과 남은 검증](phase06-plan.adoc#phase06-d1-remaining)
+- [ ] 심사 대기·반려·철회·숨김 리뷰 사진과 탈퇴 회원의 사진이 직접 URL로 열리는 보안 문제를 별도로 다룬다. P2에서 해소되지 않았으며 Phase 09 보안 검토 항목으로 유지한다. 접근 정책 결정이 필요하다. [리뷰 사진 직접 URL 노출](phase06-plan.adoc#phase06-p2-direct-url)
+- [x] D1의 선행 조건 P2·S1·S2 충족을 확인하고 S5·S8의 기존 실패를 원인별로 분류했다. 일기 관련 테스트의 기존 실패 42건은 변경 전후가 같고 원장과 일치하며 신규 회귀는 0건이다. [S5·S8 분류](phase06-plan.adoc#phase06-d1-s5-s8)
+- [x] D1 최종 완료. 격리 MySQL 실행 `75f6df6551de`에서 변경 전후 10개 시나리오의 결과, SQL 호출 순서, 쓰기 행 수, SQL·데이터 해시가 일치했다. 등록·심사 실패 시 DB와 파일의 롤백, 관리자 동시 심사, 중복 신고를 확인했고 `D1_COMPARE MATCH 10`, `D1_VERDICT PASS`, `D1_CLEANUP containers=0 networks=0`을 대조했다. [D1 통합 검증 결과](phase06-plan.adoc#phase06-d1-result)
+- [ ] D1의 표지 등록·신고·심사 화면과 세션 만료, PIN 잠김, 비공개 사진 응답은 실제 브라우저에서 검증하지 않았다. Phase 08·10 통합 검증에서 확인한다. [D1 완료 근거와 이관](phase06-plan.adoc#phase06-d1-remaining)
+- [ ] 일기 관련 기존 실패 42건을 별도 테스트 정비 항목으로 다룬다. 자산 주소 해시, CRLF, 스키마 문서 문구 등 원인별로 정비하며 D1에서 기대값을 바꾸지 않았다. [테스트 정비 항목](phase06-plan.adoc#phase06-d1-s5-s8)
+- [ ] 이용제한(`RESTRICTED`) 관리자가 신고 심사와 복구를 계속할 수 있는 기존 접근 정책을 Phase 09 보안 검토 항목으로 유지한다. [이용제한 관리자의 접근 정책](phase06-plan.adoc#phase06-d1-restricted-admin)
+- [ ] X3는 선행 조건 D1·P3·R5·R8을 충족했으나 착수하지 않았다. 별도 승인 후 현재 소스에서 기준선을 다시 확보하고 시작한다. [X3 착수 조건](phase06-plan.adoc#phase06-x3-ready)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인

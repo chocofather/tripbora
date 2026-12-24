@@ -8,8 +8,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -240,6 +243,38 @@ public class DiaryPrivatePhotoStorage {
         return deleted;
     }
 
+    /**
+     * 최종 파기에서 사진 한 장을 지운다. {@link #delete(String)}와 달리 지우지 못한 파일을 예외로 알린다.
+     *
+     * <p>한쪽이 실패해도 다른 쪽은 지운다. 다시 부르면 이미 지운 쪽은 없는 것으로 보고 남은 쪽만 지운다.
+     * 예전 공개 사본은 {@link #LEGACY_READ_FALLBACK}을 끈 뒤에도 남아 있을 수 있어 항상 확인한다.
+     *
+     * @return 한 곳이라도 지웠으면 true, 두 곳 모두 파일이 없으면 false
+     * @throws IOException 한 곳이라도 지우지 못했거나, 사진 자리에 폴더·링크가 있거나, 경로가 루트를 벗어날 때
+     */
+    boolean deleteForPurge(String storageKey) throws IOException {
+        if (!isManagedKey(storageKey)) {
+            throw new IOException("개인 다이어리 사진 저장 키가 아닙니다.");
+        }
+        boolean deleted = false;
+        IOException failure = null;
+        for (Path root : List.of(privateRoot, legacyPublicRoot)) {
+            try {
+                deleted |= deleteOrFail(root, storageKey);
+            } catch (IOException exception) {
+                if (failure == null) {
+                    failure = exception;
+                } else {
+                    failure.addSuppressed(exception);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
+        return deleted;
+    }
+
     /** 이 저장소가 다루는 저장 키인지. (공용 스티커 같은 다른 경로를 걸러낼 때 쓴다) */
     public boolean isManagedKey(String storageKey) {
         return storageKey != null && MANAGED_STORAGE_KEY.matcher(storageKey).matches();
@@ -295,6 +330,40 @@ public class DiaryPrivatePhotoStorage {
         } catch (IOException exception) {
             // 정리 실패가 원래 요청을 깨뜨리지 않게 한다. 남은 파일은 다음 파기에서 다시 만난다.
             return false;
+        }
+    }
+
+    /** 파일이 없을 때만 false 다. 확인하지 못한 경우를 없는 것으로 보지 않는다. */
+    private boolean deleteOrFail(Path root, String storageKey) throws IOException {
+        Path target = root.resolve(relativeOf(storageKey)).normalize();
+        Path directory = target.getParent();
+        if (!target.startsWith(root)) {
+            throw new IOException("사진 경로가 저장소를 벗어났습니다.");
+        }
+        if (isAbsent(root) || isAbsent(directory)) {
+            return false;
+        }
+        Path realDirectory = directory.toRealPath();
+        if (!realDirectory.startsWith(root.toRealPath()) || !Files.isDirectory(realDirectory)) {
+            throw new IOException("사진 폴더가 저장소 안의 폴더가 아닙니다.");
+        }
+        Path realTarget = realDirectory.resolve(target.getFileName());
+        if (isAbsent(realTarget)) {
+            return false;
+        }
+        if (!Files.isRegularFile(realTarget, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("사진 자리에 일반 파일이 아닌 항목이 있습니다.");
+        }
+        return Files.deleteIfExists(realTarget);
+    }
+
+    /** 링크는 따라가지 않으므로 대상이 사라진 링크도 있는 것으로 본다. 권한 오류 등은 그대로 전달한다. */
+    private boolean isAbsent(Path path) throws IOException {
+        try {
+            Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            return false;
+        } catch (NoSuchFileException exception) {
+            return true;
         }
     }
 

@@ -42,8 +42,8 @@ public class ManagedUploadFileDeleter {
      */
     public DeletionOutcome delete(String imageUrl) throws IOException {
         if (diaryPrivatePhotoStorage.isManagedKey(imageUrl)) {
-            // private 저장소와 아직 옮기지 않은 예전 파일을 함께 본다.
-            return diaryPrivatePhotoStorage.delete(imageUrl)
+            // private 저장소와 아직 옮기지 않은 예전 파일을 함께 본다. 하나라도 남으면 예외로 알린다.
+            return diaryPrivatePhotoStorage.deleteForPurge(imageUrl)
                     ? DeletionOutcome.DELETED
                     : DeletionOutcome.ALREADY_ABSENT;
         }

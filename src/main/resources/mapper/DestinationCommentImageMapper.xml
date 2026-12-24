@@ -424,6 +424,15 @@
         WHERE id = #{imageId}
     </update>
 
+    <update id="revokeGalleryImages">
+        UPDATE destination_comment_images i
+        JOIN destination_comments c ON c.id = i.comment_id
+        SET i.gallery_status = 'REVOKED', i.gallery_consent_withdrawn_at = CURRENT_TIMESTAMP
+        WHERE c.user_id = #{userId}
+          AND i.gallery_license_policy_id IS NULL
+          AND i.gallery_status IN ('PENDING', 'APPROVED', 'REJECTED')
+    </update>
+
     <update id="review">
         UPDATE destination_comment_images
         SET gallery_status = #{status}, reviewed_by = #{adminId},

@@ -61,7 +61,7 @@ class ReviewPhotoUploadLicenseMapperTest {
         assertThat(sql).contains("WHEN i.gallery_license_policy_id IS NULL AND i.gallery_consent_withdrawn_at IS NOT NULL",
                 "WHEN i.gallery_license_policy_id IS NULL AND (i.gallery_consent_at IS NULL OR i.gallery_consent_version IS NULL)",
                 "WHEN i.gallery_license_policy_id IS NULL AND ( SELECT policy.id");
-        String withdrawal = Files.readString(Path.of("src/main/resources/mapper/UserPolicyConsentMapper.xml"));
+        String withdrawal = Files.readString(Path.of("src/main/resources/mapper/DestinationCommentImageMapper.xml"));
         assertThat(withdrawal.substring(withdrawal.indexOf("<update id=\"revokeGalleryImages\">"),
                 withdrawal.indexOf("</update>", withdrawal.indexOf("<update id=\"revokeGalleryImages\">"))))
                 .contains("AND i.gallery_license_policy_id IS NULL");

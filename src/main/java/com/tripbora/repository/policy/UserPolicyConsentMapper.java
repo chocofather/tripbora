@@ -40,8 +40,6 @@ public interface UserPolicyConsentMapper {
     UserPolicyConsent findLatestForUpdate(@Param("userId") Long userId,
                                          @Param("policyVersionId") Long policyVersionId);
 
-    int revokeGalleryImages(@Param("userId") Long userId);
-
     /**
      * 동의 결정 한 건 기록. 거절(agreed = false)도 결정이라 그대로 INSERT 한다.
      * 같은 정책을 다시 결정하면 새 행이 쌓인다. UPDATE/UPSERT 를 쓰지 않는다.

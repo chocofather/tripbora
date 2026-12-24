@@ -78,15 +78,6 @@
         ORDER BY c.id DESC LIMIT 1
     </select>
 
-    <update id="revokeGalleryImages">
-        UPDATE destination_comment_images i
-        JOIN destination_comments c ON c.id = i.comment_id
-        SET i.gallery_status = 'REVOKED', i.gallery_consent_withdrawn_at = CURRENT_TIMESTAMP
-        WHERE c.user_id = #{userId}
-          AND i.gallery_license_policy_id IS NULL
-          AND i.gallery_status IN ('PENDING', 'APPROVED', 'REJECTED')
-    </update>
-
     <!--
       동의/거절 결정 한 건. created_at 은 DB 기본값을 쓴다.
       기존 행을 찾아 고치지 않는다. 같은 정책을 다시 결정하면 새 행이 쌓이는 append-only 기록이다.

@@ -78,8 +78,13 @@ class UserPolicyConsentMapperContractTest {
         factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
         var document = factory.newDocumentBuilder().parse(new InputSource(new StringReader(consentXml())));
         var allowed = Map.of("insertConsent", "insert:user_policy_consents",
-                "deleteConsentsOfRetentionExpiredUser", "delete:user_policy_consents",
-                "revokeGalleryImages", "update:destination_comment_images");
+                "deleteConsentsOfRetentionExpiredUser", "delete:user_policy_consents");
+        // 증명은 append-only이고 사진은 community 소유다. 이 Mapper에는 UPDATE와 사진 테이블이 없어야 한다.
+        assertThat(document.getElementsByTagName("update").getLength()).isZero();
+        assertThat(consentXml()).doesNotContain("destination_comment", "gallery_status", "revokeGalleryImages");
+        assertThat(com.tripbora.repository.policy.UserPolicyConsentMapper.class.getDeclaredMethods())
+                .extracting(java.lang.reflect.Method::getName)
+                .noneMatch(name -> name.matches("(?i)(?:update|revoke).*|.*(?:image|photo).*"));
         for (String tag : new String[]{"insert", "update", "delete"}) {
             var statements = document.getElementsByTagName(tag);
             for (int i = 0; i < statements.getLength(); i++) {
@@ -99,12 +104,12 @@ class UserPolicyConsentMapperContractTest {
     /** 회원 연결·상태 조건과 수정 컬럼을 해당 UPDATE 안에서만 검사한다. */
     @Test
     void galleryWithdrawalOnlyRevokesTheOwnersEligibleStatesWithoutDeletingOriginals() throws IOException {
-        assertGalleryWithdrawal(statement(consentXml(), "update", "revokeGalleryImages"));
+        assertGalleryWithdrawal(statement(photoXml(), "update", "revokeGalleryImages"));
     }
 
     @Test
     void withdrawalContractRejectsBroaderOwnersStatesAndDestructiveAssignments() throws IOException {
-        String sql = statement(consentXml(), "update", "revokeGalleryImages");
+        String sql = statement(photoXml(), "update", "revokeGalleryImages");
         for (String unsafe : new String[]{
                 sql.replace("c.user_id = #{userId}", "c.user_id != #{userId}"),
                 sql.replace("c.id = i.comment_id", "c.id != i.comment_id"),
@@ -142,6 +147,11 @@ class UserPolicyConsentMapperContractTest {
                 .doesNotContain("user_policy_consents");
         assertThat(resource("mapper/UserMapper.xml"))
                 .doesNotContain("DELETE FROM user_policy_consents");
+    }
+
+    /** 사진 철회 SQL은 사진 테이블을 소유한 community Mapper에 있다. */
+    private String photoXml() throws IOException {
+        return resource("mapper/DestinationCommentImageMapper.xml");
     }
 
     private String consentXml() throws IOException {

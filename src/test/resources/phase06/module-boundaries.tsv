@@ -59,7 +59,6 @@ cycle	operations	shared
 cycle	operations	support
 cycle	operations	travelinfo
 cycle	operations	web
-cycle	policy	community
 cycle	policy	shared
 cycle	reference	files
 cycle	reference	shared
@@ -184,7 +183,6 @@ direction	service.destination.DestinationSavePersistenceService	service.wikidata
 direction	service.destination.DestinationSavePersistenceService	service.wikidata.PreparedCommonsPhoto
 direction	service.destination.DestinationService	service.wikidata.WikidataRegistrationService
 direction	service.file.FileUploadService	service.travelinfo.structured.StructuredImagePolicy
-direction	service.policy.PolicyConsentService	repository.comment.DestinationCommentImageMapper
 direction	service.travelinfo.FestivalAdminService	repository.bookmark.BookmarkMapper
 direction	service.travelinfo.FestivalAdminService	service.kto.KtoFestivalImageDownloadService
 direction	service.travelinfo.FestivalRegistrationService	dto.kto.KtoFestivalAdditionalImage
@@ -220,7 +218,6 @@ persistence	service.destinationimport.DestinationUpdateStore	repository.destinat
 persistence	service.kto.AdminKtoFestivalSearchService	repository.travelinfo.FestivalInfoMapper
 persistence	service.kto.KtoFestivalBulkPreparationService	repository.category.InfoCategoryMapper
 persistence	service.kto.KtoFestivalBulkPreparationService	repository.travelinfo.FestivalInfoMapper
-persistence	service.policy.PolicyConsentService	repository.comment.DestinationCommentImageMapper
 persistence	service.travelinfo.FestivalAdminService	repository.bookmark.BookmarkMapper
 persistence	service.travelinfo.FestivalAdminService	repository.category.InfoCategoryMapper
 persistence	service.travelinfo.FestivalRegistrationService	repository.category.InfoCategoryMapper

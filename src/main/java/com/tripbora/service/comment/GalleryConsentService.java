@@ -101,7 +101,7 @@ public class GalleryConsentService {
         PolicyVersion policy = galleryPolicies.currentGalleryPolicy();
         galleryPolicies.requireDisplayedPolicy(policy, expectedVersion, policy == null ? null : policy.getId(), agreed);
         PolicyConsentAction action = agreed ? PolicyConsentAction.AGREE : PolicyConsentAction.WITHDRAW;
-        policyConsents.decideGallery(userId, action, policy.getId(), PolicyConsentSource.MYPAGE, galleryPolicies.displayedLocale(policy));
+        withdraw(userId, action, policy.getId(), PolicyConsentSource.MYPAGE, galleryPolicies.displayedLocale(policy));
         return state(userId);
     }
 
@@ -121,7 +121,7 @@ public class GalleryConsentService {
             var legacy = policyConsents.legacyGalleryWithdrawal(userId);
             if (legacy.hasAgreement() && expectedPolicyId != null && expectedPolicyId.equals(legacy.policyVersionId())
                     && Objects.equals(expectedVersion, legacy.version())) {
-                policyConsents.decideGallery(userId, PolicyConsentAction.WITHDRAW, expectedPolicyId,
+                withdraw(userId, PolicyConsentAction.WITHDRAW, expectedPolicyId,
                         PolicyConsentSource.MYPAGE, SignupPolicyService.currentLocaleTag());
                 return state(userId);
             }
@@ -134,8 +134,23 @@ public class GalleryConsentService {
         if ("LATER".equals(action)) return before;
         PolicyConsentSource source = "PROMPT".equals(context) && before.promptRequired()
                 ? PolicyConsentSource.RECONSENT : PolicyConsentSource.MYPAGE;
-        policyConsents.decideGallery(userId, PolicyConsentAction.valueOf(action), expectedPolicyId, source, galleryPolicies.displayedLocale(policy));
+        withdraw(userId, PolicyConsentAction.valueOf(action), expectedPolicyId, source, galleryPolicies.displayedLocale(policy));
         return state(userId);
+    }
+
+    /**
+     * 회원을 잠근 뒤 철회 증명과 사진 철회를 decide의 트랜잭션 하나로 처리한다.
+     * 이미 철회된 동의는 증명도 사진도 다시 바꾸지 않는다. 종료된 다른 선택은 받지 않는다.
+     */
+    private void withdraw(Long userId, PolicyConsentAction action, Long expectedVersionId,
+                          PolicyConsentSource source, String displayedLocale) {
+        if (action != PolicyConsentAction.WITHDRAW)
+            throw new ResponseStatusException(HttpStatus.GONE, "사진 활용 선택 동의는 종료되었습니다. 사진 업로드 시 업로드 약관이 적용됩니다.");
+        User owner = userId == null ? null : images.lockUser(userId);
+        if (owner == null || owner.getStatus() != UserStatus.ACTIVE)
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "활성 회원만 동의를 변경할 수 있습니다.");
+        if (policyConsents.recordGalleryWithdrawal(userId, expectedVersionId, source, displayedLocale))
+            images.revokeGalleryImages(userId);
     }
 
     /** 신규 사진 INSERT 전에만 호출한다. 호출자는 users 행을 먼저 잠근다. */

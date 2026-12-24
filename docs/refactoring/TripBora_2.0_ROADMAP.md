@@ -396,7 +396,10 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] D1에서 표지 등록·심사의 회원 조회를 identity 계약에 위임했다. 집중 테스트 신규 실패는 0건이며, 격리 Linux 표지 파일 검증 6건은 전후 모두 통과했다. REST·HTTP·STOMP 계약과 모듈 경계 검증을 통과했고 예외는 248건에서 246건으로 줄었다. X3 기준선 중 공통 40건이 통과했다. [D1 구현 및 검증](phase06-plan.adoc#phase06-d1)
 - [x] P1에서 동의 증명·보존기간 정리를 policy에, 계정 이메일 검증을 identity에 귀속했다. 공통 집중 테스트 279건이 전후 통과했고 모듈 경계 예외는 246건에서 244건으로 줄었다. [P1 구현 및 자동 검증](phase06-plan.adoc#phase06-p1)
 - [x] P1 최종 완료. 격리 MySQL 실행 `f0e7895a9b20`에서 변경 전후 6개 시나리오의 결과와 SQL 호출 순서가 일치했다. 가입 롤백, 동의 증명 보존, 이메일 토큰의 재발급·만료·활성화를 확인했고 `P1_COMPARE MATCH 6`, `P1_VERDICT PASS`, `P1_CLEANUP containers=0 networks=0`을 대조했다. [P1 통합 검증 결과](phase06-plan.adoc#phase06-p1-dev)
-- [ ] D1 선행 작업인 P2의 사진 접근·동의 소유권 이관은 별도 범위로 남아 있다. 기존 동의 테스트 43건은 D1 전후 통과했다. P1 완료로 P2의 선행 조건 P1·R1이 충족됐으며 별도 승인 후 착수한다. [D1 선행 조건 기록](phase06-plan.adoc#phase06-d1)
+- [x] P2에서 정책·약관 조회와 철회 증명을 policy에, 회원 잠금·사진 권한·사진 철회를 community에 귀속했다. 같은 57개 클래스의 자동 검증에서 562건 중 561건 통과와 기존 건너뜀 1건을 확인했고 모듈 경계 예외는 244건에서 239건으로 줄었다. [P2 구현 및 자동 검증](phase06-plan.adoc#phase06-p2)
+- [x] P2 최종 완료. 격리 MySQL 실행 `c7295d8cd405`에서 변경 전후 7개 시나리오의 결과, SQL 호출 순서, 쓰기 행 수, SQL 해시가 일치했다. 철회 범위와 롤백, 승인·업로드 경합, 파일 정합성을 확인했고 `P2_COMPARE MATCH 7`, `P2_VERDICT PASS`, `P2_CLEANUP containers=0 networks=0`을 대조했다. [P2 통합 검증 결과](phase06-plan.adoc#phase06-p2-result)
+- [ ] 심사 대기·반려·철회·숨김 리뷰 사진과 탈퇴 회원의 사진이 직접 URL로 열리는 보안 문제를 별도로 다룬다. P2에서 해소되지 않았으며 접근 정책과 착수 시점의 결정이 필요하다. [리뷰 사진 직접 URL 노출](phase06-plan.adoc#phase06-p2-direct-url)
+- [ ] D1은 선행 조건 P2·S1·S2를 충족했으나 부분 완료다. S5 잔여 18건 분류, S8 18건 대조, 표지 등록·심사의 격리 DEV 검증이 남아 있고 X3는 착수하지 않았다. [D1 선행 조건과 남은 검증](phase06-plan.adoc#phase06-d1-remaining)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인

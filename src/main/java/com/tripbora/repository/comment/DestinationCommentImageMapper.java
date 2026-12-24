@@ -63,6 +63,9 @@ public interface DestinationCommentImageMapper {
     int updateConsent(@Param("imageId") Long imageId, @Param("consent") boolean consent,
                       @Param("version") String version);
 
+    /** 회원이 과거 선택 동의를 철회할 때만 사용한다. 업로드 이용조건을 가진 사진은 바꾸지 않는다. */
+    int revokeGalleryImages(@Param("userId") Long userId);
+
     int review(@Param("imageId") Long imageId, @Param("status") String status,
                @Param("adminId") Long adminId, @Param("reason") String reason);
 

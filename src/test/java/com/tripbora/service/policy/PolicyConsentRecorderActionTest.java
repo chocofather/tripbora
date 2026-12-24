@@ -29,6 +29,7 @@ class PolicyConsentRecorderActionTest {
                 .containsExactly(PolicyConsentAction.AGREE, PolicyConsentAction.DECLINE);
         assertThat(captor.getAllValues()).extracting(UserPolicyConsent::isAgreed).containsExactly(true, false);
         assertThat(captor.getAllValues()).extracting(UserPolicyConsent::getConsentSource).containsOnly(source);
-        verify(mapper, never()).revokeGalleryImages(any());
+        // 가입 증명은 INSERT 두 건뿐이다. 이 Mapper로 다른 조회나 쓰기를 하지 않는다.
+        verifyNoMoreInteractions(mapper);
     }
 }

@@ -1,14 +1,13 @@
 package com.tripbora.service.policy;
 
 import com.tripbora.model.*;
-import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.policy.PolicyMapper;
 import com.tripbora.repository.policy.UserPolicyConsentMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
@@ -24,7 +23,6 @@ import java.util.Objects;
 public class PolicyConsentService {
     private final PolicyMapper policies;
     private final UserPolicyConsentMapper consents;
-    private final DestinationCommentImageMapper images;
 
     @Transactional(readOnly = true)
     public PolicyConsentEvaluation evaluate(Long userId, PolicyType type, LocalDateTime now) {
@@ -112,29 +110,14 @@ public class PolicyConsentService {
     }
 
     /**
-     * 명시 결정 API.
-     * AGREE는 향후 업로드 범위의 동의만 기록하고, DECLINE은 사진 상태를 바꾸지 않는다.
-     * WITHDRAW는 회원 잠금 안에서 기록과 기존 철회를 같은 트랜잭션으로 처리한다.
+     * 과거 사진 활용 동의의 철회 증명만 기록한다. 회원 잠금과 사진 철회는 호출자가 같은 트랜잭션에서 처리한다.
+     * 증명만 따로 커밋되지 않도록 진행 중인 트랜잭션이 없으면 실행하지 않는다.
+     *
+     * @return 새 증명을 기록했으면 true, 마지막 동의가 이미 철회되어 기록하지 않았으면 false
      */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void decideGallery(Long userId, PolicyConsentAction action, Long expectedVersionId) {
-        decideGallery(userId, action, expectedVersionId, PolicyConsentSource.MYPAGE);
-    }
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void decideGallery(Long userId, PolicyConsentAction action, Long expectedVersionId, PolicyConsentSource source) {
-        decideGallery(userId, action, expectedVersionId, source, SignupPolicyService.currentLocaleTag());
-    }
-
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void decideGallery(Long userId, PolicyConsentAction action, Long expectedVersionId,
-                              PolicyConsentSource source, String displayedLocale) {
-        if (action != PolicyConsentAction.WITHDRAW)
-            throw new ResponseStatusException(HttpStatus.GONE, "사진 활용 선택 동의는 종료되었습니다. 사진 업로드 시 업로드 약관이 적용됩니다.");
-        User owner = userId == null ? null : images.lockUser(userId);
-        if (owner == null || owner.getStatus() != UserStatus.ACTIVE)
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "활성 회원만 동의를 변경할 수 있습니다.");
-        if (action == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "동의 결정을 선택해 주세요.");
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean recordGalleryWithdrawal(Long userId, Long expectedVersionId,
+                                           PolicyConsentSource source, String displayedLocale) {
         LocalDateTime now = Objects.requireNonNull(policies.databaseWallTime(), "databaseClock");
         PolicyVersion displayed = current(PolicyType.REVIEW_GALLERY, now);
         Long basis = displayed == null ? null : resolveBasis(displayed, now);
@@ -149,19 +132,19 @@ public class PolicyConsentService {
         if (agreement == null || (!currentVersion && !Objects.equals(expectedVersionId, agreement.getPolicyVersionId())))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "현재 사진 활용 정책을 다시 확인해 주세요.");
         UserPolicyConsent stop = consents.findLatestStopForType(userId, PolicyType.REVIEW_GALLERY.name(), now);
-        if (stop != null && stop.getDecisionAction() == PolicyConsentAction.WITHDRAW && !afterStop(agreement, stop)) return;
+        if (stop != null && stop.getDecisionAction() == PolicyConsentAction.WITHDRAW && !afterStop(agreement, stop)) return false;
         UserPolicyConsent decision = new UserPolicyConsent();
         decision.setUserId(userId);
         decision.setPolicyVersionId(displayed.getId());
-        decision.setAgreed(action == PolicyConsentAction.AGREE);
-        decision.setDecisionAction(action);
+        decision.setAgreed(false);
+        decision.setDecisionAction(PolicyConsentAction.WITHDRAW);
         if (!List.of("ko", "en", "ja", "zh-CN", "zh-TW").contains(displayedLocale == null ? "" : displayedLocale))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "확인한 정책 언어를 다시 확인해 주세요.");
         decision.setLocale(displayedLocale);
         decision.setConsentSource(source == PolicyConsentSource.RECONSENT ? source : PolicyConsentSource.MYPAGE);
         if (consents.insertConsent(decision) != 1)
             throw new PolicyConsentPersistenceException("사진 활용 동의를 기록하지 못했습니다.");
-        if (action == PolicyConsentAction.WITHDRAW) consents.revokeGalleryImages(userId);
+        return true;
     }
 
     @Transactional(readOnly = true)

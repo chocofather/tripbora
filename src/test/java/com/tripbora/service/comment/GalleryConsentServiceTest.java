@@ -5,6 +5,7 @@ import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.policy.PolicyMapper;
 import com.tripbora.repository.policy.UserPolicyConsentMapper;
 import com.tripbora.service.policy.GalleryPolicyService;
+import com.tripbora.service.policy.PolicyConsentPersistenceException;
 import com.tripbora.service.policy.PolicyConsentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,7 +52,7 @@ class GalleryConsentServiceTest {
         assertThat(service.legacyWithdrawalState(7L).withdrawn()).isTrue();
         service.decide(7L, "WITHDRAW", "legacy-v1", 17L);
         verify(consents, times(1)).insertConsent(any());
-        verify(consents, times(1)).revokeGalleryImages(7L);
+        verify(images, times(1)).revokeGalleryImages(7L);
         assertThat(grant.getDecisionAction()).isEqualTo(PolicyConsentAction.AGREE);
         assertThat(grant.getCreatedAt()).isEqualTo(Timestamp.valueOf(now.minusDays(1)));
     }
@@ -63,7 +64,7 @@ class GalleryConsentServiceTest {
     final LocalDateTime now = LocalDateTime.of(2026, 11, 6, 12, 30, 0, 123456000);
 
     @BeforeEach void setup() {
-        PolicyConsentService policyConsents = new PolicyConsentService(policies, consents, images);
+        PolicyConsentService policyConsents = new PolicyConsentService(policies, consents);
         service = new GalleryConsentService(new GalleryPolicyService(policies, policyConsents), policyConsents, images);
         version = new PolicyVersion();
         version.setId(50L); version.setPolicyType("PHOTO_UPLOAD_NOTICE");
@@ -241,8 +242,7 @@ class GalleryConsentServiceTest {
         active(7L); galleryPolicy();
         rejected(() -> service.decide(7L, "WITHDRAW", "old", 39L), 409,
                 "사진 활용 정책이 변경되었거나 본문을 확인할 수 없습니다. 새 정책을 확인한 뒤 다시 선택해 주세요.");
-        verify(consents, never()).insertConsent(any());
-        verify(consents, never()).revokeGalleryImages(any());
+        nothingChanged();
     }
 
     @Test void uploadLicenseReadsTheDatabaseClockOnceAfterLockingTheMember() {
@@ -285,10 +285,107 @@ class GalleryConsentServiceTest {
         assertThat(transactions.begun).containsExactly("READ_COMMITTED", "READ_COMMITTED", "READ_COMMITTED",
                 "DEFAULT", "DEFAULT", "DEFAULT readOnly", "DEFAULT readOnly");
         assertThat(transactions.commits).isEqualTo(7);
-        when(consents.revokeGalleryImages(7L)).thenThrow(new IllegalStateException("revocation failed"));
+        when(images.revokeGalleryImages(7L)).thenThrow(new IllegalStateException("revocation failed"));
         assertThatThrownBy(() -> proxy.decide(7L, false, "gallery-v2")).isInstanceOf(IllegalStateException.class);
         assertThat(transactions.rollbacks).isEqualTo(1);
         assertThat(transactions.commits).isEqualTo(7);
+    }
+
+    @Test void retiredOptionalChoicesNeverCreateNewHistory() {
+        galleryPolicy(); galleryText();
+        rejected(() -> service.decide(7L, true, "gallery-v2"), 410, RETIRED);
+        verifyNoInteractions(consents, images);
+        active(7L);
+        for (String action : List.of("AGREE", "DECLINE"))
+            rejected(() -> service.decide(7L, action, "gallery-v2", 40L), 410, RETIRED);
+        nothingChanged();
+    }
+
+    @Test void retiredDeclineCannotWriteAnotherOptionalConsentOrChangePhotos() {
+        active(7L); galleryPolicy(); galleryText();
+        rejected(() -> service.decide(7L, "DECLINE", "gallery-v2", 40L), 410, RETIRED);
+        // 종료된 선택은 상태 확인용 잠금 두 번 이후 철회 절차로 들어가지 않는다.
+        verify(images, times(2)).lockUser(7L);
+        nothingChanged();
+    }
+
+    @Test void explicitWithdrawalAppendsEventAndRevokesPhotos() {
+        active(7L); galleryPolicy(); agreedTo(40L);
+        when(consents.insertConsent(any())).thenReturn(1);
+        service.decide(7L, "WITHDRAW", "gallery-v2", 40L);
+        verify(consents).insertConsent(argThat(c -> !c.isAgreed() && c.getDecisionAction() == PolicyConsentAction.WITHDRAW
+                && c.getPolicyVersionId().equals(40L) && c.getUserId().equals(7L)));
+        verify(images).revokeGalleryImages(7L);
+    }
+
+    @Test void repeatedLegacyWithdrawalIsSuppressedWithoutChangingPhotosAgain() {
+        active(7L); galleryPolicy(); agreedTo(40L);
+        UserPolicyConsent withdrawal = new UserPolicyConsent();
+        withdrawal.setId(4L); withdrawal.setUserId(7L); withdrawal.setPolicyVersionId(40L);
+        withdrawal.setDecisionAction(PolicyConsentAction.WITHDRAW);
+        when(consents.findLatestStopForType(eq(7L), eq("REVIEW_GALLERY"), any())).thenReturn(withdrawal);
+        service.decide(7L, false, "gallery-v2");
+        service.decide(7L, "WITHDRAW", "gallery-v2", 40L);
+        nothingChanged();
+    }
+
+    @Test void staleVersionAndInactiveOwnerCannotWrite() {
+        galleryPolicy();
+        rejected(() -> service.decide(7L, false, "gallery-v2"), 403, "활성 회원만 동의를 변경할 수 있습니다.");
+        verifyNoInteractions(consents);
+        active(7L);
+        conflict(() -> service.decide(7L, "WITHDRAW", "gallery-v1", 39L));
+        nothingChanged();
+    }
+
+    @Test void aUserWithoutAnAgreementCannotRevokePhotos() {
+        active(7L); galleryPolicy();
+        rejected(() -> service.decide(7L, false, "gallery-v2"), 409, "현재 사진 활용 정책을 다시 확인해 주세요.");
+        nothingChanged();
+    }
+
+    @Test void failedEventInsertStopsBeforePhotoRevocation() {
+        active(7L); galleryPolicy(); agreedTo(40L);
+        assertThatThrownBy(() -> service.decide(7L, false, "gallery-v2"))
+                .isInstanceOf(PolicyConsentPersistenceException.class);
+        verify(images, never()).revokeGalleryImages(any());
+    }
+
+    @Test void photoRevocationFailureRollsBackTheDecisionTransaction() {
+        active(7L); galleryPolicy(); agreedTo(40L);
+        when(consents.insertConsent(any())).thenReturn(1);
+        when(images.revokeGalleryImages(7L)).thenThrow(new IllegalStateException("revocation failed"));
+        RecordingTransactions transactions = new RecordingTransactions();
+        GalleryConsentService proxy = transactional(transactions);
+        assertThatThrownBy(() -> proxy.decide(7L, "WITHDRAW", "gallery-v2", 40L)).isInstanceOf(IllegalStateException.class);
+        verify(consents).insertConsent(any());
+        assertThat(transactions.begun).containsExactly("READ_COMMITTED");
+        assertThat(transactions.rollbacks).isEqualTo(1);
+        assertThat(transactions.commits).isZero();
+    }
+
+    @Test void proofAndPhotoRevocationShareTheCallersTransaction() {
+        active(7L); galleryPolicy(); agreedTo(40L);
+        RecordingTransactions transactions = new RecordingTransactions();
+        List<String> writes = new java.util.ArrayList<>();
+        when(consents.insertConsent(any())).thenAnswer(call -> { writes.add("proof:" + transactions.state()); return 1; });
+        when(images.revokeGalleryImages(7L)).thenAnswer(call -> { writes.add("photos:" + transactions.state()); return 2; });
+        transactional(transactions).decide(7L, false, "gallery-v2");
+        assertThat(writes).containsExactly("proof:begun=1 commits=0 active=true", "photos:begun=1 commits=0 active=true");
+        assertThat(transactions.state()).isEqualTo("begun=1 commits=1 active=false");
+    }
+
+    private static final String RETIRED = "사진 활용 선택 동의는 종료되었습니다. 사진 업로드 시 업로드 약관이 적용됩니다.";
+
+    private void nothingChanged() {
+        verify(consents, never()).insertConsent(any());
+        verify(images, never()).revokeGalleryImages(any());
+    }
+
+    private void galleryText() {
+        PolicyTranslation text = new PolicyTranslation();
+        text.setPolicyVersionId(40L); text.setLocale("ko"); text.setTitle("사진 활용 동의"); text.setContent("<p>과거 선택 동의</p>");
+        when(policies.findTranslations(eq(List.of(40L)), anyString(), eq("ko"))).thenReturn(List.of(text));
     }
 
     private void galleryPolicy() {
@@ -323,7 +420,7 @@ class GalleryConsentServiceTest {
     }
 
     private GalleryConsentService transactional(RecordingTransactions transactions) {
-        PolicyConsentService policyConsents = proxy(new PolicyConsentService(policies, consents, images), transactions);
+        PolicyConsentService policyConsents = proxy(new PolicyConsentService(policies, consents), transactions);
         return proxy(new GalleryConsentService(proxy(new GalleryPolicyService(policies, policyConsents), transactions),
                 policyConsents, images), transactions);
     }
@@ -344,6 +441,7 @@ class GalleryConsentServiceTest {
         int commits;
         int rollbacks;
         private boolean active;
+        String state() { return "begun=" + begun.size() + " commits=" + commits + " active=" + active; }
         @Override protected Object doGetTransaction() { return new Object(); }
         @Override protected boolean isExistingTransaction(Object tx) { return active; }
         @Override protected void doBegin(Object tx, org.springframework.transaction.TransactionDefinition definition) {

@@ -1,0 +1,53 @@
+gradle.beforeProject { project ->
+    if (project == project.rootProject) {
+        def stage = project.hasProperty('p2Baseline') ? 'baseline' : 'candidate'
+        project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/phase06-p2/bundles/${stage}"))
+    }
+}
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def main = project.sourceSets.main
+    def baseline = project.hasProperty('p2Baseline')
+    if (baseline) {
+        // P2 착수 전 커밋 d0177fea의 소스
+        main.java.setSrcDirs(['build/phase06-p2/baseline/src/main/java'])
+        main.resources.setSrcDirs(['build/phase06-p2/baseline/src/main/resources'])
+    }
+    def fixtureSource = project.layout.buildDirectory.dir('fixture-source')
+    def prepareSource = project.tasks.register('prepareP2FixtureSource', Sync) {
+        from(project.file('dev/refactor/p2/P2Verification.java')) {
+            if (baseline) {
+                filter { line ->
+                    if (line.contains('import com.tripbora.service.policy.GalleryPolicyService;')
+                            || line.contains('// p2:gallery-policies')) return ''
+                    line.replace('service.comment.GalleryConsentService', 'service.policy.GalleryConsentService')
+                        .replace('new PolicyConsentService(policies, consents)', 'new PolicyConsentService(policies, consents, images)')
+                        .replace('new GalleryConsentService(galleryPolicies, ', 'new GalleryConsentService(policies, ')
+                }
+            }
+        }
+        filteringCharset = 'UTF-8'
+        into fixtureSource
+    }
+    def compileRunner = project.tasks.register('compileP2Verification', JavaCompile) {
+        source fixtureSource
+        classpath = main.runtimeClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('runner'))
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        dependsOn prepareSource, project.tasks.named('classes')
+    }
+    project.tasks.register('prepareP2Verification', Sync) {
+        dependsOn compileRunner
+        from(compileRunner.flatMap { it.destinationDirectory }) { into 'runner' }
+        from(main.output.classesDirs) { into 'app' }
+        from(main.resources) {
+            include 'mapper/UserMapper.xml', 'mapper/PolicyMapper.xml', 'mapper/UserPolicyConsentMapper.xml',
+                    'mapper/DestinationCommentMapper.xml', 'mapper/DestinationCommentImageMapper.xml'
+            into 'app'
+        }
+        from(project.configurations.runtimeClasspath) { into 'lib' }
+        into project.layout.buildDirectory.dir('bundle')
+    }
+}

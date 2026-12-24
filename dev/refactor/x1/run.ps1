@@ -2,7 +2,7 @@
 param(
     [string]$BaselineBundle,
     [Alias('X1Bundle')][string]$CandidateBundle,
-    [ValidateSet('X1', 'X2', 'P1')][string]$Phase = 'X1'
+    [ValidateSet('X1', 'X2', 'P1', 'P2')][string]$Phase = 'X1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,6 +25,15 @@ if ($Phase -eq 'P1') {
     $database = 'tripbora_p1_fixture'
     $databaseUser = 'tripbora_p1_runner'
     $databaseHost = 'p1-mysql'
+} elseif ($Phase -eq 'P2') {
+    $fixtureDirectory = Join-Path $PSScriptRoot '../p2'
+    $database = 'tripbora_p2_fixture'
+    $databaseUser = 'tripbora_p2_runner'
+    $databaseHost = 'p2-mysql'
+}
+$requiredMappers = @{
+    P1 = 'UserMapper', 'UserPolicyConsentMapper', 'PolicyMapper'
+    P2 = 'UserMapper', 'UserPolicyConsentMapper', 'PolicyMapper', 'DestinationCommentMapper', 'DestinationCommentImageMapper'
 }
 $x1Fixture = (Resolve-Path -LiteralPath (Join-Path $fixtureDirectory 'fixture.sql.in')).Path
 $x1Results = Join-Path (Get-Location).Path "$phaseFolder/results/$x1RunId"
@@ -92,14 +101,14 @@ foreach ($stage in 'baseline', 'candidate') {
     if (!(Test-Path -LiteralPath (Join-Path $x1Bundles[$stage] "runner/$runnerClass.class") -PathType Leaf)) {
         throw "X1 bundle not built: $stage"
     }
-    if ($Phase -eq 'P1') {
-        foreach ($mapper in 'UserMapper', 'UserPolicyConsentMapper', 'PolicyMapper') {
+    if ($requiredMappers.ContainsKey($Phase)) {
+        foreach ($mapper in $requiredMappers[$Phase]) {
             if (!(Test-Path -LiteralPath (Join-Path $x1Bundles[$stage] "app/mapper/$mapper.xml") -PathType Leaf)) {
-                throw "P1 bundle missing $mapper.xml in $stage"
+                throw "$Phase bundle missing $mapper.xml in $stage"
             }
         }
         if (!(Get-ChildItem -LiteralPath (Join-Path $x1Bundles[$stage] 'lib') -Filter 'mysql-connector-j-*.jar' -File)) {
-            throw "P1 bundle missing the MySQL driver in $stage"
+            throw "$Phase bundle missing the MySQL driver in $stage"
         }
     }
 }

@@ -1,7 +1,6 @@
 package com.tripbora.service.policy;
 
 import com.tripbora.model.*;
-import com.tripbora.repository.comment.DestinationCommentImageMapper;
 import com.tripbora.repository.policy.PolicyMapper;
 import com.tripbora.repository.policy.UserPolicyConsentMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +26,7 @@ class PolicyConsentServiceTest {
         assertThat(state.canWithdraw()).isFalse();
         verify(consents).findLatestAgreementForType(7L, "REVIEW_GALLERY", NOW);
         verify(consents, never()).findLatestForType(anyLong(), anyString(), any());
-        verifyNoInteractions(images);
+        verify(consents, never()).insertConsent(any());
     }
 
     @Test void anOlderAgreementRemainsWithdrawableAfterADeclineOrPolicyDeactivation() {
@@ -53,46 +52,31 @@ class PolicyConsentServiceTest {
         assertThat(state.hasAgreement()).isTrue();
         assertThat(state.canWithdraw()).isFalse();
         assertThat(state.withdrawn()).isTrue();
-        verify(consents, never()).revokeGalleryImages(any());
+        verify(consents, never()).insertConsent(any());
     }
 
     @Test void aUserWithoutAnAgreementCannotCreateAWithdrawalRecord() {
-        User owner = new User(); owner.setStatus(UserStatus.ACTIVE);
-        when(images.lockUser(7L)).thenReturn(owner);
         current(version(2, null, false));
-        assertThatThrownBy(() -> service.decideGallery(7L, PolicyConsentAction.WITHDRAW, 2L))
-                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> record(2L)).isInstanceOf(ResponseStatusException.class);
         verify(consents, never()).insertConsent(any());
-        verify(consents, never()).revokeGalleryImages(any());
     }
     @Test void originalGalleryGrantCanBeWithdrawnAfterThePolicyIsRetired() {
-        User owner = new User(); owner.setId(7L); owner.setStatus(UserStatus.ACTIVE);
-        when(images.lockUser(7L)).thenReturn(owner);
         PolicyVersion original = version(1, null, false); original.setActive(false);
         lenient().when(policies.findVersionById(1L)).thenReturn(original);
         lenient().when(consents.findLatestAgreementForType(7L, "REVIEW_GALLERY", NOW))
                 .thenReturn(event(10, 1, PolicyConsentAction.AGREE));
         lenient().when(consents.insertConsent(any())).thenReturn(1);
-        service.decideGallery(7L, PolicyConsentAction.WITHDRAW, 1L);
+        assertThat(record(1L)).isTrue();
         verify(consents).insertConsent(argThat(c -> c.getPolicyVersionId().equals(1L)
                 && c.getDecisionAction() == PolicyConsentAction.WITHDRAW && !c.isAgreed()));
-        verify(consents).revokeGalleryImages(7L);
-    }
-    @Test void retiredOptionalChoicesNeverCreateNewHistory() {
-        for (PolicyConsentAction action : List.of(PolicyConsentAction.AGREE, PolicyConsentAction.DECLINE))
-            assertThatThrownBy(() -> service.decideGallery(7L, action, 2L))
-                    .isInstanceOfSatisfying(ResponseStatusException.class,
-                            failure -> assertThat(failure.getStatusCode().value()).isEqualTo(410));
-        verifyNoInteractions(consents, images);
     }
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 5, 12, 0);
     @Mock PolicyMapper policies;
     @Mock UserPolicyConsentMapper consents;
-    @Mock DestinationCommentImageMapper images;
     PolicyConsentService service;
 
     @BeforeEach void setup() {
-        service = new PolicyConsentService(policies, consents, images);
+        service = new PolicyConsentService(policies, consents);
         lenient().when(policies.databaseWallTime()).thenReturn(NOW);
     }
 
@@ -248,7 +232,7 @@ class PolicyConsentServiceTest {
         assertThat(result.status()).isEqualTo(PolicyConsentStatus.DECLINED);
         assertThat(result.previousBasisAgreement()).isSameAs(previous);
         assertThat(result.currentScopeAuthorized()).isFalse();
-        verify(consents, never()).revokeGalleryImages(any());
+        verify(consents, never()).insertConsent(any());
     }
 
     @Test void withdrawalFromAnotherBasisBlocksEarlierCurrentAgreement() {
@@ -303,66 +287,26 @@ class PolicyConsentServiceTest {
         assertThat(service.authorizePhoto(7L, 1L, snapshot, "APPROVED", 1L, NOW)).isFalse();
     }
 
-    @Test void retiredDeclineCannotWriteAnotherOptionalConsentOrChangePhotos() {
-        assertThatThrownBy(() -> service.decideGallery(7L, PolicyConsentAction.DECLINE, 2L))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        failure -> assertThat(failure.getStatusCode().value()).isEqualTo(410));
-        verifyNoInteractions(images, consents);
+    /** 회원 잠금·403·410과 사진 철회는 community의 GalleryConsentServiceTest가 확인한다. */
+    private boolean record(Long versionId) {
+        return service.recordGalleryWithdrawal(7L, versionId, PolicyConsentSource.MYPAGE, "ko");
     }
 
-    @Test void explicitWithdrawalAppendsEventAndRevokesPhotos() {
-        decide(PolicyConsentAction.WITHDRAW);
-        verify(consents).insertConsent(argThat(c -> !c.isAgreed() && c.getDecisionAction() == PolicyConsentAction.WITHDRAW));
-        verify(consents).revokeGalleryImages(7L);
-    }
-
-    @Test void repeatedLegacyWithdrawalIsSuppressedWithoutChangingPhotosAgain() {
-        User owner = new User(); owner.setStatus(UserStatus.ACTIVE);
-        when(images.lockUser(7L)).thenReturn(owner);
+    @Test void aRepeatedWithdrawalReportsThatNoNewProofWasRecorded() {
         current(version(2, null, true));
         when(consents.findLatestAgreementForType(7L, "REVIEW_GALLERY", NOW)).thenReturn(event(1, 2, PolicyConsentAction.AGREE));
         when(consents.findLatestStopForType(7L, "REVIEW_GALLERY", NOW)).thenReturn(event(4, 2, PolicyConsentAction.WITHDRAW));
-        service.decideGallery(7L, PolicyConsentAction.WITHDRAW, 2L);
+        assertThat(record(2L)).isFalse();
         verify(consents, never()).insertConsent(any());
-        verify(consents, never()).revokeGalleryImages(any());
     }
 
-    private void decide(PolicyConsentAction action) {
-        User owner = new User(); owner.setId(7L); owner.setStatus(UserStatus.ACTIVE);
-        when(images.lockUser(7L)).thenReturn(owner);
-        when(policies.findActiveVersions(eq(List.of("REVIEW_GALLERY")), any())).thenReturn(List.of(version(2, null, true)));
-        when(consents.insertConsent(any())).thenReturn(1);
-        when(consents.findLatestAgreementForType(7L, "REVIEW_GALLERY", NOW)).thenReturn(event(1, 2, PolicyConsentAction.AGREE));
-        service.decideGallery(7L, action, 2L);
-    }
-
-    @Test void staleVersionAndInactiveOwnerCannotWrite() {
-        assertThatThrownBy(() -> service.decideGallery(7L, PolicyConsentAction.WITHDRAW, 2L)).isInstanceOf(ResponseStatusException.class);
-        verifyNoInteractions(consents);
-        User owner = new User(); owner.setStatus(UserStatus.ACTIVE);
-        when(images.lockUser(7L)).thenReturn(owner);
+    @Test void aStaleVersionCannotRecordAWithdrawal() {
         when(policies.findActiveVersions(eq(List.of("REVIEW_GALLERY")), any())).thenReturn(List.of(version(3, null, true)));
-        assertThatThrownBy(() -> service.decideGallery(7L, PolicyConsentAction.WITHDRAW, 2L)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> record(2L)).isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(consents);
     }
 
-    @Test void failedEventInsertStopsBeforePhotoRevocation() {
-        User owner = new User(); owner.setStatus(UserStatus.ACTIVE);
-        when(images.lockUser(7L)).thenReturn(owner);
-        when(policies.findActiveVersions(eq(List.of("REVIEW_GALLERY")), any())).thenReturn(List.of(version(2, null, true)));
-        when(consents.findLatestAgreementForType(7L, "REVIEW_GALLERY", NOW)).thenReturn(event(1, 2, PolicyConsentAction.AGREE));
-        assertThatThrownBy(() -> service.decideGallery(7L, PolicyConsentAction.WITHDRAW, 2L))
-                .isInstanceOf(PolicyConsentPersistenceException.class);
-        verify(consents, never()).revokeGalleryImages(any());
-    }
-
-    @Test void photoRevocationFailureRollsBackTheDecisionTransaction() {
-        User owner = new User(); owner.setStatus(UserStatus.ACTIVE);
-        when(images.lockUser(7L)).thenReturn(owner);
-        when(policies.findActiveVersions(eq(List.of("REVIEW_GALLERY")), any())).thenReturn(List.of(version(2, null, true)));
-        when(consents.findLatestAgreementForType(7L, "REVIEW_GALLERY", NOW)).thenReturn(event(1, 2, PolicyConsentAction.AGREE));
-        when(consents.insertConsent(any())).thenReturn(1);
-        when(consents.revokeGalleryImages(7L)).thenThrow(new IllegalStateException("revocation failed"));
+    @Test void withdrawalProofCannotBeRecordedOutsideTheCallersTransaction() {
         RecordingTransactions transactions = new RecordingTransactions();
         var advice = new org.springframework.transaction.interceptor.TransactionInterceptor();
         advice.setTransactionManager(transactions);
@@ -370,10 +314,10 @@ class PolicyConsentServiceTest {
         var factory = new org.springframework.aop.framework.ProxyFactory(service);
         factory.addAdvice(advice);
         PolicyConsentService proxy = (PolicyConsentService) factory.getProxy();
-        assertThatThrownBy(() -> proxy.decideGallery(7L, PolicyConsentAction.WITHDRAW, 2L))
-                .isInstanceOf(IllegalStateException.class);
-        assertThat(transactions.rollbacks).isEqualTo(1);
+        assertThatThrownBy(() -> proxy.recordGalleryWithdrawal(7L, 2L, PolicyConsentSource.MYPAGE, "ko"))
+                .isInstanceOf(org.springframework.transaction.IllegalTransactionStateException.class);
         assertThat(transactions.commits).isZero();
+        verifyNoInteractions(policies, consents);
     }
 
     private static class RecordingTransactions extends org.springframework.transaction.support.AbstractPlatformTransactionManager {

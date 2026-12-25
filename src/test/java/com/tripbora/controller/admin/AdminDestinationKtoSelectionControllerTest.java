@@ -7,7 +7,7 @@ import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.operations.application.DestinationDeletionService;
 import com.tripbora.service.destination.DestinationService;
-import com.tripbora.service.destination.DestinationSaveOrchestrationService;
+import com.tripbora.service.destinationimport.DestinationSaveOrchestrationService;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ShopInfoService;
 import com.tripbora.service.info.ActivityInfoService;

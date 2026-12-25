@@ -10,6 +10,7 @@ import com.tripbora.model.DestinationSeason;
 import com.tripbora.model.DestinationTranslationSource;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.destination.PreparedDestinationImage;
+import com.tripbora.service.destination.TranslationSourceHash;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
@@ -17,8 +18,6 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -223,13 +222,9 @@ public class WikidataRegistrationService {
         executor.shutdownNow();
     }
 
+    /** 계산 규칙은 저장된 번역 출처를 소유한 카탈로그의 {@link TranslationSourceHash}가 정한다. */
     public static byte[] sha256(String text) {
-        try {
-            String normalized = text.replace("\r\n", "\n").replace('\r', '\n');
-            return MessageDigest.getInstance("SHA-256").digest(normalized.getBytes(StandardCharsets.UTF_8));
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256을 사용할 수 없습니다.", exception);
-        }
+        return TranslationSourceHash.sha256(text);
     }
 
     private boolean hasText(String text) {

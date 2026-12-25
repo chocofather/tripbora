@@ -5,7 +5,7 @@ import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
-import com.tripbora.service.destination.DestinationSaveOrchestrationService;
+import com.tripbora.service.destinationimport.DestinationSaveOrchestrationService;
 import com.tripbora.service.destination.DuplicateWikidataDestinationException;
 import com.tripbora.service.wikidata.CommonsPhotoDownloadException;
 import com.tripbora.service.wikidata.CommonsPhotoSelectionException;

@@ -5,7 +5,7 @@ import com.tripbora.model.DestinationType;
 import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
-import com.tripbora.service.destination.DestinationSaveOrchestrationService;
+import com.tripbora.service.destinationimport.DestinationSaveOrchestrationService;
 import com.tripbora.service.info.AccommodationInfoService;
 import com.tripbora.service.info.ShopInfoService;
 import com.tripbora.service.info.ActivityInfoService;

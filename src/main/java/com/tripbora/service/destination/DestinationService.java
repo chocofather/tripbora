@@ -16,7 +16,6 @@ import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
 import com.tripbora.repository.destination.DestinationViewDailyMapper;
 import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.info.*;
-import com.tripbora.service.wikidata.WikidataRegistrationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -646,7 +645,7 @@ public class DestinationService {
                         translationSourceMapper.deleteByTranslationId(match.getId());
                     } else {
                         translationSourceMapper.updateModified(match.getId(), !Arrays.equals(
-                                WikidataRegistrationService.sha256(transForm.getDescription()),
+                                TranslationSourceHash.sha256(transForm.getDescription()),
                                 source.getOriginalContentSha256()));
                     }
                 }

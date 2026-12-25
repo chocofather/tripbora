@@ -9,9 +9,9 @@ import com.tripbora.model.InfoPeriod;
 import com.tripbora.model.TravelInfo;
 import com.tripbora.model.TravelInfoContentType;
 import com.tripbora.model.TravelInfoScope;
-import com.tripbora.repository.category.InfoCategoryMapper;
 import com.tripbora.repository.travelinfo.FestivalInfoMapper;
 import com.tripbora.repository.travelinfo.TravelInfoMapper;
+import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.kto.KtoFestivalImageDownloadService;
 import com.tripbora.service.post.PostContentSanitizer;
 import com.tripbora.travelinfo.contract.TravelInfoBookmarks;
@@ -37,7 +37,7 @@ public class FestivalAdminService {
 
     private final TravelInfoMapper travelInfoMapper;
     private final FestivalInfoMapper festivalInfoMapper;
-    private final InfoCategoryMapper infoCategoryMapper;
+    private final InfoCategoryService infoCategoryService;
     private final TravelInfoBookmarks travelInfoBookmarks;
     private final PostContentSanitizer postContentSanitizer;
     private final KtoFestivalImageDownloadService festivalImageDownloadService;
@@ -179,7 +179,7 @@ public class FestivalAdminService {
         if (categoryId == null) {
             throw new FestivalValidationException("categoryId", "축제 분류를 선택해 주세요.");
         }
-        InfoCategory category = infoCategoryMapper.findById(categoryId);
+        InfoCategory category = infoCategoryService.findCategory(categoryId);
         if (category == null || category.getContentType() != TravelInfoContentType.FESTIVAL) {
             throw new FestivalValidationException("categoryId", "축제·행사 분류만 선택할 수 있습니다.");
         }

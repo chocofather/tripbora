@@ -4,9 +4,10 @@ import com.tripbora.dto.kto.KtoFestivalSearchItemResponse;
 import com.tripbora.dto.kto.KtoFestivalSearchResponse;
 import com.tripbora.model.FestivalInfo;
 import com.tripbora.repository.travelinfo.FestivalInfoMapper;
+import com.tripbora.service.travelinfo.FestivalInfoService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -33,8 +34,12 @@ class AdminKtoFestivalSearchServiceTest {
     private KtoFestivalService ktoFestivalService;
     @Mock
     private FestivalInfoMapper festivalInfoMapper;
-    @InjectMocks
     private AdminKtoFestivalSearchService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new AdminKtoFestivalSearchService(ktoFestivalService, new FestivalInfoService(festivalInfoMapper));
+    }
 
     @Test
     void marksOnlyTheRegisteredOccurrenceOfTheSameTourApiContent() {

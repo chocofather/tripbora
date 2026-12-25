@@ -23,6 +23,7 @@ import com.tripbora.service.kto.KtoFestivalImageDownloadService;
 import com.tripbora.service.kto.KtoFestivalService;
 import com.tripbora.repository.category.CategoryMapper;
 import com.tripbora.repository.category.CountryCategoryMapper;
+import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.category.LocalizedReferenceNameResolver;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.post.PostContentSanitizer;
@@ -78,8 +79,9 @@ class FestivalAdminTranslationWiringTest {
     @BeforeEach
     void setUp() {
         PostContentSanitizer sanitizer = new PostContentSanitizer();
+        InfoCategoryService infoCategoryService = new InfoCategoryService(infoCategoryMapper);
         travelInfoService = new TravelInfoService(
-                travelInfoMapper, festivalInfoMapper, new TravelInfoBookmarkService(bookmarkMapper), infoCategoryMapper,
+                travelInfoMapper, festivalInfoMapper, new TravelInfoBookmarkService(bookmarkMapper), infoCategoryService,
                 sanitizer, fileUploadService,
                 new TravelInfoLocalizationService(travelInfoMapper),
                 new ReferenceNameLocalizationService(
@@ -89,11 +91,11 @@ class FestivalAdminTranslationWiringTest {
                 StructuredContentTestSupport.structuredContentService());
         FestivalInfoService festivalInfoService = new FestivalInfoService(festivalInfoMapper);
         registrationService = new FestivalRegistrationService(
-                travelInfoMapper, festivalInfoMapper, infoCategoryMapper, sanitizer,
+                travelInfoMapper, festivalInfoMapper, infoCategoryService, sanitizer,
                 ktoFestivalService, festivalImageDownloadService, travelInfoService,
                 festivalInfoService);
         adminService = new FestivalAdminService(
-                travelInfoMapper, festivalInfoMapper, infoCategoryMapper, new TravelInfoBookmarkService(bookmarkMapper),
+                travelInfoMapper, festivalInfoMapper, infoCategoryService, new TravelInfoBookmarkService(bookmarkMapper),
                 sanitizer, festivalImageDownloadService, travelInfoService, festivalInfoService);
     }
 

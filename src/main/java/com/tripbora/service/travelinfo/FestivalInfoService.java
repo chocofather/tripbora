@@ -36,6 +36,25 @@ public class FestivalInfoService {
         return infoId == null ? null : festivalInfoMapper.findByInfoId(infoId);
     }
 
+    /**
+     * 같은 출처의 같은 축제가 그 해 개최분으로 이미 등록됐는지 본다.
+     *
+     * <p>{@code @Transactional}을 붙이지 않는다. 트랜잭션 없이 부르는 쪽에서 새로 열면 DB 연결 실패가
+     * {@code DataAccessException}이 아닌 예외로 바뀌어 관리자 API의 503 응답이 깨진다.
+     */
+    public boolean isOccurrenceRegistered(String sourceType, String externalContentId, Integer eventYear) {
+        return festivalInfoMapper.countOccurrence(sourceType, externalContentId, eventYear) > 0;
+    }
+
+    /**
+     * 여러 축제의 등록된 개최분을 한 번에 읽는다. 식별자가 하나 이상 있어야 한다.
+     *
+     * <p>{@link #isOccurrenceRegistered}와 같은 이유로 트랜잭션을 열지 않는다.
+     */
+    public List<FestivalInfo> findOccurrences(String sourceType, List<String> externalContentIds) {
+        return festivalInfoMapper.findOccurrencesByContentIds(sourceType, externalContentIds);
+    }
+
     @Transactional
     public void create(FestivalInfo festivalInfo) {
         applyDefaultSourceType(festivalInfo);

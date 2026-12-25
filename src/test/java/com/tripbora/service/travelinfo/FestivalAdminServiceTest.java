@@ -14,6 +14,7 @@ import com.tripbora.repository.bookmark.BookmarkMapper;
 import com.tripbora.repository.category.InfoCategoryMapper;
 import com.tripbora.repository.travelinfo.FestivalInfoMapper;
 import com.tripbora.repository.travelinfo.TravelInfoMapper;
+import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.kto.KtoFestivalImageDownloadService;
 import com.tripbora.service.post.PostContentSanitizer;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,7 +71,7 @@ class FestivalAdminServiceTest {
     @BeforeEach
     void setUp() {
         service = new FestivalAdminService(
-                travelInfoMapper, festivalInfoMapper, infoCategoryMapper,
+                travelInfoMapper, festivalInfoMapper, new InfoCategoryService(infoCategoryMapper),
                 new TravelInfoBookmarkService(bookmarkMapper), new PostContentSanitizer(), festivalImageDownloadService,
                 travelInfoService, festivalInfoService);
     }

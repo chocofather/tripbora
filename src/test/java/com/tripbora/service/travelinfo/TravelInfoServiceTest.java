@@ -19,6 +19,7 @@ import com.tripbora.repository.travelinfo.TravelInfoMapper;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.repository.category.CategoryMapper;
 import com.tripbora.repository.category.CountryCategoryMapper;
+import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.category.LocalizedReferenceNameResolver;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.post.PostContentSanitizer;
@@ -73,7 +74,8 @@ class TravelInfoServiceTest {
     @BeforeEach
     void setUp() {
         travelInfoService = new TravelInfoService(
-                travelInfoMapper, festivalInfoMapper, new TravelInfoBookmarkService(bookmarkMapper), infoCategoryMapper,
+                travelInfoMapper, festivalInfoMapper, new TravelInfoBookmarkService(bookmarkMapper),
+                new InfoCategoryService(infoCategoryMapper),
                 new PostContentSanitizer(), fileUploadService,
                 new TravelInfoLocalizationService(travelInfoMapper),
                 new ReferenceNameLocalizationService(

@@ -17,6 +17,7 @@ import com.tripbora.repository.travelinfo.TravelInfoMapper;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.repository.category.CategoryMapper;
 import com.tripbora.repository.category.CountryCategoryMapper;
+import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.category.LocalizedReferenceNameResolver;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.post.PostContentSanitizer;
@@ -61,7 +62,7 @@ class TravelInfoPublicLocalizationTest {
                 travelInfoMapper,
                 org.mockito.Mockito.mock(
                         com.tripbora.repository.travelinfo.FestivalInfoMapper.class),
-                new TravelInfoBookmarkService(bookmarkMapper), infoCategoryMapper,
+                new TravelInfoBookmarkService(bookmarkMapper), new InfoCategoryService(infoCategoryMapper),
                 new PostContentSanitizer(), fileUploadService,
                 new TravelInfoLocalizationService(travelInfoMapper),
                 new ReferenceNameLocalizationService(

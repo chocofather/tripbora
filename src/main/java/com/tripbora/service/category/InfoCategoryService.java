@@ -56,6 +56,26 @@ public class InfoCategoryService {
         return requireCategory(id);
     }
 
+    /**
+     * 다른 기능이 분류를 확인할 때 쓰는 조회. 없으면 {@code null}이고, 그때의 처리는 호출한 기능이 정한다.
+     *
+     * <p>{@link #getById}는 없을 때 404 예외를 던지고, 참여한 트랜잭션도 되돌리게 만들므로 대신 쓰지 않는다.
+     * {@link #findAllCategories}와 같은 이유로 트랜잭션을 열지 않는다.
+     */
+    public InfoCategory findCategory(Long id) {
+        return infoCategoryMapper.findById(id);
+    }
+
+    /**
+     * 다른 기능이 분류 이름을 맞출 때 쓰는 전체 조회.
+     *
+     * <p>{@code @Transactional}을 붙이지 않는다. 호출한 쪽에 트랜잭션이 있으면 그대로 참여한다. 없을 때 새로 열면
+     * DB 연결 실패가 {@code DataAccessException}이 아닌 예외로 바뀌어 관리자 API의 503 응답이 깨진다.
+     */
+    public List<InfoCategory> findAllCategories() {
+        return infoCategoryMapper.findAll();
+    }
+
     @Transactional
     public Long create(InfoCategoryForm form) {
         String name = normalizeAndValidate(form);

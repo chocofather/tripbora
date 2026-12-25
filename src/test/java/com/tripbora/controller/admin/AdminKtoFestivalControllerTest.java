@@ -12,6 +12,7 @@ import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.kto.AdminKtoFestivalSearchService;
 import com.tripbora.service.kto.KtoFestivalService;
 import com.tripbora.service.kto.KtoTourApiException;
+import com.tripbora.service.travelinfo.FestivalInfoService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AdminKtoFestivalController.class)
-@Import({SecurityConfig.class, AdminKtoFestivalSearchService.class})
+@Import({SecurityConfig.class, AdminKtoFestivalSearchService.class, FestivalInfoService.class})
 class AdminKtoFestivalControllerTest {
 
     @Autowired

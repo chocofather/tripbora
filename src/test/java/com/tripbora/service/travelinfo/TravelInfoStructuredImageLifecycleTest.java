@@ -13,6 +13,7 @@ import com.tripbora.repository.category.CountryCategoryMapper;
 import com.tripbora.repository.category.InfoCategoryMapper;
 import com.tripbora.repository.travelinfo.FestivalInfoMapper;
 import com.tripbora.repository.travelinfo.TravelInfoMapper;
+import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.category.LocalizedReferenceNameResolver;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.file.FileUploadService;
@@ -77,7 +78,8 @@ class TravelInfoStructuredImageLifecycleTest {
     @BeforeEach
     void setUp() {
         travelInfoService = new TravelInfoService(
-                travelInfoMapper, festivalInfoMapper, new TravelInfoBookmarkService(bookmarkMapper), infoCategoryMapper,
+                travelInfoMapper, festivalInfoMapper, new TravelInfoBookmarkService(bookmarkMapper),
+                new InfoCategoryService(infoCategoryMapper),
                 new PostContentSanitizer(), fileUploadService,
                 new TravelInfoLocalizationService(travelInfoMapper),
                 new ReferenceNameLocalizationService(

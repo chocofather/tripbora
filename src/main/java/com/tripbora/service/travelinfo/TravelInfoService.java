@@ -18,9 +18,9 @@ import com.tripbora.model.TravelInfoContentFormat;
 import com.tripbora.model.TravelInfoContentType;
 import com.tripbora.model.TravelInfoScope;
 import com.tripbora.model.TravelInfoTranslation;
-import com.tripbora.repository.category.InfoCategoryMapper;
 import com.tripbora.repository.travelinfo.FestivalInfoMapper;
 import com.tripbora.repository.travelinfo.TravelInfoMapper;
+import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.service.post.PostContentSanitizer;
@@ -69,7 +69,7 @@ public class TravelInfoService {
     /** 축제 글의 개최연도를 이 경로에서 바꾸지 못하게 확인할 때만 쓴다. */
     private final FestivalInfoMapper festivalInfoMapper;
     private final TravelInfoBookmarks travelInfoBookmarks;
-    private final InfoCategoryMapper infoCategoryMapper;
+    private final InfoCategoryService infoCategoryService;
     private final PostContentSanitizer postContentSanitizer;
     private final FileUploadService fileUploadService;
     private final TravelInfoLocalizationService travelInfoLocalizationService;
@@ -361,7 +361,7 @@ public class TravelInfoService {
     @Transactional(readOnly = true)
     public AdminTravelInfoDetailDto getAdminDetail(Long id) {
         TravelInfo travelInfo = requireTravelInfo(travelInfoMapper.findById(id));
-        InfoCategory category = infoCategoryMapper.findById(travelInfo.getCategoryId());
+        InfoCategory category = infoCategoryService.findCategory(travelInfo.getCategoryId());
         List<InfoPeriod> periods = travelInfo.getContentType() == TravelInfoContentType.FESTIVAL
                 ? travelInfoMapper.findPeriodsByInfoId(id)
                 : List.of();
@@ -908,7 +908,7 @@ public class TravelInfoService {
         if (form.getCategoryId() == null) {
             throw new TravelInfoValidationException("categoryId", "정보 카테고리를 선택해 주세요.");
         }
-        InfoCategory category = infoCategoryMapper.findById(form.getCategoryId());
+        InfoCategory category = infoCategoryService.findCategory(form.getCategoryId());
         if (category == null) {
             throw new TravelInfoValidationException("categoryId", "존재하지 않는 정보 카테고리입니다.");
         }

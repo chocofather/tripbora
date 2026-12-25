@@ -3,7 +3,7 @@ package com.tripbora.service.kto;
 import com.tripbora.dto.kto.KtoFestivalSearchItemResponse;
 import com.tripbora.dto.kto.KtoFestivalSearchResponse;
 import com.tripbora.model.FestivalInfo;
-import com.tripbora.repository.travelinfo.FestivalInfoMapper;
+import com.tripbora.service.travelinfo.FestivalInfoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -22,7 +22,7 @@ public class AdminKtoFestivalSearchService {
     private static final int SCAN_PAGE_SIZE = 20;
 
     private final KtoFestivalService ktoFestivalService;
-    private final FestivalInfoMapper festivalInfoMapper;
+    private final FestivalInfoService festivalInfoService;
 
     public KtoFestivalSearchResponse search(LocalDate startDate, LocalDate endDate,
                                             int pageNo, int numOfRows, boolean unregisteredOnly) {
@@ -92,7 +92,7 @@ public class AdminKtoFestivalSearchService {
                 .distinct()
                 .toList();
         Map<Occurrence, Long> registered = contentIds.isEmpty() ? Map.of()
-                : festivalInfoMapper.findOccurrencesByContentIds(KTO_SOURCE_TYPE, contentIds).stream()
+                : festivalInfoService.findOccurrences(KTO_SOURCE_TYPE, contentIds).stream()
                 .collect(Collectors.toMap(
                         info -> new Occurrence(info.getExternalContentId(), info.getEventYear()),
                         FestivalInfo::getInfoId));

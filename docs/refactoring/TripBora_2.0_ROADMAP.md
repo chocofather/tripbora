@@ -420,9 +420,12 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] I2-1에서 여행지 등록 조율 서비스를 `service.destinationimport`로 옮기고, 번역 원문 해시 계산을 카탈로그로 옮겼다. 외부 요청 순서, 중복 검사, 출처·라이선스, 대표 사진, 트랜잭션, 실패 시 파일 정리와 응답은 그대로다. 전체 Java 9,468건에서 신규 회귀는 0건이고, 모듈 경계 예외는 198건에서 190건으로 줄었다. MySQL과 실제 외부 API는 검증하지 않았다. [I2-1 결과](phase06-plan.adoc#phase06-i2-1)
 - [x] I2-2에서 여행지와 관광공사 사진을 함께 저장하는 트랜잭션의 진입점을 `KtoPhotoImportPersistenceService`로 옮겼다. 저장의 원자성, 일괄 등록의 항목별 트랜잭션과 재시도, SQL 순서, 응답, 파일 정리는 그대로다. 전체 Java 9,487건에서 신규 회귀는 0건이고, 모듈 경계 예외는 190건에서 187건으로 줄었다. 실제 외부 API는 검증하지 않았다. [I2-2 결과](phase06-plan.adoc#phase06-i2-2)
 - [x] I2 최종 완료. 격리 MySQL 실행 `d1fd1defb0da`에서 변경 전후 13개 시나리오의 결과, SQL 호출 순서, 쓰기 행 수, SQL·데이터 해시가 일치했다. 등록의 전체 롤백·파일 정리, 일괄 등록의 항목별 커밋과 재시도, 같은 외부 ID 동시 등록의 거절을 확인했다. 앞선 두 실행의 실패는 러너의 잠금 관측 오류였으며 조건을 완화하지 않고 고쳤다. `I2_COMPARE MATCH 13`, `I2_VERDICT PASS`, `I2_CLEANUP containers=0 networks=0`을 대조했다. 실제 공급자 API와 관리자 브라우저는 검증하지 않았다. [I2 통합 검증 결과](phase06-plan.adoc#phase06-i2-result)
+- [x] I3-1에서 축제·여행정보 서비스 5개의 분류·개최분 조회를 `InfoCategoryService`와 `FestivalInfoService`로 옮겼다. SQL, 조회 결과, 예외 유형, 트랜잭션과 응답은 그대로다. 전체 Java 9,507건에서 신규 회귀는 0건이고, 모듈 경계 예외는 187건에서 181건으로 줄었다. MySQL과 실제 외부 API는 검증하지 않았다. [I3-1 결과](phase06-plan.adoc#phase06-i3-1)
+- [ ] I3-2에서 축제 사진의 준비와 저장 트랜잭션을 분리하고, 격리 MySQL에서 I3-1과 함께 전후를 비교한다. 별도 승인 후 시작한다. [I3-1 상태](phase06-plan.adoc#phase06-i3-1)
 - [ ] 관광공사 사진의 제목·촬영자로 화면이 보낸 값을 그대로 쓰는 문제는 별도 후속 과제로 둔다. 동시 중복 등록은 Phase 09에서 다룬다. [I1-1 결과](phase06-plan.adoc#phase06-i1-1)
 - [ ] 검증 번들 빌드로 Gradle 출력 경로가 바뀐 뒤 `build/classes`에 옛 클래스가 남아 경계 검사가 거짓으로 실패하는 문제를 Z1에서 검토한다. [현상과 검토 범위](phase06-plan.adoc#phase06-z1-stale-classes)
 - [ ] `operations → translation` 순환 행의 근본 원인인 `shared → web` 참조를 Z1에서 검토한다. [원인과 해소 방안](phase06-plan.adoc#phase06-x4-boundary)
+- [ ] `HomeFestivalRegionService`가 관광공사 지역 매칭을 직접 참조해 `travelinfo`와 `ingestion`의 순환이 남는 문제를 Z1에서 검토한다. I3 범위에서 제외했다. [근거와 검토 범위](phase06-plan.adoc#phase06-z1-home-festival-region)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인
@@ -458,6 +461,7 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [ ] P5 코드 분석에서 발견한 잠재 문제 3건의 재현 여부 확인: 다른 화면에서 지운 여행정보·축제의 잔존 파일, 탈퇴 파기 뒤 추가되는 북마크, 카테고리 행 잠금에 따른 대기. 실제 발생은 확인하지 않았으며 확인된 결함과 구분한다. [근거](phase06-plan.adoc#phase06-p5-potential-issues)
 - [ ] **미해결.** 같은 관광공사 사진을 동시에 추가하면 두 번 저장되는 문제의 해소. 여행지 행 잠금과 중복 검사가 없으며 격리 MySQL에서 재현했다. I1 이전부터 있던 동작이다. [재현과 검토 범위](phase06-plan.adoc#phase06-i1-kto-duplicate)
 - [ ] **미해결.** 여행지 등록의 기존 결함 5건을 검토한다. 테스트로 재현한 3건은 관광공사 일괄등록의 전체 중단, Wikidata 일괄등록의 저장 후 실패 표시, 관광공사 사진 실패 시 등록 폼 유실이다. 코드로만 확인한 2건은 이름·위치가 같은 여행지의 동시 등록과 커밋 결과가 불명확할 때의 사진 삭제다. I2 이전부터 있던 동작이다. [근거와 검토 범위](phase06-plan.adoc#phase06-i2-existing-issues)
+- [ ] **미해결.** 축제 등록의 기존 결함 4건을 검토한다. 대역 테스트로 일부만 재현한 2건은 커밋 결과가 불명확할 때의 사진 삭제와 255자를 넘는 사진 이름의 등록 실패다. 코드로만 확인한 1건은 관광공사 응답 지연이 다른 관리자의 일괄 작업까지 막는 문제, 스키마로만 확인한 1건은 이모지 저장 실패다. 실제 MySQL에서 재현한 항목은 없으며 I3 이전부터 있던 동작이다. [근거와 검토 범위](phase06-plan.adoc#phase06-i3-existing-issues)
 - [ ] API 및 웹 성능을 기준선과 동일 조건에서 비교, 개선되지 않은 항목도 기록
 - [ ] 건강 상태 점검, 로그·모니터링, CI 검증 및 롤백 절차 개선 검토
 - [ ] 운영 Docker 이미지 빌드 시 빌드 입력의 전체 Git SHA를 `org.opencontainers.image.revision`에 자동 기록하고, 실행 이미지 ID·JAR SHA-256·배포 시점과 함께 대조해 배포 이력에 남기는 절차 검증

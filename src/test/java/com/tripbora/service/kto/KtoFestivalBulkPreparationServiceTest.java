@@ -6,6 +6,8 @@ import com.tripbora.model.InfoCategory;
 import com.tripbora.model.TravelInfoContentType;
 import com.tripbora.repository.category.InfoCategoryMapper;
 import com.tripbora.repository.travelinfo.FestivalInfoMapper;
+import com.tripbora.service.category.InfoCategoryService;
+import com.tripbora.service.travelinfo.FestivalInfoService;
 import com.tripbora.service.travelinfo.FestivalRegistrationService;
 import com.tripbora.service.travelinfo.FestivalValidationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,7 +28,8 @@ class KtoFestivalBulkPreparationServiceTest {
 
     @BeforeEach
     void setup() {
-        service = new KtoFestivalBulkPreparationService(kto, foreign, categories, registration, festivals);
+        service = new KtoFestivalBulkPreparationService(kto, foreign, new InfoCategoryService(categories), registration,
+                new FestivalInfoService(festivals));
         InfoCategory category = new InfoCategory(); category.setId(8L); category.setName("축제");
         category.setContentType(TravelInfoContentType.FESTIVAL);
         when(categories.findAll()).thenReturn(List.of(category));

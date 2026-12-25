@@ -16,6 +16,7 @@ import com.tripbora.model.TravelInfoScope;
 import com.tripbora.repository.category.InfoCategoryMapper;
 import com.tripbora.repository.travelinfo.FestivalInfoMapper;
 import com.tripbora.repository.travelinfo.TravelInfoMapper;
+import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.kto.KtoDownloadedFestivalImage;
 import com.tripbora.service.kto.KtoFestivalImageDownloadService;
 import com.tripbora.service.kto.KtoFestivalService;
@@ -86,7 +87,7 @@ class FestivalRegistrationServiceTest {
     @BeforeEach
     void setUp() {
         service = new FestivalRegistrationService(
-                travelInfoMapper, festivalInfoMapper, infoCategoryMapper, new PostContentSanitizer(),
+                travelInfoMapper, festivalInfoMapper, new InfoCategoryService(infoCategoryMapper), new PostContentSanitizer(),
                 ktoFestivalService, festivalImageDownloadService, travelInfoService,
                 festivalInfoService);
     }

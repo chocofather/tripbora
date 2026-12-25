@@ -4,8 +4,8 @@ import com.tripbora.dto.FestivalCreateForm;
 import com.tripbora.dto.kto.*;
 import com.tripbora.model.InfoCategory;
 import com.tripbora.model.TravelInfoContentType;
-import com.tripbora.repository.category.InfoCategoryMapper;
-import com.tripbora.repository.travelinfo.FestivalInfoMapper;
+import com.tripbora.service.category.InfoCategoryService;
+import com.tripbora.service.travelinfo.FestivalInfoService;
 import com.tripbora.service.travelinfo.FestivalRegistrationService;
 import com.tripbora.service.travelinfo.FestivalValidationException;
 import lombok.RequiredArgsConstructor;
@@ -24,9 +24,9 @@ public class KtoFestivalBulkPreparationService {
     private static final int MAX_PREVIEWS = 500;
     private final KtoFestivalService kto;
     private final KtoForeignTourService foreign;
-    private final InfoCategoryMapper categories;
+    private final InfoCategoryService categories;
     private final FestivalRegistrationService registration;
-    private final FestivalInfoMapper festivals;
+    private final FestivalInfoService festivals;
     private final Map<String, Prepared> previews = new LinkedHashMap<>();
 
     // 동시에 여러 관리자가 미리보기를 눌러도 KTO 호출을 한꺼번에 몰아 보내지 않는다.
@@ -100,15 +100,15 @@ public class KtoFestivalBulkPreparationService {
     }
 
     public boolean isRegistered(FestivalCreateForm form) {
-        return form.getStartDate() != null && festivals.countOccurrence("KTO_TOURAPI",
-                form.getKtoFestivalContentId(), form.getStartDate().getYear()) > 0;
+        return form.getStartDate() != null && festivals.isOccurrenceRegistered("KTO_TOURAPI",
+                form.getKtoFestivalContentId(), form.getStartDate().getYear());
     }
 
     private FestivalCreateForm map(KtoFestivalAutofillResponse detail) {
         FestivalCreateForm form = new FestivalCreateForm();
         form.setTitle(detail.title()); form.setContent(paragraphs(detail.overview()));
         form.setStartDate(detail.eventStartDate()); form.setEndDate(detail.eventEndDate());
-        InfoCategory category = categories.findAll().stream()
+        InfoCategory category = categories.findAllCategories().stream()
                 .filter(candidate -> candidate.getContentType() == TravelInfoContentType.FESTIVAL
                         && Objects.equals(candidate.getName(), detail.categoryName()))
                 .findFirst().orElse(null);

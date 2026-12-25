@@ -7,6 +7,7 @@ import com.tripbora.dto.wikidata.WikipediaDescriptionPreview.LanguageEntry;
 import com.tripbora.model.CountryCategory;
 import com.tripbora.model.DestinationType;
 import com.tripbora.service.category.CountryCategoryService;
+import com.tripbora.service.destination.PreparedDestinationImage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,7 +42,7 @@ class WikidataRegistrationServiceTest {
         form.setWikipediaRevisionIds(Arrays.asList(101L, null, null, null, null));
         form.getTranslations().get(0).setDescription("Text ko");
         var selections = List.of(new CommonsPhotoImportService.Selection("A.jpg", true));
-        var prepared = List.of(new PreparedCommonsPhoto("/uploads/destinations/a.jpg", true,
+        var prepared = List.of(new PreparedDestinationImage("/uploads/destinations/a.jpg", true,
                 new com.tripbora.model.DestinationImageCommonsSource()));
         // 세 재검증이 모두 시작돼야 풀리는 문. 순서대로 실행하면 제한 시간 안에 풀리지 않는다.
         java.util.concurrent.CountDownLatch allStarted = new java.util.concurrent.CountDownLatch(3);
@@ -73,7 +74,7 @@ class WikidataRegistrationServiceTest {
         DestinationForm form = form();
         givenFreshEntityAndRegion();
         var selections = List.of(new CommonsPhotoImportService.Selection("A.jpg", true));
-        var prepared = List.of(new PreparedCommonsPhoto("/uploads/destinations/a.jpg", true,
+        var prepared = List.of(new PreparedDestinationImage("/uploads/destinations/a.jpg", true,
                 new com.tripbora.model.DestinationImageCommonsSource()));
         when(wikidata.revalidate("Q243", freshEntity)).thenReturn(new WikidataDestinationPreview("Q243",
                 null, null, null, null, List.of(), null, null, null, null, null, null, null, null));

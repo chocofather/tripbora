@@ -1448,7 +1448,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/x1/ru
 [[phase06-i1-1]]
 === I1-1 관광공사 사진 추가 서비스 이동
 
-* *상태.* **2026-12-25 구현과 자동 검증을 완료했다.** 실제 관광공사 API와 MySQL에는 연결하지 않았다. I1의 나머지인 I1-2 Commons와 I1-3 Pixabay는 시작하지 않았다.
+* *상태.* **2026-12-25 구현과 자동 검증을 완료했다.** 실제 관광공사 API와 MySQL에는 연결하지 않았다. 이어진 Commons 이동은 link:#phase06-i1-2[I1-2]에 기록한다. I1-3 Pixabay는 시작하지 않았다.
 * *변경.* `DestinationKtoImageManagementService`를 `service.destination`에서 `service.kto`로 옮기고 관리자 Controller 두 곳의 import를 고쳤다. 메서드 본문과 Bean 이름은 그대로다. 저장은 기존 `KtoPhotoImportPersistenceService`와 `DestinationImageService`를 그대로 쓴다. SQL, 화면, JavaScript, 보안 설정, API 명세는 바꾸지 않았다.
 * *경계.* `ModuleBoundaryTest` 실측 결과 예외는 220건에서 217건으로 줄었고 추가된 예외는 없다. 삭제된 3건은 옮긴 서비스가 `KtoSelectedPhotoRequest`, `KtoPhotoImportService`, `KtoPhotoImportPersistenceService`를 참조하던 `direction` 행이다.
 
@@ -1473,6 +1473,32 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/x1/ru
 * *격리 설정 오류.* 첫 전체 실행에서는 `StaticResourceDeploymentTest` 3건이 원장과 달랐다. 검증용 임시 폴더 이름의 `\t`가 속성 값에서 탭으로 해석된 탓이다. 폴더 이름만 바꾸자 이동 전후 코드 모두 원장과 같은 결과가 나왔다.
 * *미검증.* 실제 관광공사 API 응답, 실제 MySQL의 저장과 롤백, 로그인한 관리자 화면에서의 추가는 확인하지 않았다.
 * *별도 후속 과제.* 관광공사 사진 추가에는 여행지 행 잠금과 중복 검사가 없고, 제목과 촬영자는 화면이 보낸 값을 그대로 쓴다. 이번 이동에서는 고치지 않았다.
+
+[[phase06-i1-2]]
+=== I1-2 Commons 사진 추가 서비스 이동
+
+* *상태.* **2026-12-25 구현과 자동 검증을 완료했다.** 실제 Wikimedia API와 MySQL에는 연결하지 않았다. I1-3 Pixabay는 시작하지 않았다.
+* *이동.* `DestinationCommonsImageManagementService`를 `service.destination`에서 `service.wikidata`로 옮겼다. 후보 확인, 중복 사전 확인, 준비, 저장, 실패 시 정리 순서는 그대로다. `DestinationMapper` 직접 참조는 같은 조회를 그대로 넘기는 `DestinationService` 메서드로 바꿨고, 이를 위해 `findWikidataQid`를 추가했다.
+* *공통 타입.* 필드가 같던 `PreparedCommonsPhoto`와 `PreparedPixabayPhoto`를 카탈로그의 `PreparedDestinationImage`로 합쳤다. Commons 저장 트랜잭션 안의 중복은 `DuplicateDestinationImageException`으로 알린다. `IllegalArgumentException`을 이어받으므로 상태 코드와 문구는 같다.
+* *Pixabay.* 공통 타입 적용과 import만 바꿨다. 서비스 위치, 로직, 중복 예외(`PixabayPhotoException`)는 그대로다.
+* *경계.* `ModuleBoundaryTest` 실측 결과 예외는 217건에서 211건으로 줄었다. 7건을 삭제하고 1건을 추가했다. 추가한 행은 아직 카탈로그에 있는 Pixabay 서비스가 옮긴 Commons 서비스의 해외 여행지 판별을 쓰는 참조이며, I1-3에서 해소한다.
+
+==== I1-2 특성 테스트
+
+`CommonsPhotoAddFlowTest` 12건은 선택값 해석부터 저장까지 실제 서비스를 이어서 실행한다. Wikidata, Commons, 원본 서버는 로컬 HTTP 서버로, Mapper는 SQL을 기록하는 대역으로 대신한다. 이동 전 코드에서 먼저 통과를 확인했고 이동 후에도 기대값은 같다.
+
+* *출처.* 파일 판본, 저작자, 크레딧, 출처 URL, 라이선스 근거, QID 등 저장하는 값 전체를 비교한다. 검색으로 고른 사진은 QID 없이 저장한다.
+* *선별.* 후보에 없거나 라이선스가 맞지 않는 사진은 내려받지 않는다. 5장까지 선택 순서대로 저장하고 6장은 외부 요청 전에 거절한다. 동시 다운로드는 3장을 넘지 않으며 1920px 렌디션을 요청한다.
+* *중복과 대표.* 이미 등록된 사진은 외부 요청 전에, 그 사이 등록된 사진은 여행지 행을 잠근 뒤 거절한다. 새 대표를 고르지 않으면 기존 대표를 유지한다.
+* *실패.* 다운로드 실패, 429, 이미지 저장, 출처 저장, 커밋 실패에서 이번에 받은 파일만 지운다. 429는 남은 대기 시간을 유지하고, 저장 실패 후 다시 추가하면 성공한다.
+
+`AdminExternalImportContractTest`와 `AdminDestinationImageControllerTest`는 새 중복 예외도 기존과 같은 400 응답과 화면 문구로 이어지는지 확인한다.
+
+==== I1-2 전후 비교
+
+* *전체 회귀.* Java 9,427건 중 9,291건 통과, 고정 실패 133건, 건너뜀 3건으로 원장과 일치하고 신규 회귀는 0건이다. I1-1보다 늘어난 14건은 새 테스트 13건과, 지난 실행의 패키지 필터에서 빠졌던 `ProductionForwardedHeadersTest` 1건이다. W1의 네 가지 완료 순서 각 120회, Spring 전체 컨텍스트, REST·HTTP·STOMP 매핑, STOMP 인증 테스트도 통과했다. JavaScript 단위 409건도 모두 통과했다.
+* *테스트 순서 의존 해소.* 첫 전체 실행에서 `DestinationImageServiceTest`의 로그 확인 1건이 실패했다. `ErrorPageRenderingTest`가 남긴 루트 로그 수준 `ERROR` 때문에 WARN 로그가 기록되지 않은 것으로, 두 클래스를 한 JVM에서 돌리면 이동 전 코드에서도 재현된다. 테스트가 자기 로그 수준을 정하고 되돌리게 했으며 기대값은 바꾸지 않았다.
+* *미검증.* 실제 Wikidata·Commons 응답, 실제 MySQL의 행 잠금·저장·롤백, 로그인한 관리자 화면에서의 추가는 확인하지 않았다.
 
 == 1. 고정 조건과 작업 방식
 

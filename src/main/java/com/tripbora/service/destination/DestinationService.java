@@ -220,6 +220,11 @@ public class DestinationService {
         return destinationMapper.findIdByExternalContentId(WIKIDATA_SOURCE_TYPE, qid);
     }
 
+    /** 여행지에 연결된 Wikidata QID를 저장된 그대로 돌려준다. 없으면 null이며 형식은 확인하지 않는다. */
+    public String findWikidataQid(Long destinationId) {
+        return destinationMapper.findExternalContentIdBySourceType(destinationId, WIKIDATA_SOURCE_TYPE);
+    }
+
     // 후보 목록의 등록 여부 표시는 DestinationDuplicateService(외부 ID·Place ID·이름·위치 공통 판별)가 맡는다.
 
     public List<Destination> getDomesticDestinations() {

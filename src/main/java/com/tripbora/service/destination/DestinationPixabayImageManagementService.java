@@ -17,7 +17,7 @@ import com.tripbora.service.pixabay.PixabayHit;
 import com.tripbora.service.pixabay.PixabayImageSearchService;
 import com.tripbora.service.pixabay.PixabayImageSearchService.PixabaySearchResult;
 import com.tripbora.service.pixabay.PixabayPhotoException;
-import com.tripbora.service.pixabay.PreparedPixabayPhoto;
+import com.tripbora.service.wikidata.DestinationCommonsImageManagementService;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -196,7 +196,7 @@ public class DestinationPixabayImageManagementService {
         }
 
         boolean hasMain = images.stream().anyMatch(image -> Boolean.TRUE.equals(image.getIsMain()));
-        List<PreparedPixabayPhoto> prepared = download(hits, !hasMain);
+        List<PreparedDestinationImage> prepared = download(hits, !hasMain);
         try {
             persistenceService.addPixabayPhotosToExistingDestination(destinationId, prepared);
         } catch (RuntimeException exception) {
@@ -229,17 +229,17 @@ public class DestinationPixabayImageManagementService {
      * 동시에 최대 {@value #MAX_PARALLEL_DOWNLOADS}장씩 내려받는다. 하나라도 실패하면 나머지가 끝나기를 기다린 뒤
      * 이번에 받은 파일을 모두 지운다. 요청 한도(429)는 다시 시도하지 않고 바로 알린다.
      */
-    private List<PreparedPixabayPhoto> download(List<PixabayHit> hits, boolean assignDefaultMain) {
+    private List<PreparedDestinationImage> download(List<PixabayHit> hits, boolean assignDefaultMain) {
         LocalDateTime checkedAt = LocalDateTime.now(clock);
-        List<CompletableFuture<PreparedPixabayPhoto>> downloads = new ArrayList<>();
+        List<CompletableFuture<PreparedDestinationImage>> downloads = new ArrayList<>();
         for (int index = 0; index < hits.size(); index++) {
             PixabayHit hit = hits.get(index);
             boolean main = assignDefaultMain && index == 0;
             downloads.add(CompletableFuture.supplyAsync(() -> downloadOne(hit, main, checkedAt), executor));
         }
-        List<PreparedPixabayPhoto> prepared = new ArrayList<>();
+        List<PreparedDestinationImage> prepared = new ArrayList<>();
         RuntimeException firstFailure = null;
-        for (CompletableFuture<PreparedPixabayPhoto> download : downloads) {
+        for (CompletableFuture<PreparedDestinationImage> download : downloads) {
             try {
                 prepared.add(join(download));
             } catch (RuntimeException exception) {
@@ -260,12 +260,12 @@ public class DestinationPixabayImageManagementService {
      * 응답에 있는 가장 좋은 판(imageURL → fullHDURL → largeImageURL)부터 받는다. 크기·형식 문제로 받지 못하면
      * 다음 판으로 한 번씩만 넘어간다. 요청 한도는 더 시도하지 않는다.
      */
-    private PreparedPixabayPhoto downloadOne(PixabayHit hit, boolean main, LocalDateTime checkedAt) {
+    private PreparedDestinationImage downloadOne(PixabayHit hit, boolean main, LocalDateTime checkedAt) {
         String lastReason = "내려받을 이미지 주소가 없습니다.";
         for (PixabayHit.DownloadCandidate candidate : hit.downloadCandidates()) {
             try {
                 KtoDownloadedPhoto downloaded = downloadService.downloadPixabayImage(candidate.url());
-                return new PreparedPixabayPhoto(downloaded.localImageUrl(), main, source(hit, candidate, checkedAt));
+                return new PreparedDestinationImage(downloaded.localImageUrl(), main, source(hit, candidate, checkedAt));
             } catch (PhotoDownloadRateLimitedException exception) {
                 throw PixabayApiException.rateLimited();
             } catch (InvalidKtoPhotoUrlException exception) {
@@ -304,8 +304,8 @@ public class DestinationPixabayImageManagementService {
         return source;
     }
 
-    private void cleanup(List<PreparedPixabayPhoto> photos) {
-        for (PreparedPixabayPhoto photo : photos) {
+    private void cleanup(List<PreparedDestinationImage> photos) {
+        for (PreparedDestinationImage photo : photos) {
             try {
                 downloadService.deleteDownloadedPhoto(photo.localImageUrl());
             } catch (RuntimeException cleanupFailure) {

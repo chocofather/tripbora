@@ -1,5 +1,6 @@
 package com.tripbora.service.wikidata;
 
+import com.tripbora.service.destination.PreparedDestinationImage;
 import com.tripbora.service.kto.KtoDownloadedPhoto;
 import com.tripbora.service.kto.KtoPhotoDownloadException;
 import com.tripbora.service.kto.KtoPhotoDownloadService;
@@ -117,14 +118,14 @@ class CommonsPhotoImportServiceTest {
         when(downloads.downloadCommonsImage(rendition("File:Other view.jpg"))).thenReturn(
                 new KtoDownloadedPhoto("/uploads/destinations/b.png", RENDITION, "image/png", 10));
 
-        List<PreparedCommonsPhoto> prepared = service.prepare("Q243", List.of(
+        List<PreparedDestinationImage> prepared = service.prepare("Q243", List.of(
                 new CommonsPhotoImportService.Selection("Tour Eiffel.jpg", false),
                 new CommonsPhotoImportService.Selection("Other view.jpg", false)), false);
 
         verify(commons, never()).getImageInfo(anyList());
-        assertThat(prepared).extracting(PreparedCommonsPhoto::localImageUrl)
+        assertThat(prepared).extracting(PreparedDestinationImage::localImageUrl)
                 .containsExactly("/uploads/destinations/a.jpg", "/uploads/destinations/b.png");
-        assertThat(prepared).extracting(PreparedCommonsPhoto::main).containsExactly(true, false);
+        assertThat(prepared).extracting(PreparedDestinationImage::main).containsExactly(true, false);
         var source = prepared.get(0).source();
         assertThat(source.getAuthorText()).isEqualTo(longAuthor).hasSizeGreaterThan(500);
         assertThat(source.getWikidataQid()).isEqualTo("Q243");
@@ -392,14 +393,14 @@ class CommonsPhotoImportServiceTest {
                 new CommonsPhotoImportService.Selection("Other view.jpg", false));
 
         assertThat(service.prepareForExistingDestination("Q243", both, true))
-                .extracting(PreparedCommonsPhoto::main).containsExactly(false, false);
+                .extracting(PreparedDestinationImage::main).containsExactly(false, false);
         assertThat(service.prepareForExistingDestination("Q243", List.of(
                 new CommonsPhotoImportService.Selection("Tour Eiffel.jpg", false),
                 new CommonsPhotoImportService.Selection("Other view.jpg", true)), true))
-                .extracting(PreparedCommonsPhoto::main).containsExactly(false, true);
+                .extracting(PreparedDestinationImage::main).containsExactly(false, true);
         // 대표 사진이 없던 여행지는 첫 사진을 대표로 둔다.
         assertThat(service.prepareForExistingDestination("Q243", both, false))
-                .extracting(PreparedCommonsPhoto::main).containsExactly(true, false);
+                .extracting(PreparedDestinationImage::main).containsExactly(true, false);
         // 기존 여행지 추가도 저장 전 재검증(후보·원본 메타데이터 재조회)을 그대로 쓴다.
         org.mockito.Mockito.verify(wikidata, org.mockito.Mockito.times(3)).getCommonsSitelinkEntity("Q243");
         org.mockito.Mockito.verify(wikidata, org.mockito.Mockito.times(3)).getClaims("Q243", "P18");
@@ -451,7 +452,7 @@ class CommonsPhotoImportServiceTest {
         when(downloads.downloadCommonsImage(rendition("File:Petronas Towers.jpg"))).thenReturn(
                 new KtoDownloadedPhoto("/uploads/destinations/p.jpg", RENDITION, "image/jpeg", 10));
 
-        List<PreparedCommonsPhoto> prepared = service.prepareSearchResultsForExistingDestination(
+        List<PreparedDestinationImage> prepared = service.prepareSearchResultsForExistingDestination(
                 List.of(new CommonsPhotoImportService.Selection("Petronas Towers.jpg", false)), true);
 
         var source = prepared.get(0).source();

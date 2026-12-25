@@ -7,7 +7,6 @@ import com.tripbora.service.kto.KtoPhotoImportService;
 import com.tripbora.service.kto.PreparedKtoPhoto;
 import com.tripbora.model.DestinationImageCommonsSource;
 import com.tripbora.service.wikidata.CommonsPhotoImportService;
-import com.tripbora.service.wikidata.PreparedCommonsPhoto;
 import com.tripbora.service.wikidata.WikidataRegistrationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -194,7 +193,7 @@ class DestinationSaveOrchestrationServiceTest {
         form.setCommonsSelectedPhotosJson("{\"qid\":\"Q243\",\"photos\":[{\"fileName\":\"A.jpg\",\"main\":true}]}");
         List<CommonsPhotoImportService.Selection> selections =
                 List.of(new CommonsPhotoImportService.Selection("A.jpg", true));
-        List<PreparedCommonsPhoto> prepared = List.of(new PreparedCommonsPhoto(
+        List<PreparedDestinationImage> prepared = List.of(new PreparedDestinationImage(
                 "/uploads/destinations/a.jpg", true, new DestinationImageCommonsSource()));
         when(commons.parseSelections(form.getCommonsSelectedPhotosJson(), "Q243")).thenReturn(selections);
         when(wikidata.prepareRegistration(form, selections, false))

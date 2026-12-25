@@ -10,9 +10,6 @@ import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
 import com.tripbora.service.kto.KtoPhotoImportPersistenceService;
 import com.tripbora.service.kto.PreparedKtoPhoto;
 import com.tripbora.service.pixabay.PixabayPhotoException;
-import com.tripbora.service.pixabay.PreparedPixabayPhoto;
-import com.tripbora.service.wikidata.CommonsPhotoSelectionException;
-import com.tripbora.service.wikidata.PreparedCommonsPhoto;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
@@ -137,8 +134,8 @@ class DestinationSavePersistenceServiceTest {
         DestinationForm form = new DestinationForm();
         form.setWikidataQid("Q243");
         when(destinationService.registerDestination(form, 7L, "WIKIDATA", "Q243")).thenReturn(9L);
-        PreparedCommonsPhoto main = commonsPhoto("/uploads/destinations/a.jpg", "File:A.jpg", true);
-        PreparedCommonsPhoto extra = commonsPhoto("/uploads/destinations/b.jpg", "File:B.jpg", false);
+        PreparedDestinationImage main = commonsPhoto("/uploads/destinations/a.jpg", "File:A.jpg", true);
+        PreparedDestinationImage extra = commonsPhoto("/uploads/destinations/b.jpg", "File:B.jpg", false);
         doAnswer(invocation -> {
             List<DestinationImage> images = invocation.getArgument(1);
             images.get(0).setId(501L);
@@ -176,12 +173,12 @@ class DestinationSavePersistenceServiceTest {
         assertThatThrownBy(() -> service.registerWikidataDestination(form, 7L, java.util.Map.of(), List.of(
                 commonsPhoto("/uploads/destinations/a.jpg", "File:A.jpg", true),
                 commonsPhoto("/uploads/destinations/b.jpg", "File:A.jpg", false))))
-                .isInstanceOf(CommonsPhotoSelectionException.class);
+                .isInstanceOf(DuplicateDestinationImageException.class);
 
         when(destinationMapper.countCommonsImageSource(9L, "File:C.jpg")).thenReturn(1);
         assertThatThrownBy(() -> service.registerWikidataDestination(form, 7L, java.util.Map.of(), List.of(
                 commonsPhoto("/uploads/destinations/c.jpg", "File:C.jpg", true))))
-                .isInstanceOf(CommonsPhotoSelectionException.class);
+                .isInstanceOf(DuplicateDestinationImageException.class);
         verify(imageService, never()).saveImages(any(), anyList());
         verify(destinationMapper, never()).insertCommonsImageSource(any());
     }
@@ -191,7 +188,7 @@ class DestinationSavePersistenceServiceTest {
         DestinationForm form = new DestinationForm();
         form.setWikidataQid("Q243");
         when(destinationService.registerDestination(form, 7L, "WIKIDATA", "Q243")).thenReturn(9L);
-        PreparedCommonsPhoto photo = commonsPhoto("/uploads/destinations/a.jpg", "File:A.jpg", true);
+        PreparedDestinationImage photo = commonsPhoto("/uploads/destinations/a.jpg", "File:A.jpg", true);
         doAnswer(invocation -> {
             List<DestinationImage> images = invocation.getArgument(1);
             images.get(0).setId(501L);
@@ -210,7 +207,7 @@ class DestinationSavePersistenceServiceTest {
 
     @Test
     void addingToAnExistingDestinationLocksItThenChecksDuplicatesAndSavesInOneTransaction() throws Exception {
-        PreparedCommonsPhoto photo = commonsPhoto("/uploads/destinations/b.jpg", "File:B.jpg", false);
+        PreparedDestinationImage photo = commonsPhoto("/uploads/destinations/b.jpg", "File:B.jpg", false);
         when(destinationMapper.lockDestinationForImageUpdate(9L)).thenReturn(9L);
         doAnswer(invocation -> {
             invocation.<List<DestinationImage>>getArgument(1).get(0).setId(601L);
@@ -231,24 +228,24 @@ class DestinationSavePersistenceServiceTest {
 
     @Test
     void concurrentAddOfTheSameFileIsRefusedAfterTheLockAndMissingDestinationSavesNothing() {
-        PreparedCommonsPhoto photo = commonsPhoto("/uploads/destinations/b.jpg", "File:B.jpg", false);
+        PreparedDestinationImage photo = commonsPhoto("/uploads/destinations/b.jpg", "File:B.jpg", false);
         when(destinationMapper.lockDestinationForImageUpdate(9L)).thenReturn(9L);
         // 먼저 잠금을 얻은 요청이 같은 파일을 저장한 뒤라면 여기서 막힌다.
         when(destinationMapper.countCommonsImageSource(9L, "File:B.jpg")).thenReturn(1);
 
         assertThatThrownBy(() -> service.addCommonsPhotosToExistingDestination(9L, List.of(photo)))
-                .isInstanceOf(CommonsPhotoSelectionException.class);
+                .isInstanceOf(DuplicateDestinationImageException.class);
         when(destinationMapper.lockDestinationForImageUpdate(404L)).thenReturn(null);
         assertThatThrownBy(() -> service.addCommonsPhotosToExistingDestination(404L, List.of(photo)))
                 .isInstanceOf(IllegalArgumentException.class)
-                .isNotInstanceOf(CommonsPhotoSelectionException.class);
+                .isNotInstanceOf(DuplicateDestinationImageException.class);
         verify(imageService, never()).saveImages(any(), anyList());
         verify(destinationMapper, never()).insertCommonsImageSource(any());
     }
 
     @Test
     void pixabayPhotosAreSavedAsPixabayImagesWithTheirSourceRowAfterTheLockedDuplicateCheck() throws Exception {
-        PreparedPixabayPhoto photo = pixabayPhoto("/uploads/destinations/p.jpg", "195893", true);
+        PreparedDestinationImage photo = pixabayPhoto("/uploads/destinations/p.jpg", "195893", true);
         when(destinationMapper.lockDestinationForImageUpdate(9L)).thenReturn(9L);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<DestinationImage>> images = ArgumentCaptor.forClass(List.class);
@@ -293,19 +290,19 @@ class DestinationSavePersistenceServiceTest {
         verify(destinationMapper, never()).insertCommonsImageSource(any());
     }
 
-    private PreparedPixabayPhoto pixabayPhoto(String localUrl, String pixabayId, boolean main) {
+    private PreparedDestinationImage pixabayPhoto(String localUrl, String pixabayId, boolean main) {
         DestinationImageCommonsSource source = new DestinationImageCommonsSource();
         source.setSourceName("Pixabay");
         source.setExternalContentId(pixabayId);
-        return new PreparedPixabayPhoto(localUrl, main, source);
+        return new PreparedDestinationImage(localUrl, main, source);
     }
 
-    private PreparedCommonsPhoto commonsPhoto(String localUrl, String title, boolean main) {
+    private PreparedDestinationImage commonsPhoto(String localUrl, String title, boolean main) {
         DestinationImageCommonsSource source = new DestinationImageCommonsSource();
         source.setCommonsFileTitle(title);
         source.setSourceTitle(title.substring(5));
         source.setAuthorText("Artist");
-        return new PreparedCommonsPhoto(localUrl, main, source);
+        return new PreparedDestinationImage(localUrl, main, source);
     }
 
     @Test

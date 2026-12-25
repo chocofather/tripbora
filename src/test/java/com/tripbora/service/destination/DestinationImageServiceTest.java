@@ -574,6 +574,9 @@ class DestinationImageServiceTest {
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
         logger.addAppender(appender);
+        // 같은 JVM에서 먼저 실행된 Spring Boot 테스트가 루트 로그 수준을 ERROR로 남길 수 있다.
+        Level previousLevel = logger.getLevel();
+        logger.setLevel(Level.WARN);
 
         try {
             withTransactionSynchronization(() -> {
@@ -582,6 +585,7 @@ class DestinationImageServiceTest {
                 assertThatCode(this::commitSynchronizations).doesNotThrowAnyException();
             });
         } finally {
+            logger.setLevel(previousLevel);
             logger.detachAppender(appender);
         }
 

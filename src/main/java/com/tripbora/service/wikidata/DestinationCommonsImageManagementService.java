@@ -1,14 +1,14 @@
-package com.tripbora.service.destination;
+package com.tripbora.service.wikidata;
 
 import com.tripbora.model.CountryCategory;
 import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationTranslation;
-import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.service.category.CountryCategoryService;
-import com.tripbora.service.wikidata.CommonsPhotoImportService;
-import com.tripbora.service.wikidata.CommonsPhotoSelectionException;
-import com.tripbora.service.wikidata.PreparedCommonsPhoto;
+import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationSavePersistenceService;
+import com.tripbora.service.destination.DestinationService;
+import com.tripbora.service.destination.PreparedDestinationImage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -31,13 +31,12 @@ public class DestinationCommonsImageManagementService {
     private final CommonsPhotoImportService commonsPhotoImportService;
     private final DestinationSavePersistenceService persistenceService;
     private final DestinationImageService destinationImageService;
-    private final DestinationMapper destinationMapper;
+    private final DestinationService destinationService;
     private final CountryCategoryService countryCategoryService;
 
     /** 이미지 관리 화면에서 Commons 추가를 보여줄 여행지의 QID. Wikidata 여행지가 아니면 null. */
     public String findWikidataQid(Long destinationId) {
-        String qid = destinationMapper.findExternalContentIdBySourceType(
-                destinationId, DestinationService.WIKIDATA_SOURCE_TYPE);
+        String qid = destinationService.findWikidataQid(destinationId);
         return qid != null && qid.matches("Q[1-9][0-9]{0,14}") ? qid : null;
     }
 
@@ -55,7 +54,7 @@ public class DestinationCommonsImageManagementService {
      * 없으면 한국어 이름을 쓴다. 이름에 이미 들어 있는 도시·국가 이름은 다시 붙이지 않는다.
      */
     public String defaultSearchQuery(Long destinationId) {
-        List<DestinationTranslation> translations = destinationMapper.findTranslationsByDestinationId(destinationId);
+        List<DestinationTranslation> translations = destinationService.getTranslationsByDestinationId(destinationId);
         String name = translationName(translations, "en");
         boolean english = name != null;
         if (name == null) name = translationName(translations, "ko");
@@ -125,7 +124,7 @@ public class DestinationCommonsImageManagementService {
         }
 
         boolean hasMain = images.stream().anyMatch(image -> Boolean.TRUE.equals(image.getIsMain()));
-        List<PreparedCommonsPhoto> prepared = searchSelection
+        List<PreparedDestinationImage> prepared = searchSelection
                 ? commonsPhotoImportService.prepareSearchResultsForExistingDestination(selections, hasMain)
                 : commonsPhotoImportService.prepareForExistingDestination(qid, selections, hasMain);
         try {
@@ -138,7 +137,7 @@ public class DestinationCommonsImageManagementService {
     }
 
     private List<CountryCategory> regionPath(Long destinationId) {
-        Destination destination = destinationMapper.findById(destinationId);
+        Destination destination = destinationService.findById(destinationId);
         if (destination == null || destination.getRegionId() == null) return List.of();
         return countryCategoryService.getRegionPath(destination.getRegionId());
     }

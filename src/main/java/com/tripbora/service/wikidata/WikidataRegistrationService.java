@@ -9,6 +9,7 @@ import com.tripbora.model.CountryCategory;
 import com.tripbora.model.DestinationSeason;
 import com.tripbora.model.DestinationTranslationSource;
 import com.tripbora.service.category.CountryCategoryService;
+import com.tripbora.service.destination.PreparedDestinationImage;
 import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
@@ -49,7 +50,7 @@ public class WikidataRegistrationService {
 
     /** 재검증을 마친 Wikipedia 출처와 내려받은 Commons 사진. DB 저장만 남은 상태다. */
     public record PreparedRegistration(Map<String, DestinationTranslationSource> sources,
-                                       List<PreparedCommonsPhoto> photos) {
+                                       List<PreparedDestinationImage> photos) {
         static final PreparedRegistration EMPTY = new PreparedRegistration(Map.of(), List.of());
     }
 
@@ -139,7 +140,7 @@ public class WikidataRegistrationService {
         CompletableFuture<WikipediaDescriptionPreview> wikipediaCheck = wikipediaRequested
                 ? CompletableFuture.supplyAsync(() -> wikipediaDescriptionService.revalidate(verifiedQid, entity), executor)
                 : CompletableFuture.completedFuture(null);
-        CompletableFuture<List<PreparedCommonsPhoto>> photoImport = photos == null || photos.isEmpty()
+        CompletableFuture<List<PreparedDestinationImage>> photoImport = photos == null || photos.isEmpty()
                 ? CompletableFuture.completedFuture(List.of())
                 : CompletableFuture.supplyAsync(() -> commonsPhotoImportService.prepare(
                         verifiedQid, photos, otherMainSelected, entity), executor);
@@ -154,7 +155,7 @@ public class WikidataRegistrationService {
             Map<String, DestinationTranslationSource> sources = wikipediaRequested
                     ? wikipediaSources(verifiedQid, revisions, translations, WikidataAutofillCache.join(wikipediaCheck))
                     : Map.of();
-            List<PreparedCommonsPhoto> prepared = WikidataAutofillCache.join(photoImport);
+            List<PreparedDestinationImage> prepared = WikidataAutofillCache.join(photoImport);
             form.setWikidataQid(verifiedQid);
             return new PreparedRegistration(sources, prepared);
         } catch (RuntimeException | Error failure) {

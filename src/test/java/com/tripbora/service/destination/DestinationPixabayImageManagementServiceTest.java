@@ -16,7 +16,7 @@ import com.tripbora.service.pixabay.PixabayHit;
 import com.tripbora.service.pixabay.PixabayImageSearchService;
 import com.tripbora.service.pixabay.PixabayImageSearchService.PixabaySearchResult;
 import com.tripbora.service.pixabay.PixabayPhotoException;
-import com.tripbora.service.pixabay.PreparedPixabayPhoto;
+import com.tripbora.service.wikidata.DestinationCommonsImageManagementService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -81,7 +81,7 @@ class DestinationPixabayImageManagementServiceTest {
 
         // 기본 계정 응답처럼 imageURL·fullHDURL 이 없으면 largeImageURL 하나만 받는다(없는 URL을 만들어 부르지 않는다).
         verify(downloadService, times(1)).downloadPixabayImage(anyString());
-        PreparedPixabayPhoto photo = savedPhotos().get(0);
+        PreparedDestinationImage photo = savedPhotos().get(0);
         assertThat(photo.localImageUrl()).isEqualTo("/uploads/destinations/aaa.jpg");
         // 여행지에 대표 사진이 없으면 첫 사진을 대표로 둔다.
         assertThat(photo.main()).isTrue();
@@ -116,7 +116,7 @@ class DestinationPixabayImageManagementServiceTest {
         service.addPhotos(9L, List.of(7L));
 
         verify(downloadService, never()).downloadPixabayImage("https://pixabay.com/get/l_1280.jpg");
-        PreparedPixabayPhoto photo = savedPhotos().get(0);
+        PreparedDestinationImage photo = savedPhotos().get(0);
         assertThat(photo.source().getOriginalImageUrl()).isEqualTo("https://pixabay.com/get/f_1920.jpg");
         // 이미 대표 사진이 있으면 바꾸지 않는다.
         assertThat(photo.main()).isFalse();
@@ -263,9 +263,9 @@ class DestinationPixabayImageManagementServiceTest {
         when(countryCategoryService.getRegionPath(id * 10)).thenReturn(path);
     }
 
-    private List<PreparedPixabayPhoto> savedPhotos() {
+    private List<PreparedDestinationImage> savedPhotos() {
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<PreparedPixabayPhoto>> captor = ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List<PreparedDestinationImage>> captor = ArgumentCaptor.forClass(List.class);
         verify(persistence).addPixabayPhotosToExistingDestination(eq(9L), captor.capture());
         return captor.getValue();
     }

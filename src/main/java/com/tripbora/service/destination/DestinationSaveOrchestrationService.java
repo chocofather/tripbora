@@ -6,7 +6,6 @@ import com.tripbora.service.kto.InvalidKtoSelectedPhotosException;
 import com.tripbora.service.kto.KtoPhotoImportService;
 import com.tripbora.service.kto.PreparedKtoPhoto;
 import com.tripbora.service.wikidata.CommonsPhotoImportService;
-import com.tripbora.service.wikidata.PreparedCommonsPhoto;
 import com.tripbora.service.wikidata.WikidataRegistrationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -97,7 +96,7 @@ public class DestinationSaveOrchestrationService {
         long preparationMillis = (System.nanoTime() - preparationStart) / 1_000_000;
 
         List<PreparedKtoPhoto> preparedPhotos = preparePhotos(selections);
-        List<PreparedCommonsPhoto> commonsPhotos = prepared.photos();
+        List<PreparedDestinationImage> commonsPhotos = prepared.photos();
         try {
             if (wikidataRequested) {
                 long persistStart = System.nanoTime();

@@ -1,16 +1,16 @@
-package com.tripbora.service.destination;
+package com.tripbora.service.wikidata;
 
 import com.tripbora.model.CountryCategory;
 import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationImageCommonsSource;
 import com.tripbora.model.DestinationTranslation;
-import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.service.category.CountryCategoryService;
-import com.tripbora.service.wikidata.CommonsPhotoImportService;
+import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationSavePersistenceService;
+import com.tripbora.service.destination.DestinationService;
+import com.tripbora.service.destination.PreparedDestinationImage;
 import com.tripbora.service.wikidata.CommonsPhotoImportService.Selection;
-import com.tripbora.service.wikidata.CommonsPhotoSelectionException;
-import com.tripbora.service.wikidata.PreparedCommonsPhoto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,20 +42,20 @@ class DestinationCommonsImageManagementServiceTest {
     @Mock private CommonsPhotoImportService commons;
     @Mock private DestinationSavePersistenceService persistence;
     @Mock private DestinationImageService images;
-    @Mock private DestinationMapper mapper;
+    @Mock private DestinationService destinations;
     @Mock private CountryCategoryService countryCategoryService;
 
     private DestinationCommonsImageManagementService service;
 
     @BeforeEach
     void setUp() {
-        service = new DestinationCommonsImageManagementService(commons, persistence, images, mapper,
+        service = new DestinationCommonsImageManagementService(commons, persistence, images, destinations,
                 countryCategoryService);
     }
 
     @Test
     void onlyWikidataDestinationsWithAValidQidCanAddCommonsPhotos() {
-        when(mapper.findExternalContentIdBySourceType(9L, "WIKIDATA")).thenReturn(null);
+        when(destinations.findWikidataQid(9L)).thenReturn(null);
 
         assertThatThrownBy(() -> service.addPhotos(9L, JSON))
                 .isInstanceOf(CommonsPhotoSelectionException.class).hasMessageContaining("Wikidata QID");
@@ -65,8 +65,8 @@ class DestinationCommonsImageManagementServiceTest {
     @Test
     void existingMainPhotoIsKeptUnlessChosenAndPhotosAreSavedInOneTransaction() {
         List<Selection> selections = List.of(new Selection("B.jpg", false));
-        List<PreparedCommonsPhoto> prepared = List.of(photo());
-        when(mapper.findExternalContentIdBySourceType(9L, "WIKIDATA")).thenReturn("Q243");
+        List<PreparedDestinationImage> prepared = List.of(photo());
+        when(destinations.findWikidataQid(9L)).thenReturn("Q243");
         when(commons.parseSelections(JSON, "Q243")).thenReturn(selections);
         when(images.getImages(9L)).thenReturn(List.of(image(true, null), image(false, "File:A.jpg")));
         when(commons.prepareForExistingDestination("Q243", selections, true)).thenReturn(prepared);
@@ -82,7 +82,7 @@ class DestinationCommonsImageManagementServiceTest {
     @Test
     void destinationWithoutImagesLetsTheFirstNewPhotoBecomeMain() {
         List<Selection> selections = List.of(new Selection("B.jpg", false));
-        when(mapper.findExternalContentIdBySourceType(9L, "WIKIDATA")).thenReturn("Q243");
+        when(destinations.findWikidataQid(9L)).thenReturn("Q243");
         when(commons.parseSelections(JSON, "Q243")).thenReturn(selections);
         when(images.getImages(9L)).thenReturn(List.of());
         when(commons.prepareForExistingDestination("Q243", selections, false)).thenReturn(List.of(photo()));
@@ -94,7 +94,7 @@ class DestinationCommonsImageManagementServiceTest {
 
     @Test
     void alreadyRegisteredFileIsRejectedBeforeRevalidationOrDownload() {
-        when(mapper.findExternalContentIdBySourceType(9L, "WIKIDATA")).thenReturn("Q243");
+        when(destinations.findWikidataQid(9L)).thenReturn("Q243");
         when(commons.parseSelections(JSON, "Q243")).thenReturn(List.of(new Selection("B.jpg", false)));
         when(images.getImages(9L)).thenReturn(List.of(image(true, "File:B.jpg")));
 
@@ -106,7 +106,7 @@ class DestinationCommonsImageManagementServiceTest {
 
     @Test
     void emptySelectionIsRejected() {
-        when(mapper.findExternalContentIdBySourceType(9L, "WIKIDATA")).thenReturn("Q243");
+        when(destinations.findWikidataQid(9L)).thenReturn("Q243");
         when(commons.parseSelections("", "Q243")).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.addPhotos(9L, ""))
@@ -116,8 +116,8 @@ class DestinationCommonsImageManagementServiceTest {
     @Test
     void dbFailureRemovesThePhotosDownloadedForThisRequest() {
         List<Selection> selections = List.of(new Selection("B.jpg", true));
-        List<PreparedCommonsPhoto> prepared = List.of(photo());
-        when(mapper.findExternalContentIdBySourceType(9L, "WIKIDATA")).thenReturn("Q243");
+        List<PreparedDestinationImage> prepared = List.of(photo());
+        when(destinations.findWikidataQid(9L)).thenReturn("Q243");
         when(commons.parseSelections(JSON, "Q243")).thenReturn(selections);
         when(images.getImages(9L)).thenReturn(List.of(image(true, null)));
         when(commons.prepareForExistingDestination("Q243", selections, true)).thenReturn(prepared);
@@ -132,10 +132,10 @@ class DestinationCommonsImageManagementServiceTest {
     @Test
     void searchSelectionOnOverseasDestinationWithoutQidUsesTheSearchRevalidation() {
         List<Selection> selections = List.of(new Selection("B.jpg", false));
-        List<PreparedCommonsPhoto> prepared = List.of(photo());
+        List<PreparedDestinationImage> prepared = List.of(photo());
         stubRegion(9L, 31L, path(region(2L, null, 1, "아시아", "Asia"), region(31L, 2L, 2, "말레이시아", "Malaysia")));
         when(commons.isSearchSelection(SEARCH_JSON)).thenReturn(true);
-        when(mapper.findExternalContentIdBySourceType(9L, "WIKIDATA")).thenReturn(null);
+        when(destinations.findWikidataQid(9L)).thenReturn(null);
         when(countryCategoryService.getDomesticRootIds()).thenReturn(List.of(7L));
         when(commons.parseSearchSelections(SEARCH_JSON)).thenReturn(selections);
         when(images.getImages(9L)).thenReturn(List.of(image(true, null)));
@@ -159,7 +159,7 @@ class DestinationCommonsImageManagementServiceTest {
         verify(commons, never()).prepareSearchResultsForExistingDestination(anyList(), anyBoolean());
 
         // Wikidata 여행지는 검색으로도 더할 수 있고, 이미 있는 파일은 내려받기 전에 막는다.
-        when(mapper.findExternalContentIdBySourceType(10L, "WIKIDATA")).thenReturn("Q83063");
+        when(destinations.findWikidataQid(10L)).thenReturn("Q83063");
         when(commons.parseSearchSelections(SEARCH_JSON)).thenReturn(List.of(new Selection("B.jpg", false)));
         when(images.getImages(10L)).thenReturn(List.of(image(true, "File:B.jpg")));
         assertThatThrownBy(() -> service.addPhotos(10L, SEARCH_JSON))
@@ -173,16 +173,16 @@ class DestinationCommonsImageManagementServiceTest {
         stubRegion(9L, 312L, path(region(2L, null, 1, "아시아", "Asia"), region(31L, 2L, 2, "말레이시아", "Malaysia"),
                 region(312L, 31L, 3, "쿠알라룸푸르", "Kuala Lumpur")));
         when(countryCategoryService.getDomesticRootIds()).thenReturn(List.of(7L));
-        when(mapper.findTranslationsByDestinationId(9L)).thenReturn(List.of(
+        when(destinations.getTranslationsByDestinationId(9L)).thenReturn(List.of(
                 translation("ko", "페트로나스 트윈타워"), translation("en", "Petronas Twin Towers")));
 
         assertThat(service.isOverseasDestination(9L)).isTrue();
         assertThat(service.defaultSearchQuery(9L)).isEqualTo("Petronas Twin Towers Kuala Lumpur Malaysia");
 
         // 이름에 이미 도시가 들어 있으면 다시 붙이지 않고, 영문 이름이 없으면 한국어 이름·지역명을 쓴다.
-        when(mapper.findTranslationsByDestinationId(9L)).thenReturn(List.of(translation("en", "Kuala Lumpur Tower")));
+        when(destinations.getTranslationsByDestinationId(9L)).thenReturn(List.of(translation("en", "Kuala Lumpur Tower")));
         assertThat(service.defaultSearchQuery(9L)).isEqualTo("Kuala Lumpur Tower Malaysia");
-        when(mapper.findTranslationsByDestinationId(9L)).thenReturn(List.of(translation("ko", "페트로나스 트윈타워")));
+        when(destinations.getTranslationsByDestinationId(9L)).thenReturn(List.of(translation("ko", "페트로나스 트윈타워")));
         assertThat(service.defaultSearchQuery(9L)).isEqualTo("페트로나스 트윈타워 쿠알라룸푸르 말레이시아");
     }
 
@@ -190,7 +190,7 @@ class DestinationCommonsImageManagementServiceTest {
     void domesticOrUnknownRegionKeepsTheKtoScreen() {
         stubRegion(9L, 70L, path(region(7L, null, 1, "대한민국", "Korea"), region(70L, 7L, 2, "서울", "Seoul")));
         when(countryCategoryService.getDomesticRootIds()).thenReturn(List.of(7L));
-        when(mapper.findById(10L)).thenReturn(null);
+        when(destinations.findById(10L)).thenReturn(null);
 
         assertThat(service.isOverseasDestination(9L)).isFalse();
         assertThat(service.isOverseasDestination(10L)).isFalse();
@@ -199,7 +199,7 @@ class DestinationCommonsImageManagementServiceTest {
     private void stubRegion(Long destinationId, Long regionId, List<CountryCategory> path) {
         Destination destination = new Destination();
         destination.setRegionId(regionId);
-        when(mapper.findById(destinationId)).thenReturn(destination);
+        when(destinations.findById(destinationId)).thenReturn(destination);
         when(countryCategoryService.getRegionPath(regionId)).thenReturn(path);
     }
 
@@ -238,9 +238,9 @@ class DestinationCommonsImageManagementServiceTest {
         return image;
     }
 
-    private PreparedCommonsPhoto photo() {
+    private PreparedDestinationImage photo() {
         DestinationImageCommonsSource source = new DestinationImageCommonsSource();
         source.setCommonsFileTitle("File:B.jpg");
-        return new PreparedCommonsPhoto("/uploads/destinations/b.jpg", false, source);
+        return new PreparedDestinationImage("/uploads/destinations/b.jpg", false, source);
     }
 }

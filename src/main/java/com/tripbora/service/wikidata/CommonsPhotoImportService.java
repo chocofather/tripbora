@@ -2,6 +2,7 @@ package com.tripbora.service.wikidata;
 
 import com.tripbora.dto.wikidata.CommonsPhotoPreview.CreditLink;
 import com.tripbora.model.DestinationImageCommonsSource;
+import com.tripbora.service.destination.PreparedDestinationImage;
 import com.tripbora.service.kto.KtoDownloadedPhoto;
 import com.tripbora.service.kto.KtoPhotoDownloadService;
 import com.tripbora.service.kto.PhotoDownloadRateLimitedException;
@@ -202,7 +203,7 @@ public class CommonsPhotoImportService {
      *
      * @param otherMainSelected 직접 업로드한 사진이 이미 대표로 지정됐는지
      */
-    public List<PreparedCommonsPhoto> prepare(String qid, List<Selection> selections, boolean otherMainSelected) {
+    public List<PreparedDestinationImage> prepare(String qid, List<Selection> selections, boolean otherMainSelected) {
         return prepare(qid, selections, otherMainSelected, null);
     }
 
@@ -210,8 +211,8 @@ public class CommonsPhotoImportService {
      * @param freshEntity 이번 등록 요청에서 새로 받은 Wikidata 엔티티. null 이면 여기서 새로 조회한다.
      *                    검색·자동입력 캐시 값은 받지 않는다.
      */
-    public List<PreparedCommonsPhoto> prepare(String qid, List<Selection> selections, boolean otherMainSelected,
-                                              JsonNode freshEntity) {
+    public List<PreparedDestinationImage> prepare(String qid, List<Selection> selections, boolean otherMainSelected,
+                                                  JsonNode freshEntity) {
         if (selections == null || selections.isEmpty()) return List.of();
         if (selections.stream().anyMatch(Selection::main) && otherMainSelected) {
             throw new CommonsPhotoSelectionException(
@@ -225,8 +226,8 @@ public class CommonsPhotoImportService {
      * 이미 등록된 여행지에 Commons 사진을 더한다. 재검증·다운로드 규칙은 최초 등록과 같다.
      * 대표 사진은 관리자가 명시적으로 고른 경우에만 바꾸고, 여행지에 대표 사진이 없을 때만 첫 사진을 대표로 둔다.
      */
-    public List<PreparedCommonsPhoto> prepareForExistingDestination(String qid, List<Selection> selections,
-                                                                    boolean destinationHasMain) {
+    public List<PreparedDestinationImage> prepareForExistingDestination(String qid, List<Selection> selections,
+                                                                        boolean destinationHasMain) {
         if (selections == null || selections.isEmpty()) return List.of();
         return verifyAndDownload(qid, selections, !destinationHasMain, null);
     }
@@ -236,15 +237,15 @@ public class CommonsPhotoImportService {
      * 라이선스·이용 제한·형식·파일 판본은 QID 후보와 같은 규칙으로 Commons에서 새로 조회해 다시 확인한다.
      * 출처에는 Wikidata QID를 남기지 않고 Commons 파일 제목·페이지로 역추적한다.
      */
-    public List<PreparedCommonsPhoto> prepareSearchResultsForExistingDestination(List<Selection> selections,
-                                                                                 boolean destinationHasMain) {
+    public List<PreparedDestinationImage> prepareSearchResultsForExistingDestination(List<Selection> selections,
+                                                                                     boolean destinationHasMain) {
         if (selections == null || selections.isEmpty()) return List.of();
         return verifyAndDownload(null, selections, !destinationHasMain, null);
     }
 
     /** @param qid null 이면 수동 검색 선택: Wikidata 후보 확인을 건너뛴다. */
-    private List<PreparedCommonsPhoto> verifyAndDownload(String qid, List<Selection> selections,
-                                                         boolean assignDefaultMain, JsonNode freshEntity) {
+    private List<PreparedDestinationImage> verifyAndDownload(String qid, List<Selection> selections,
+                                                             boolean assignDefaultMain, JsonNode freshEntity) {
         boolean commonsMainSelected = selections.stream().anyMatch(Selection::main);
         String normalizedQid = qid == null ? null : qid.strip().toUpperCase();
 
@@ -303,9 +304,9 @@ public class CommonsPhotoImportService {
     }
 
     /** 이번 등록에서 내려받은 Commons 파일을 지운다. 정리 실패는 원래 오류를 가리지 않는다. */
-    public void cleanup(List<PreparedCommonsPhoto> photos) {
+    public void cleanup(List<PreparedDestinationImage> photos) {
         if (photos == null) return;
-        for (PreparedCommonsPhoto photo : photos) {
+        for (PreparedDestinationImage photo : photos) {
             if (photo == null) continue;
             try {
                 downloadService.deleteDownloadedPhoto(photo.localImageUrl());
@@ -320,8 +321,8 @@ public class CommonsPhotoImportService {
      * 검증을 마친 사진을 동시에 최대 {@value #MAX_PARALLEL_DOWNLOADS}장까지 내려받는다.
      * 하나라도 실패하면 나머지 다운로드가 끝나기를 기다린 뒤, 이번 등록에서 받은 파일을 모두 지운다.
      */
-    private List<PreparedCommonsPhoto> download(List<VerifiedPhoto> verified) {
-        List<CompletableFuture<PreparedCommonsPhoto>> downloads = verified.stream()
+    private List<PreparedDestinationImage> download(List<VerifiedPhoto> verified) {
+        List<CompletableFuture<PreparedDestinationImage>> downloads = verified.stream()
                 .map(photo -> CompletableFuture.supplyAsync(() -> {
                     KtoDownloadedPhoto downloaded = rateLimiter.call(ExternalApiRateLimiter.Service.COMMONS, () -> {
                         try {
@@ -331,10 +332,10 @@ public class CommonsPhotoImportService {
                                     ExternalApiRateLimiter.parseRetryAfter(limited.retryAfter()));
                         }
                     }, CommonsRateLimitException::new);
-                    return new PreparedCommonsPhoto(downloaded.localImageUrl(), photo.main(), photo.source());
+                    return new PreparedDestinationImage(downloaded.localImageUrl(), photo.main(), photo.source());
                 }, executor))
                 .toList();
-        List<PreparedCommonsPhoto> prepared = new ArrayList<>();
+        List<PreparedDestinationImage> prepared = new ArrayList<>();
         RuntimeException firstFailure = null;
         VerifiedPhoto failedPhoto = null;
         for (int index = 0; index < downloads.size(); index++) {

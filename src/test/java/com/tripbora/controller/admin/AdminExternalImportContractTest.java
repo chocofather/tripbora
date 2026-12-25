@@ -12,7 +12,6 @@ import com.tripbora.model.User;
 import com.tripbora.model.UserRole;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
-import com.tripbora.service.destination.DestinationCommonsImageManagementService;
 import com.tripbora.service.destination.DestinationDuplicateCheck;
 import com.tripbora.service.destination.DestinationDuplicateReason;
 import com.tripbora.service.destination.DestinationDuplicateStatus;
@@ -21,6 +20,7 @@ import com.tripbora.service.destination.DestinationPixabayImageManagementService
 import com.tripbora.service.destination.DestinationSaveOrchestrationService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destination.DuplicateDestinationException;
+import com.tripbora.service.destination.DuplicateDestinationImageException;
 import com.tripbora.service.kto.DestinationKtoImageManagementService;
 import com.tripbora.service.kto.KtoPhotoItemFailureException;
 import com.tripbora.service.kto.KtoSelectedPhotoRequestParser;
@@ -29,7 +29,9 @@ import com.tripbora.service.kto.PhotoDownloadRateLimitedException;
 import com.tripbora.service.pixabay.PixabayApiException;
 import com.tripbora.service.travelinfo.FestivalRegistrationResult;
 import com.tripbora.service.travelinfo.FestivalRegistrationService;
+import com.tripbora.service.wikidata.CommonsPhotoSelectionException;
 import com.tripbora.service.wikidata.CommonsRateLimitException;
+import com.tripbora.service.wikidata.DestinationCommonsImageManagementService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +42,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.web.savedrequest.SavedRequest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -273,6 +276,23 @@ class AdminExternalImportContractTest {
             mvc.perform(jsonCommand(IMAGES + "/commons", COMMONS_SEARCH)).andExpect(status().isTooManyRequests())
                     .andExpect(jsonPath("$.code").value("UPSTREAM_RATE_LIMITED"))
                     .andExpect(header().string("Retry-After", "20"));
+        }
+    }
+
+    /** 이미 등록된 사진은 내려받기 전에 막히든 저장 직전에 막히든 같은 입력 오류로 응답한다. */
+    @Test
+    void alreadyRegisteredCommonsPhotoIsAnInputErrorWithoutEchoingTheFileName() throws Exception {
+        when(destinations.findById(7L)).thenReturn(new Destination());
+        String message = "이미 이 여행지에 등록된 Commons 사진입니다: internal-provider-data";
+        for (RuntimeException duplicate : List.of(new CommonsPhotoSelectionException(message),
+                new DuplicateDestinationImageException(message))) {
+            doThrow(duplicate).when(commons).addPhotos(eq(7L), any());
+
+            mvc.perform(jsonCommand(IMAGES + "/commons", COMMONS_SEARCH)).andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(content().json("""
+                            {"type":"about:blank","title":"가져오기 입력 또는 사진 선택을 확인해 주세요.",
+                             "status":400,"code":"INVALID_INPUT"}""", JsonCompareMode.STRICT));
         }
     }
 

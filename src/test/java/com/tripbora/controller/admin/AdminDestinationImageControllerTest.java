@@ -3,7 +3,6 @@ package com.tripbora.controller.admin;
 import com.tripbora.dto.kto.KtoSelectedPhotoRequest;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationTranslation;
-import com.tripbora.service.destination.DestinationCommonsImageManagementService;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationThumbnailLicenseService;
 import com.tripbora.service.destination.DestinationPixabayImageManagementService;
@@ -14,6 +13,7 @@ import com.tripbora.service.kto.InvalidKtoSelectedPhotosException;
 import com.tripbora.service.kto.KtoPhotoDownloadException;
 import com.tripbora.service.kto.KtoPhotoItemFailureException;
 import com.tripbora.service.kto.KtoSelectedPhotoRequestParser;
+import com.tripbora.service.wikidata.DestinationCommonsImageManagementService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -348,6 +348,8 @@ class AdminDestinationImageControllerTest {
                 .thenReturn(2)
                 .thenThrow(new com.tripbora.service.wikidata.CommonsPhotoSelectionException(
                         "다음 Commons 사진은 자동 저장할 수 없습니다. B.jpg: 퍼블릭 도메인"))
+                .thenThrow(new com.tripbora.service.destination.DuplicateDestinationImageException(
+                        "이미 이 여행지에 등록된 Commons 사진입니다: B.jpg"))
                 .thenThrow(new com.tripbora.service.wikidata.CommonsPhotoDownloadException(
                         "Commons 사진을 내려받지 못했습니다: B.jpg", null))
                 .thenThrow(new org.springframework.dao.DataIntegrityViolationException("insert failed"));
@@ -357,6 +359,10 @@ class AdminDestinationImageControllerTest {
                 .andExpect(flash().attribute("commonsAddResult", "Commons 사진 2장을 추가했습니다."));
         mockMvc.perform(post("/admin/destinations/10/images/commons").param("commonsSelectedPhotosJson", json))
                 .andExpect(flash().attribute("commonsAddError", "다음 Commons 사진은 자동 저장할 수 없습니다. B.jpg: 퍼블릭 도메인"));
+        // 저장 직전에 확인한 중복도 선택 오류와 같은 자리에 원래 문구 그대로 보여 준다.
+        mockMvc.perform(post("/admin/destinations/10/images/commons").param("commonsSelectedPhotosJson", json))
+                .andExpect(redirectedUrl("/admin/destinations/10/images#commons-add"))
+                .andExpect(flash().attribute("commonsAddError", "이미 이 여행지에 등록된 Commons 사진입니다: B.jpg"));
         mockMvc.perform(post("/admin/destinations/10/images/commons").param("commonsSelectedPhotosJson", json))
                 .andExpect(flash().attribute("commonsAddError", "Commons 사진을 내려받지 못했습니다: B.jpg"));
         mockMvc.perform(post("/admin/destinations/10/images/commons").param("commonsSelectedPhotosJson", json))

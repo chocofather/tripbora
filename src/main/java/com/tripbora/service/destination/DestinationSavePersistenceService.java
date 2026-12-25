@@ -10,9 +10,6 @@ import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
 import com.tripbora.service.kto.KtoPhotoImportPersistenceService;
 import com.tripbora.service.kto.PreparedKtoPhoto;
 import com.tripbora.service.pixabay.PixabayPhotoException;
-import com.tripbora.service.pixabay.PreparedPixabayPhoto;
-import com.tripbora.service.wikidata.CommonsPhotoSelectionException;
-import com.tripbora.service.wikidata.PreparedCommonsPhoto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -56,7 +53,7 @@ public class DestinationSavePersistenceService {
     @Transactional
     public Long registerWikidataDestination(DestinationForm form, Long userId,
                                              Map<String, DestinationTranslationSource> sources,
-                                             List<PreparedCommonsPhoto> commonsPhotos) {
+                                             List<PreparedDestinationImage> commonsPhotos) {
         String qid = form.getWikidataQid();
         if (destinationMapper.countByExternalContentId(DestinationService.WIKIDATA_SOURCE_TYPE, qid) > 0) {
             throw new DuplicateWikidataDestinationException(qid);
@@ -83,7 +80,7 @@ public class DestinationSavePersistenceService {
      * 한 장이라도 실패하면 전체를 되돌린다(파일 정리는 호출한 쪽이 맡는다).
      */
     @Transactional
-    public void addCommonsPhotosToExistingDestination(Long destinationId, List<PreparedCommonsPhoto> photos) {
+    public void addCommonsPhotosToExistingDestination(Long destinationId, List<PreparedDestinationImage> photos) {
         if (!destinationId.equals(destinationMapper.lockDestinationForImageUpdate(destinationId))) {
             throw new IllegalArgumentException("여행지를 찾을 수 없습니다.");
         }
@@ -95,14 +92,14 @@ public class DestinationSavePersistenceService {
      * 같은 Pixabay 사진 ID가 이미 있는지 다시 확인한다. 한 장이라도 실패하면 전체를 되돌린다(파일 정리는 호출한 쪽이 맡는다).
      */
     @Transactional
-    public void addPixabayPhotosToExistingDestination(Long destinationId, List<PreparedPixabayPhoto> photos) {
+    public void addPixabayPhotosToExistingDestination(Long destinationId, List<PreparedDestinationImage> photos) {
         if (!destinationId.equals(destinationMapper.lockDestinationForImageUpdate(destinationId))) {
             throw new IllegalArgumentException("여행지를 찾을 수 없습니다.");
         }
         if (photos == null || photos.isEmpty()) return;
         Set<String> pixabayIds = new HashSet<>();
         List<DestinationImage> images = new ArrayList<>();
-        for (PreparedPixabayPhoto photo : photos) {
+        for (PreparedDestinationImage photo : photos) {
             String pixabayId = photo.source().getExternalContentId();
             if (!pixabayIds.add(pixabayId)
                     || destinationMapper.countPixabayImageSource(destinationId, pixabayId) > 0) {
@@ -127,15 +124,15 @@ public class DestinationSavePersistenceService {
         }
     }
 
-    private void persistCommonsPhotos(Long destinationId, List<PreparedCommonsPhoto> photos) {
+    private void persistCommonsPhotos(Long destinationId, List<PreparedDestinationImage> photos) {
         if (photos == null || photos.isEmpty()) return;
         Set<String> fileTitles = new HashSet<>();
         List<DestinationImage> images = new ArrayList<>();
-        for (PreparedCommonsPhoto photo : photos) {
+        for (PreparedDestinationImage photo : photos) {
             String fileTitle = photo.source().getCommonsFileTitle();
             if (!fileTitles.add(fileTitle)
                     || destinationMapper.countCommonsImageSource(destinationId, fileTitle) > 0) {
-                throw new CommonsPhotoSelectionException(
+                throw new DuplicateDestinationImageException(
                         "이미 이 여행지에 등록된 Commons 사진입니다: " + photo.source().getSourceTitle());
             }
             DestinationImage image = new DestinationImage();

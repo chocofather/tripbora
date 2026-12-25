@@ -9,7 +9,6 @@ import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
 import com.tripbora.service.kto.KtoPhotoImportPersistenceService;
 import com.tripbora.service.kto.PreparedKtoPhoto;
-import com.tripbora.service.pixabay.PixabayPhotoException;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
@@ -277,15 +276,15 @@ class DestinationSavePersistenceServiceTest {
         when(destinationMapper.countPixabayImageSource(9L, "195893")).thenReturn(1);
         assertThatThrownBy(() -> service.addPixabayPhotosToExistingDestination(9L,
                 List.of(pixabayPhoto("/uploads/destinations/p.jpg", "195893", false))))
-                .isInstanceOf(PixabayPhotoException.class)
-                .hasMessageContaining("195893");
+                .isInstanceOf(DuplicateDestinationImageException.class)
+                .hasMessage("이미 이 여행지에 등록된 Pixabay 사진입니다: ID 195893");
 
         // 한 요청 안에 같은 ID가 두 번 들어와도 막는다.
         when(destinationMapper.countPixabayImageSource(9L, "7")).thenReturn(0);
         assertThatThrownBy(() -> service.addPixabayPhotosToExistingDestination(9L, List.of(
                 pixabayPhoto("/uploads/destinations/a.jpg", "7", false),
                 pixabayPhoto("/uploads/destinations/b.jpg", "7", false))))
-                .isInstanceOf(PixabayPhotoException.class);
+                .isInstanceOf(DuplicateDestinationImageException.class);
         verify(imageService, never()).saveImages(any(), anyList());
         verify(destinationMapper, never()).insertCommonsImageSource(any());
     }

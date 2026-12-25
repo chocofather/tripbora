@@ -1,6 +1,6 @@
 package com.tripbora.controller.admin;
 
-import com.tripbora.service.destination.DestinationPixabayImageManagementService;
+import com.tripbora.service.pixabay.DestinationPixabayImageManagementService;
 import com.tripbora.service.pixabay.PixabayApiException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

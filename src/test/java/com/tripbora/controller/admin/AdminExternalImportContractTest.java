@@ -16,7 +16,6 @@ import com.tripbora.service.destination.DestinationDuplicateCheck;
 import com.tripbora.service.destination.DestinationDuplicateReason;
 import com.tripbora.service.destination.DestinationDuplicateStatus;
 import com.tripbora.service.destination.DestinationImageService;
-import com.tripbora.service.destination.DestinationPixabayImageManagementService;
 import com.tripbora.service.destination.DestinationSaveOrchestrationService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destination.DuplicateDestinationException;
@@ -26,7 +25,9 @@ import com.tripbora.service.kto.KtoPhotoItemFailureException;
 import com.tripbora.service.kto.KtoSelectedPhotoRequestParser;
 import com.tripbora.service.kto.KtoTourApiException;
 import com.tripbora.service.kto.PhotoDownloadRateLimitedException;
+import com.tripbora.service.pixabay.DestinationPixabayImageManagementService;
 import com.tripbora.service.pixabay.PixabayApiException;
+import com.tripbora.service.pixabay.PixabayPhotoException;
 import com.tripbora.service.travelinfo.FestivalRegistrationResult;
 import com.tripbora.service.travelinfo.FestivalRegistrationService;
 import com.tripbora.service.wikidata.CommonsPhotoSelectionException;
@@ -289,6 +290,22 @@ class AdminExternalImportContractTest {
             doThrow(duplicate).when(commons).addPhotos(eq(7L), any());
 
             mvc.perform(jsonCommand(IMAGES + "/commons", COMMONS_SEARCH)).andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(content().json("""
+                            {"type":"about:blank","title":"가져오기 입력 또는 사진 선택을 확인해 주세요.",
+                             "status":400,"code":"INVALID_INPUT"}""", JsonCompareMode.STRICT));
+        }
+    }
+
+    @Test
+    void alreadyRegisteredPixabayPhotoIsAnInputErrorWithoutEchoingTheMessage() throws Exception {
+        when(destinations.findById(7L)).thenReturn(new Destination());
+        String message = "이미 이 여행지에 등록된 Pixabay 사진입니다: internal-provider-data";
+        for (RuntimeException duplicate : List.of(new PixabayPhotoException(message),
+                new DuplicateDestinationImageException(message))) {
+            doThrow(duplicate).when(pixabay).addPhotos(7L, List.of(9L));
+
+            mvc.perform(jsonCommand(IMAGES + "/pixabay", "{\"photoIds\":[\"9\"]}")).andExpect(status().isBadRequest())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                     .andExpect(content().json("""
                             {"type":"about:blank","title":"가져오기 입력 또는 사진 선택을 확인해 주세요.",

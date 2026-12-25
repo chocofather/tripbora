@@ -1,8 +1,8 @@
 package com.tripbora.controller.admin;
 
-import com.tripbora.service.destination.DestinationPixabayImageManagementService;
-import com.tripbora.service.destination.DestinationPixabayImageManagementService.Photo;
-import com.tripbora.service.destination.DestinationPixabayImageManagementService.PhotoPage;
+import com.tripbora.service.pixabay.DestinationPixabayImageManagementService;
+import com.tripbora.service.pixabay.DestinationPixabayImageManagementService.Photo;
+import com.tripbora.service.pixabay.DestinationPixabayImageManagementService.PhotoPage;
 import com.tripbora.service.pixabay.PixabayApiException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

@@ -1,22 +1,21 @@
-package com.tripbora.service.destination;
+package com.tripbora.service.pixabay;
 
 import com.tripbora.model.CountryCategory;
 import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationImageCommonsSource;
 import com.tripbora.model.DestinationTranslation;
-import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.service.category.CountryCategoryService;
+import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationSavePersistenceService;
+import com.tripbora.service.destination.DestinationService;
+import com.tripbora.service.destination.PreparedDestinationImage;
 import com.tripbora.service.kto.InvalidKtoPhotoUrlException;
 import com.tripbora.service.kto.KtoDownloadedPhoto;
 import com.tripbora.service.kto.KtoPhotoDownloadException;
 import com.tripbora.service.kto.KtoPhotoDownloadService;
 import com.tripbora.service.kto.PhotoDownloadRateLimitedException;
-import com.tripbora.service.pixabay.PixabayApiException;
-import com.tripbora.service.pixabay.PixabayHit;
-import com.tripbora.service.pixabay.PixabayImageSearchService;
 import com.tripbora.service.pixabay.PixabayImageSearchService.PixabaySearchResult;
-import com.tripbora.service.pixabay.PixabayPhotoException;
 import com.tripbora.service.wikidata.DestinationCommonsImageManagementService;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -63,7 +62,7 @@ public class DestinationPixabayImageManagementService {
     private final DestinationSavePersistenceService persistenceService;
     private final DestinationImageService destinationImageService;
     private final DestinationCommonsImageManagementService commonsImageManagementService;
-    private final DestinationMapper destinationMapper;
+    private final DestinationService destinationService;
     private final CountryCategoryService countryCategoryService;
     private final Clock clock;
     private final Executor executor;
@@ -75,10 +74,10 @@ public class DestinationPixabayImageManagementService {
                                                     DestinationSavePersistenceService persistenceService,
                                                     DestinationImageService destinationImageService,
                                                     DestinationCommonsImageManagementService commonsImageManagementService,
-                                                    DestinationMapper destinationMapper,
+                                                    DestinationService destinationService,
                                                     CountryCategoryService countryCategoryService) {
         this(searchService, downloadService, persistenceService, destinationImageService,
-                commonsImageManagementService, destinationMapper, countryCategoryService,
+                commonsImageManagementService, destinationService, countryCategoryService,
                 Clock.systemDefaultZone(), null);
     }
 
@@ -87,7 +86,7 @@ public class DestinationPixabayImageManagementService {
                                              DestinationSavePersistenceService persistenceService,
                                              DestinationImageService destinationImageService,
                                              DestinationCommonsImageManagementService commonsImageManagementService,
-                                             DestinationMapper destinationMapper,
+                                             DestinationService destinationService,
                                              CountryCategoryService countryCategoryService,
                                              Clock clock, Executor executor) {
         this.searchService = searchService;
@@ -95,7 +94,7 @@ public class DestinationPixabayImageManagementService {
         this.persistenceService = persistenceService;
         this.destinationImageService = destinationImageService;
         this.commonsImageManagementService = commonsImageManagementService;
-        this.destinationMapper = destinationMapper;
+        this.destinationService = destinationService;
         this.countryCategoryService = countryCategoryService;
         this.clock = clock;
         if (executor == null) {
@@ -122,7 +121,7 @@ public class DestinationPixabayImageManagementService {
      * 영문 여행지명이 없을 때만 한국어 여행지명 + 한국어 지역명(국내는 서울 같은 지역, 해외는 도시 + 국가)으로 검색한다.
      */
     public String defaultSearchQuery(Long destinationId) {
-        List<DestinationTranslation> translations = destinationMapper.findTranslationsByDestinationId(destinationId);
+        List<DestinationTranslation> translations = destinationService.getTranslationsByDestinationId(destinationId);
         List<CountryCategory> path = regionPath(destinationId);
         boolean overseas = commonsImageManagementService.isOverseasDestination(destinationId);
         List<String> parts = new ArrayList<>();
@@ -355,7 +354,7 @@ public class DestinationPixabayImageManagementService {
     }
 
     private List<CountryCategory> regionPath(Long destinationId) {
-        Destination destination = destinationMapper.findById(destinationId);
+        Destination destination = destinationService.findById(destinationId);
         if (destination == null || destination.getRegionId() == null) return List.of();
         return countryCategoryService.getRegionPath(destination.getRegionId());
     }

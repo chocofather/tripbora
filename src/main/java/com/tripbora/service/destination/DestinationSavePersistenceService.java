@@ -9,7 +9,6 @@ import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
 import com.tripbora.service.kto.KtoPhotoImportPersistenceService;
 import com.tripbora.service.kto.PreparedKtoPhoto;
-import com.tripbora.service.pixabay.PixabayPhotoException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -103,7 +102,8 @@ public class DestinationSavePersistenceService {
             String pixabayId = photo.source().getExternalContentId();
             if (!pixabayIds.add(pixabayId)
                     || destinationMapper.countPixabayImageSource(destinationId, pixabayId) > 0) {
-                throw new PixabayPhotoException("이미 이 여행지에 등록된 Pixabay 사진입니다: ID " + pixabayId);
+                throw new DuplicateDestinationImageException(
+                        "이미 이 여행지에 등록된 Pixabay 사진입니다: ID " + pixabayId);
             }
             DestinationImage image = new DestinationImage();
             image.setImageUrl(photo.localImageUrl());

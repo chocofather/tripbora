@@ -1448,7 +1448,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/x1/ru
 [[phase06-i1-1]]
 === I1-1 관광공사 사진 추가 서비스 이동
 
-* *상태.* **2026-12-25 구현과 자동 검증을 완료했다.** 실제 관광공사 API와 MySQL에는 연결하지 않았다. 이어진 Commons 이동은 link:#phase06-i1-2[I1-2]에 기록한다. I1-3 Pixabay는 시작하지 않았다.
+* *상태.* **2026-12-25 구현과 자동 검증을 완료했다.** 실제 관광공사 API와 MySQL에는 연결하지 않았다. 이어진 이동은 link:#phase06-i1-2[I1-2 Commons]와 link:#phase06-i1-3[I1-3 Pixabay]에 기록한다.
 * *변경.* `DestinationKtoImageManagementService`를 `service.destination`에서 `service.kto`로 옮기고 관리자 Controller 두 곳의 import를 고쳤다. 메서드 본문과 Bean 이름은 그대로다. 저장은 기존 `KtoPhotoImportPersistenceService`와 `DestinationImageService`를 그대로 쓴다. SQL, 화면, JavaScript, 보안 설정, API 명세는 바꾸지 않았다.
 * *경계.* `ModuleBoundaryTest` 실측 결과 예외는 220건에서 217건으로 줄었고 추가된 예외는 없다. 삭제된 3건은 옮긴 서비스가 `KtoSelectedPhotoRequest`, `KtoPhotoImportService`, `KtoPhotoImportPersistenceService`를 참조하던 `direction` 행이다.
 
@@ -1471,17 +1471,17 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/x1/ru
 * *집중 범위.* J1·W1 완료 커밋 `6e1979b0`에 새 테스트 9건을 더한 2,281건이 이동 전후 모두 같다. 통과 2,254건, 기존 실패 25건, 건너뜀 2건이며 누락은 없다.
 * *전체 회귀.* 이동 후 Java 9,413건 중 9,277건 통과, 고정 실패 133건, 건너뜀 3건이다. 예외를 없앤 비교 스크립트가 원장 대조를 통과했고 신규 회귀는 0건이다. Spring 전체 컨텍스트, REST·HTTP·STOMP 매핑, STOMP 인증 테스트도 통과했다. JavaScript 단위 409건도 모두 통과했다.
 * *격리 설정 오류.* 첫 전체 실행에서는 `StaticResourceDeploymentTest` 3건이 원장과 달랐다. 검증용 임시 폴더 이름의 `\t`가 속성 값에서 탭으로 해석된 탓이다. 폴더 이름만 바꾸자 이동 전후 코드 모두 원장과 같은 결과가 나왔다.
-* *미검증.* 실제 관광공사 API 응답, 실제 MySQL의 저장과 롤백, 로그인한 관리자 화면에서의 추가는 확인하지 않았다.
-* *별도 후속 과제.* 관광공사 사진 추가에는 여행지 행 잠금과 중복 검사가 없고, 제목과 촬영자는 화면이 보낸 값을 그대로 쓴다. 이번 이동에서는 고치지 않았다.
+* *미검증.* 실제 관광공사 API 응답과 로그인한 관리자 화면에서의 추가는 확인하지 않았다. MySQL의 저장과 롤백은 이후 link:#phase06-i1-result[I1 격리 실행]에서 확인했다.
+* *별도 후속 과제.* 관광공사 사진 추가에는 여행지 행 잠금과 중복 검사가 없고, 제목과 촬영자는 화면이 보낸 값을 그대로 쓴다. 이번 이동에서는 고치지 않았다. 동시 중복 등록은 link:#phase06-i1-kto-duplicate[Phase 09 미해결 항목]으로 다룬다.
 
 [[phase06-i1-2]]
 === I1-2 Commons 사진 추가 서비스 이동
 
-* *상태.* **2026-12-25 구현과 자동 검증을 완료했다.** 실제 Wikimedia API와 MySQL에는 연결하지 않았다. I1-3 Pixabay는 시작하지 않았다.
+* *상태.* **2026-12-25 구현과 자동 검증을 완료했다.** 실제 Wikimedia API와 MySQL에는 연결하지 않았다. 이어진 Pixabay 이동은 link:#phase06-i1-3[I1-3]에 기록한다.
 * *이동.* `DestinationCommonsImageManagementService`를 `service.destination`에서 `service.wikidata`로 옮겼다. 후보 확인, 중복 사전 확인, 준비, 저장, 실패 시 정리 순서는 그대로다. `DestinationMapper` 직접 참조는 같은 조회를 그대로 넘기는 `DestinationService` 메서드로 바꿨고, 이를 위해 `findWikidataQid`를 추가했다.
 * *공통 타입.* 필드가 같던 `PreparedCommonsPhoto`와 `PreparedPixabayPhoto`를 카탈로그의 `PreparedDestinationImage`로 합쳤다. Commons 저장 트랜잭션 안의 중복은 `DuplicateDestinationImageException`으로 알린다. `IllegalArgumentException`을 이어받으므로 상태 코드와 문구는 같다.
 * *Pixabay.* 공통 타입 적용과 import만 바꿨다. 서비스 위치, 로직, 중복 예외(`PixabayPhotoException`)는 그대로다.
-* *경계.* `ModuleBoundaryTest` 실측 결과 예외는 217건에서 211건으로 줄었다. 7건을 삭제하고 1건을 추가했다. 추가한 행은 아직 카탈로그에 있는 Pixabay 서비스가 옮긴 Commons 서비스의 해외 여행지 판별을 쓰는 참조이며, I1-3에서 해소한다.
+* *경계.* `ModuleBoundaryTest` 실측 결과 예외는 217건에서 211건으로 줄었다. 7건을 삭제하고 1건을 추가했다. 추가한 행은 아직 카탈로그에 있는 Pixabay 서비스가 옮긴 Commons 서비스의 해외 여행지 판별을 쓰는 참조이며, link:#phase06-i1-3[I1-3]에서 해소했다.
 
 ==== I1-2 특성 테스트
 
@@ -1498,7 +1498,115 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/x1/ru
 
 * *전체 회귀.* Java 9,427건 중 9,291건 통과, 고정 실패 133건, 건너뜀 3건으로 원장과 일치하고 신규 회귀는 0건이다. I1-1보다 늘어난 14건은 새 테스트 13건과, 지난 실행의 패키지 필터에서 빠졌던 `ProductionForwardedHeadersTest` 1건이다. W1의 네 가지 완료 순서 각 120회, Spring 전체 컨텍스트, REST·HTTP·STOMP 매핑, STOMP 인증 테스트도 통과했다. JavaScript 단위 409건도 모두 통과했다.
 * *테스트 순서 의존 해소.* 첫 전체 실행에서 `DestinationImageServiceTest`의 로그 확인 1건이 실패했다. `ErrorPageRenderingTest`가 남긴 루트 로그 수준 `ERROR` 때문에 WARN 로그가 기록되지 않은 것으로, 두 클래스를 한 JVM에서 돌리면 이동 전 코드에서도 재현된다. 테스트가 자기 로그 수준을 정하고 되돌리게 했으며 기대값은 바꾸지 않았다.
-* *미검증.* 실제 Wikidata·Commons 응답, 실제 MySQL의 행 잠금·저장·롤백, 로그인한 관리자 화면에서의 추가는 확인하지 않았다.
+* *미검증.* 실제 Wikidata·Commons 응답과 로그인한 관리자 화면에서의 추가는 확인하지 않았다. MySQL의 행 잠금·저장·롤백은 이후 link:#phase06-i1-result[I1 격리 실행]에서 확인했다.
+
+[[phase06-i1-3]]
+=== I1-3 Pixabay 사진 추가 서비스 이동
+
+* *상태.* 세 공급자의 이동과 자동 검증, link:#phase06-i1-result[격리 MySQL 전후 비교]를 마쳐 **2026-12-25 I1을 최종 완료했다.** 실제 공급자 API와 관리자 브라우저는 확인하지 않았다. link:#phase06-i1-kto-duplicate[관광공사 사진의 동시 중복 등록]은 Phase 09의 미해결 항목이며 I1 완료로 해소된 것으로 보지 않는다. I2는 시작하지 않았다.
+* *이동.* `DestinationPixabayImageManagementService`를 `service.destination`에서 `service.pixabay`로 옮겼다. 검색 ID 확인, 다운로드, 저장, 실패 시 정리 순서는 그대로다. `DestinationMapper` 직접 참조는 같은 조회를 그대로 넘기는 `DestinationService`의 `getTranslationsByDestinationId`와 `findById`로 바꿨다.
+* *공통 예외.* 저장 트랜잭션 안의 Pixabay 중복도 `DuplicateDestinationImageException`으로 알린다. 화면은 같은 문구를 보여 주고 REST는 같은 400 `INVALID_INPUT`을 돌려준다. 저장 트랜잭션을 열기 전의 거절은 기존 `PixabayPhotoException`을 그대로 쓴다.
+* *경계.* `ModuleBoundaryTest` 실측 결과 예외는 211건에서 **198건**으로 줄었다. 13건을 삭제했고 추가한 예외는 없다. 삭제한 행에는 I1-2에서 임시로 넣은 Commons 서비스 참조와, 카탈로그의 저장 서비스가 `PixabayPhotoException`을 쓰던 참조가 들어 있다.
+
+==== I1-3 특성 테스트
+
+`PixabayPhotoAddFlowTest` 12건은 검색부터 저장까지 실제 서비스를 이어서 실행한다. Pixabay API와 원본 서버는 로컬 HTTP 서버로, Mapper는 SQL을 기록하는 대역으로 대신한다. 이동 전 코드에서 먼저 통과를 확인했고 이동 후에도 기대값은 같다.
+
+* *출처.* 사진 ID, 작가, 사진 페이지, 원본 URL, 라이선스 이름·주소·근거 등 저장하는 값 전체를 비교한다.
+* *선별.* 최근 24시간 안에 검색한 사진 ID만 받는다. 20장까지 선택 순서대로 저장하고 21장은 외부 요청 전에 거절한다. 동시 다운로드는 3장을 넘지 않는다. 용량을 넘거나 허용하지 않은 주소면 다음 판을 받고, 429면 더 시도하지 않는다.
+* *중복과 대표.* 이미 등록된 사진은 검색 결과에 표시하고 다운로드 전에 거절한다. 그 사이 등록된 사진은 여행지 행을 잠근 뒤 거절한다. 기존 대표를 유지하고, 대표가 없으면 첫 사진을 대표로 둔다.
+* *실패.* 다운로드, 이미지 저장, 출처 저장, 커밋 실패에서 이번에 받은 파일만 지운다. 저장 실패 후 다시 추가하면 성공한다.
+
+==== I1-3 전후 비교
+
+* *전체 회귀.* Java 9,440건 중 9,304건 통과, 고정 실패 133건, 건너뜀 3건으로 원장과 일치하고 신규 회귀는 0건이다. I1-2보다 늘어난 13건은 흐름 테스트 12건과 중복 예외의 REST 응답 테스트 1건이다. Spring 전체 컨텍스트, REST·HTTP·STOMP 매핑, STOMP 인증 테스트도 통과했다. JavaScript 단위 409건도 모두 통과했다.
+* *미검증.* 실제 Pixabay 응답과 로그인한 관리자 화면에서의 추가는 확인하지 않았다. 행 잠금·저장·롤백은 link:#phase06-i1-result[격리 MySQL]에서 확인했다.
+
+[[phase06-i1-mysql]]
+==== I1 격리 MySQL 검증 도구
+
+link:../../dev/refactor/i1/I1Verification.java[I1 러너]는 관광공사·Commons·Pixabay 사진 추가를 실제 서비스와 Mapper로 실행한다. 기준본은 I1 직전 커밋 `6e1979b0`, 적용본은 I1-3까지 반영한 소스다. 공급자 API와 원본 서버는 러너 안의 로컬 HTTP 서버가 대신하므로 외부에 연결하지 않는다. 합성 스키마는 스키마 레퍼런스의 표 5개에 공개 여부와 카드 초점 migration의 열을 더한 것이다.
+
+[cols="2,1,5",options="header"]
+|===
+| 시나리오
+| 요청
+| 확인 내용
+
+| `kto-add`, `commons-add`, `pixabay-add`
+| 각 2
+| 출처·라이선스·순서와 대표 사진(교체, 유지, 첫 사진)의 실제 저장
+
+| `reject`
+| 7
+| 라이선스, 다운로드 실패, 등록된 사진, 검색하지 않은 ID를 트랜잭션 없이 거절. 받은 파일 정리
+
+| `missing-destination`
+| 2
+| 없는 여행지의 외래 키 오류와 잠금 조회 거절. 받은 파일 정리
+
+| `kto-rollback`, `commons-rollback`, `pixabay-rollback`
+| 각 4
+| 두 번째 사진의 이미지·출처 저장 실패와 커밋 직전 실패의 전체 롤백. 대표 지정 복구, 파일 정리, 재시도 성공
+
+| `same-photo-race`
+| 4
+| Commons와 Pixabay에서 같은 사진의 동시 추가. 실제 잠금 대기 후 뒤 요청만 거절하고 그 파일만 정리
+
+| `mixed-race`
+| 2
+| 대표가 없는 여행지에 Commons와 Pixabay를 동시에 추가. 실제 잠금 대기, 이어지는 순서, 대표 1장
+
+| `kto-unlocked`
+| 2
+| 관광공사 추가에 잠금과 중복 검사가 없는 기존 동작이 전후 같은지 확인
+|===
+
+* *공통 확인.* 시나리오마다 사진 행과 파일이 정확히 짝을 이루고 한 여행지의 대표가 1장을 넘지 않는지 확인한다. 비교기는 요청 결과, 오류 문구, SQL 본문과 순서, 쓰기 행 수, 공급자 요청, 최종 데이터와 파일의 해시를 전후로 대조한다.
+* *알려진 동작.* `kto-unlocked`의 통과는 link:#phase06-i1-kto-duplicate[동시 중복 등록 문제]가 해소됐다는 뜻이 아니다. 같은 관광공사 사진이 두 번 저장되는 기존 동작이 이동으로 바뀌지 않았다는 뜻이다.
+* *준비 상태.* 두 번들의 오프라인 `--check-bundle`이 통과했고, 단계를 바꿔 실행하면 양쪽 모두 거부한다. 비교기는 모의 입력에서 같은 결과 1건을 통과시키고 변경·누락·실패 9건을 거부했다.
+* *실행 방법.* 앞의 두 명령은 번들을 다시 만들 때만 필요하다. 기준본은 `git archive`로 `build/phase06-i1/baseline-source`에 푼 `6e1979b0`의 `src/main`을 사용한다. 마지막 명령은 임시 MySQL 컨테이너를 만들고 지우므로 사용자가 실행한다.
+
+[source,powershell]
+----
+.\gradlew.bat --offline --no-daemon -I dev/refactor/i1-verification.init.gradle -Pi1Baseline prepareI1Verification
+.\gradlew.bat --offline --no-daemon -I dev/refactor/i1-verification.init.gradle prepareI1Verification
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/x1/run.ps1 -Phase I1
+----
+
+* *검증 범위의 한계.* 서비스를 직접 호출한다. HTTP 필터와 화면은 자동 테스트로만 확인하며 실제 공급자 응답, 실제 브라우저, 운영 파일 저장소, 실제 데이터는 포함하지 않는다.
+
+[[phase06-i1-result]]
+==== I1 격리 MySQL 검증 결과
+
+* *판정.* 2026-12-25 사용자 실행 `e2283f7841c2`의 `build/phase06-i1/results/e2283f7841c2/`에서 `I1_COMPARE MATCH 11`, `I1_VERDICT PASS`, `I1_CLEANUP containers=0 networks=0`을 확인했다. 기준본과 적용본 모두 격리 확인, MySQL 9.2.0 `REPEATABLE-READ`, FK 4개·CHECK 2개·유일 키 4개, 시나리오 11건 `integrity=OK`, `I1_RUN COMPLETE 11`을 기록했다. 원본 로그로 비교기를 다시 실행한 결과도 같다.
+* *전후 비교.* 두 로그는 첫 줄의 단계 이름만 다르다. 요청 35건의 결과와 SQL 214회의 호출 순서가 같고, 쓰기 SQL 94회의 결과도 같다. 쓰기는 1행 반영 84회, 0행 3회, 의도한 오류 7회다. 0행은 모두 기존 대표가 없는 여행지의 대표 해제다. SQL·공급자 요청 해시와 최종 데이터·파일 해시도 11건 모두 일치한다.
+* *저장.* 세 공급자의 출처와 라이선스가 기대한 값으로 저장됐다. 대표 사진은 새 대표로 교체, 기존 대표 유지, 대표가 없을 때 첫 사진 지정이 모두 기대와 같다.
+* *전체 롤백.* 공급자마다 두 번째 사진의 이미지 저장 실패, 출처 저장 실패, 커밋 직전 실패를 각각 만들었다. 아홉 번 모두 행과 파일이 요청 전과 같았고, 이어서 다시 시도한 추가는 성공했다.
+* *동시 추가.* Commons와 Pixabay는 뒤 요청이 앞 요청의 행 잠금을 실제로 기다렸다. 대기는 세 번 확인했다. 같은 사진이면 뒤 요청만 거절되고 그 요청의 파일만 지워졌다. 대표가 없는 여행지에 Commons와 Pixabay를 동시에 추가하면 순서가 이어지고 대표는 1장이다.
+* *관광공사.* 같은 사진을 동시에 추가하면 전후 모두 잠금 대기 없이 두 번 저장된다. link:#phase06-i1-kto-duplicate[Phase 09 미해결 항목]으로 유지한다.
+* *소스 일치.* 현재 `src`는 전체 회귀를 실행한 사본과 같고, 적용본 번들의 클래스와 Mapper XML은 현재 소스의 컴파일 결과와 같다. 기준본 번들은 `6e1979b0`의 소스와 컴파일 결과로 만들었다. 두 번들의 Mapper XML, 러너, 라이브러리는 서로 같다. 실행 뒤 바뀐 소스와 번들 파일은 없다.
+* *기록의 한계.* 잠금 대기, 롤백 뒤의 행·파일, 저장된 출처는 러너가 조회해 다르면 실패하는 방식으로 확인했으며 값 자체는 로그에 없다. 데이터 해시에서는 시각의 실제 값과 무작위 파일 이름을 뺐다.
+* *미검증 범위.* 합성 데이터와 서비스 직접 호출에 한정한다. **실제 관광공사·Wikidata·Commons·Pixabay API 응답과 로그인한 관리자 화면에서의 사진 추가는 확인하지 않았다.** HTTP 필터, 운영 파일 저장소, 실제 데이터도 포함하지 않는다. 동시 추가는 Commons끼리, Pixabay끼리, Commons 뒤의 Pixabay, 관광공사끼리만 실행했다. 관광공사와 다른 공급자의 동시 추가는 실행하지 않았다.
+
+[[phase06-i1-kto-duplicate]]
+=== Phase 09 미해결 항목 · 관광공사 사진의 동시 중복 등록
+
+* *상태.* **미해결.** 격리 MySQL 실행 `e2283f7841c2`의 `kto-unlocked`에서 재현했다. I1 이전 소스에도 있는 동작이며 신규 회귀가 아니다. I1에서 고치지 않았다.
+* *현상.* 같은 관광공사 사진을 같은 여행지에 동시에 추가하면 두 요청이 모두 성공한다. 같은 사진이 두 행과 두 파일로 저장되고 순서 번호도 같다.
+* *원인.* Commons·Pixabay 추가와 달리 여행지 행을 잠그지 않고, 이미 등록된 사진인지도 확인하지 않는다. 코드상 순서대로 두 번 추가해도 막지 않는다.
+* *검토 범위.* 여행지 행 잠금과 중복 판정 기준, 중복일 때의 응답과 화면 문구, 이미 저장된 중복의 확인 방법을 Phase 09에서 정한다. 실제 데이터에 중복이 있는지는 확인하지 않았다.
+* *함께 남은 문제.* 관광공사 사진의 제목과 촬영자는 화면이 보낸 값을 그대로 쓴다. 이 문제는 별도 후속 과제로 유지한다.
+
+[[phase06-z1-stale-classes]]
+=== Z1 검토 항목 · Gradle 출력 경로 전환과 잔존 클래스
+
+* *상태.* 검토 전이다. 소스의 결함이 아니라 로컬 빌드 산출물의 문제다.
+* *현상.* I1-3에서 옛 파일을 지운 뒤 기본 `build/classes`로 실행한 `ModuleBoundaryTest`가 실패했다. 이전 단계에서 옮기거나 지운 운영 클래스 46개의 컴파일 결과가 남아 있었다. 빈 출력 폴더에 새로 컴파일하면 통과했다.
+* *원인 추정.* 단계별 검증 도구는 같은 프로젝트의 출력 폴더를 `build/phase06-*/bundles`로 바꿔 컴파일한다. Gradle은 직전 실행의 출력만 정리하므로 기본 폴더로 돌아와도 그 폴더의 옛 파일은 남는 것으로 보인다. 출력 폴더를 바꾼 다음 실행에서 직전 폴더의 컴파일 결과가 지워지는 것은 직접 확인했다.
+* *영향.* 경계 검사가 거짓으로 실패할 수 있다. 같은 이름의 Bean이 옛 위치에도 남으면 로컬 앱 실행이나 `bootJar`에도 영향을 줄 수 있으나 이는 확인하지 않았다. 격리 사본의 회귀와 MySQL 번들은 별도 폴더를 쓰므로 영향이 없다.
+* *당시 조치.* 사용자 승인 후 `build/classes`만 지우고 다시 컴파일했다. 소스 없는 클래스는 0개가 됐고 경계 검사 4건이 통과했다. `gradlew clean`은 `build`의 검증 기록까지 지우므로 쓰지 않는다.
+* *검토 범위.* 검증 번들을 기본 빌드의 실행 이력과 분리하는 방법, 소스 없는 클래스를 검사 전에 찾아내는 방법, 검증 기록을 `build` 밖에 두는 방법을 Z1에서 정한다. 그 전까지 번들을 다시 만든 뒤에는 같은 문제가 생길 수 있다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -1848,7 +1956,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | Z1
 | 모든 적용 단위
 | 높음
-| 모듈별 예외 원장 재대조와 전체 회귀, Phase 05 잔여 검증 상태 갱신
+| 모듈별 예외 원장 재대조와 전체 회귀, Phase 05 잔여 검증 상태 갱신, link:#phase06-z1-stale-classes[잔존 클래스 문제] 검토
 | §4 통과 및 미검증 목록·담당 단계·근거 명시. 남은 금지 접근은 완료로 표시하지 않는다.
 |===
 

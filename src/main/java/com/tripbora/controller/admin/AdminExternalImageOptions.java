@@ -1,7 +1,7 @@
 package com.tripbora.controller.admin;
 
 import com.tripbora.model.DestinationImage;
-import com.tripbora.service.destination.DestinationPixabayImageManagementService;
+import com.tripbora.service.pixabay.DestinationPixabayImageManagementService;
 import com.tripbora.service.wikidata.DestinationCommonsImageManagementService;
 
 import java.util.List;

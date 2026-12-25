@@ -1,21 +1,21 @@
-package com.tripbora.service.destination;
+package com.tripbora.service.pixabay;
 
 import com.tripbora.model.CountryCategory;
 import com.tripbora.model.Destination;
 import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationImageCommonsSource;
 import com.tripbora.model.DestinationTranslation;
-import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.service.category.CountryCategoryService;
+import com.tripbora.service.destination.DestinationImageService;
+import com.tripbora.service.destination.DestinationSavePersistenceService;
+import com.tripbora.service.destination.DestinationService;
+import com.tripbora.service.destination.DuplicateDestinationImageException;
+import com.tripbora.service.destination.PreparedDestinationImage;
 import com.tripbora.service.kto.KtoDownloadedPhoto;
 import com.tripbora.service.kto.KtoPhotoDownloadException;
 import com.tripbora.service.kto.KtoPhotoDownloadService;
 import com.tripbora.service.kto.PhotoDownloadRateLimitedException;
-import com.tripbora.service.pixabay.PixabayApiException;
-import com.tripbora.service.pixabay.PixabayHit;
-import com.tripbora.service.pixabay.PixabayImageSearchService;
 import com.tripbora.service.pixabay.PixabayImageSearchService.PixabaySearchResult;
-import com.tripbora.service.pixabay.PixabayPhotoException;
 import com.tripbora.service.wikidata.DestinationCommonsImageManagementService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,7 +57,7 @@ class DestinationPixabayImageManagementServiceTest {
     @Mock private DestinationSavePersistenceService persistence;
     @Mock private DestinationImageService images;
     @Mock private DestinationCommonsImageManagementService commons;
-    @Mock private DestinationMapper mapper;
+    @Mock private DestinationService destinations;
     @Mock private CountryCategoryService countryCategoryService;
 
     private DestinationPixabayImageManagementService service;
@@ -65,7 +65,7 @@ class DestinationPixabayImageManagementServiceTest {
     @BeforeEach
     void setUp() {
         service = new DestinationPixabayImageManagementService(searchService, downloadService, persistence, images,
-                commons, mapper, countryCategoryService, CLOCK, Runnable::run);
+                commons, destinations, countryCategoryService, CLOCK, Runnable::run);
         when(searchService.isConfigured()).thenReturn(true);
         when(images.getImages(9L)).thenReturn(List.of());
     }
@@ -186,10 +186,10 @@ class DestinationPixabayImageManagementServiceTest {
         when(searchService.findSearchedHit(5)).thenReturn(Optional.of(hit(5, null, null, "https://pixabay.com/get/five.jpg")));
         when(downloadService.downloadPixabayImage("https://pixabay.com/get/five.jpg"))
                 .thenReturn(downloaded("/uploads/destinations/five.jpg", "https://pixabay.com/get/five.jpg"));
-        doThrow(new PixabayPhotoException("이미 이 여행지에 등록된 Pixabay 사진입니다: ID 5"))
-                .when(persistence).addPixabayPhotosToExistingDestination(eq(9L), anyList());
+        var duplicate = new DuplicateDestinationImageException("이미 이 여행지에 등록된 Pixabay 사진입니다: ID 5");
+        doThrow(duplicate).when(persistence).addPixabayPhotosToExistingDestination(eq(9L), anyList());
 
-        assertThatThrownBy(() -> service.addPhotos(9L, List.of(5L))).isInstanceOf(PixabayPhotoException.class);
+        assertThatThrownBy(() -> service.addPhotos(9L, List.of(5L))).isSameAs(duplicate);
         verify(downloadService).deleteDownloadedPhoto("/uploads/destinations/five.jpg");
     }
 
@@ -256,10 +256,10 @@ class DestinationPixabayImageManagementServiceTest {
     private void givenDestination(Long id, boolean overseas, List<DestinationTranslation> translations,
                                   List<CountryCategory> path) {
         when(commons.isOverseasDestination(id)).thenReturn(overseas);
-        when(mapper.findTranslationsByDestinationId(id)).thenReturn(translations);
+        when(destinations.getTranslationsByDestinationId(id)).thenReturn(translations);
         Destination destination = new Destination();
         destination.setRegionId(id * 10);
-        when(mapper.findById(id)).thenReturn(destination);
+        when(destinations.findById(id)).thenReturn(destination);
         when(countryCategoryService.getRegionPath(id * 10)).thenReturn(path);
     }
 

@@ -17,6 +17,16 @@ public final class LocalPhotoDownloads {
      * @param requested 검증을 통과해 실제로 요청한 원래 주소를 받는다
      */
     public static KtoPhotoDownloadService commons(Path uploads, String server, Consumer<URI> requested) {
+        return create(uploads, server, requested);
+    }
+
+    /** {@link #commons}와 같은 방식으로 Pixabay 주소를 로컬 서버에 연결한다. */
+    public static KtoPhotoDownloadService pixabay(Path uploads, String server, Consumer<URI> requested) {
+        return create(uploads, server, requested);
+    }
+
+    /** 공급자마다 허용 주소만 다르므로 검증기는 모두 연결해 둔다. 저장 한도는 10KB다. */
+    private static KtoPhotoDownloadService create(Path uploads, String server, Consumer<URI> requested) {
         var http = new JdkKtoPhotoHttpTransport(Duration.ofSeconds(5), Duration.ofSeconds(10));
         KtoPhotoHttpTransport local = uri -> {
             requested.accept(uri);
@@ -25,6 +35,7 @@ public final class LocalPhotoDownloads {
         KtoPhotoUrlValidator.HostResolver publicAddress = host -> new InetAddress[]{
                 InetAddress.getByAddress(new byte[]{(byte) 203, 0, 113, 10})};
         return new KtoPhotoDownloadService(new KtoPhotoUrlValidator(publicAddress), local,
-                KtoPhotoUrlValidator.wikimediaCommons(publicAddress), local, uploads, 10 * 1024);
+                KtoPhotoUrlValidator.wikimediaCommons(publicAddress), local,
+                KtoPhotoUrlValidator.pixabay(publicAddress), local, uploads, 10 * 1024);
     }
 }

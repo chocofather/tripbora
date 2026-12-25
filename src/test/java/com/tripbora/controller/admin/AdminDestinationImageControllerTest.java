@@ -5,7 +5,6 @@ import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationTranslation;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationThumbnailLicenseService;
-import com.tripbora.service.destination.DestinationPixabayImageManagementService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.file.UnsupportedImageFormatException;
 import com.tripbora.service.kto.DestinationKtoImageManagementService;
@@ -13,6 +12,7 @@ import com.tripbora.service.kto.InvalidKtoSelectedPhotosException;
 import com.tripbora.service.kto.KtoPhotoDownloadException;
 import com.tripbora.service.kto.KtoPhotoItemFailureException;
 import com.tripbora.service.kto.KtoSelectedPhotoRequestParser;
+import com.tripbora.service.pixabay.DestinationPixabayImageManagementService;
 import com.tripbora.service.wikidata.DestinationCommonsImageManagementService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -377,6 +377,8 @@ class AdminDestinationImageControllerTest {
                 .thenReturn(2)
                 .thenThrow(new com.tripbora.service.pixabay.PixabayPhotoException(
                         "최근 검색 결과에서 확인할 수 없는 Pixabay 사진입니다(ID 7). 다시 검색한 뒤 선택해 주세요."))
+                .thenThrow(new com.tripbora.service.destination.DuplicateDestinationImageException(
+                        "이미 이 여행지에 등록된 Pixabay 사진입니다: ID 7"))
                 .thenThrow(com.tripbora.service.pixabay.PixabayApiException.rateLimited())
                 .thenThrow(new IllegalStateException("db down"));
 
@@ -388,6 +390,10 @@ class AdminDestinationImageControllerTest {
         mockMvc.perform(post("/admin/destinations/10/images/pixabay").param("pixabayImageIds", "195893", "7"))
                 .andExpect(flash().attribute("pixabayAddError",
                         "최근 검색 결과에서 확인할 수 없는 Pixabay 사진입니다(ID 7). 다시 검색한 뒤 선택해 주세요."));
+        // 저장 직전에 확인한 중복도 선택 오류와 같은 자리에 원래 문구 그대로 보여 준다.
+        mockMvc.perform(post("/admin/destinations/10/images/pixabay").param("pixabayImageIds", "195893", "7"))
+                .andExpect(redirectedUrl("/admin/destinations/10/images#pixabay-add"))
+                .andExpect(flash().attribute("pixabayAddError", "이미 이 여행지에 등록된 Pixabay 사진입니다: ID 7"));
         mockMvc.perform(post("/admin/destinations/10/images/pixabay").param("pixabayImageIds", "195893", "7"))
                 .andExpect(flash().attribute("pixabayAddError", "Pixabay 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요."));
         mockMvc.perform(post("/admin/destinations/10/images/pixabay").param("pixabayImageIds", "195893", "7"))

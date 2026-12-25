@@ -2,7 +2,7 @@
 param(
     [string]$BaselineBundle,
     [Alias('X1Bundle')][string]$CandidateBundle,
-    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1', 'X3', 'X4', 'P5', 'I1')][string]$Phase = 'X1'
+    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1', 'X3', 'X4', 'P5', 'I1', 'I2')][string]$Phase = 'X1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,6 +51,11 @@ if ($Phase -eq 'P1') {
     $database = 'tripbora_i1_fixture'
     $databaseUser = 'tripbora_i1_runner'
     $databaseHost = 'i1-mysql'
+} elseif ($Phase -eq 'I2') {
+    $fixtureDirectory = Join-Path $PSScriptRoot '../i2'
+    $database = 'tripbora_i2_fixture'
+    $databaseUser = 'tripbora_i2_runner'
+    $databaseHost = 'i2-mysql'
 }
 $requiredMappers = @{
     P1 = 'UserMapper', 'UserPolicyConsentMapper', 'PolicyMapper'
@@ -63,6 +68,7 @@ $requiredMappers = @{
         'DiaryMapper', 'DiaryCoverDesignMapper', 'GoogleTranslationDailyUsageMapper'
     P5 = 'BookmarkMapper', 'MyPageBookmarkMapper', 'TravelInfoMapper', 'FestivalInfoMapper', 'InfoCategoryMapper'
     I1 = 'DestinationMapper', 'CountryCategoryMapper'
+    I2 = 'DestinationMapper', 'DestinationTranslationSourceMapper', 'AttractionInfoMapper', 'CountryCategoryMapper'
 }
 $requiredMappers.X4 = $requiredMappers.X3
 $x1Fixture = (Resolve-Path -LiteralPath (Join-Path $fixtureDirectory 'fixture.sql.in')).Path

@@ -115,7 +115,7 @@ public class AdminDestinationCatalogController {
                 || (form.getWikipediaRevisionIds() != null && form.getWikipediaRevisionIds().stream().anyMatch(java.util.Objects::nonNull))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "외부 여행지는 기존 가져오기 경로를 이용해 주세요.");
         }
-        Long id = registration.registerDestination(form, administrator.getId(), null, List.of());
+        Long id = registration.registerDestination(form, administrator.getId(), null);
         return ResponseEntity.created(URI.create(DestinationCatalogApiSecurity.DESTINATIONS + "/" + id))
                 .body(new Created(id(id)));
     }

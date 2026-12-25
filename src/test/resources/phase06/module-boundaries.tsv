@@ -2,7 +2,6 @@
 # See docs/refactoring/phase06-plan.adoc for scope and exception review.
 cycle	catalog	community
 cycle	catalog	files
-cycle	catalog	ingestion
 cycle	catalog	reference
 cycle	catalog	shared
 cycle	catalog	translation
@@ -148,8 +147,6 @@ direction	security.CourseMemberApiSecurity	security.TravelPlanApiSecurity
 direction	seo.SeoStructuredData	seo.SeoSiteUrl
 direction	service.bookmark.MyPageBookmarkService	service.category.CountryCategoryService
 direction	service.bookmark.MyPageBookmarkService	service.category.ReferenceNameLocalizationService
-direction	service.destination.DestinationSavePersistenceService	service.kto.KtoPhotoImportPersistenceService
-direction	service.destination.DestinationSavePersistenceService	service.kto.PreparedKtoPhoto
 direction	service.file.FileUploadService	service.travelinfo.structured.StructuredImagePolicy
 direction	service.travelinfo.FestivalAdminService	service.kto.KtoFestivalImageDownloadService
 direction	service.travelinfo.FestivalRegistrationService	dto.kto.KtoFestivalAdditionalImage

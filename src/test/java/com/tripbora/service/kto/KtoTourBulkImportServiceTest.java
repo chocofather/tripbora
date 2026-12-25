@@ -12,7 +12,6 @@ import com.tripbora.service.destination.DestinationDuplicateQuery;
 import com.tripbora.service.destination.DestinationDuplicateReason;
 import com.tripbora.service.destination.DestinationDuplicateService;
 import com.tripbora.service.destination.DestinationDuplicateStatus;
-import com.tripbora.service.destination.DestinationSavePersistenceService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destination.DuplicateTourApiDestinationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +56,7 @@ class KtoTourBulkImportServiceTest {
     @Mock private KtoTourImageImportService ktoTourImageImportService;
     @Mock private KtoPhotoImportService ktoPhotoImportService;
     @Mock private DestinationService destinationService;
-    @Mock private DestinationSavePersistenceService destinationSavePersistenceService;
+    @Mock private KtoPhotoImportPersistenceService persistenceService;
     @Mock private DestinationDuplicateService duplicateService;
     @Mock private KtoTourRegionMatchService regionMatchService;
 
@@ -73,7 +72,7 @@ class KtoTourBulkImportServiceTest {
                 ktoTourImageImportService,
                 ktoPhotoImportService,
                 destinationService,
-                destinationSavePersistenceService,
+                persistenceService,
                 new KtoTourDuplicateMarker(duplicateService, regionMatchService),
                 duplicateService);
         // 저장 직전 최종 확인은 따로 정하지 않으면 미등록이다.
@@ -94,7 +93,7 @@ class KtoTourBulkImportServiceTest {
                         KtoTourAreaCandidateResponse::registered)
                 .containsExactly(tuple("126508", true), tuple("264337", false));
         // 후보 조회는 저장을 하지 않는다.
-        verify(destinationSavePersistenceService, never())
+        verify(persistenceService, never())
                 .registerDestination(any(), any(), any(), anyList());
     }
 
@@ -201,13 +200,13 @@ class KtoTourBulkImportServiceTest {
         prepareDetail("126510", "종묘");
         when(destinationService.existsTourApiDestination(any())).thenReturn(false);
         when(ktoTourImageImportService.preparePhotos(any(), any())).thenReturn(List.of());
-        when(destinationSavePersistenceService.registerDestination(
+        when(persistenceService.registerDestination(
                 any(DestinationForm.class), eq(7L), eq("126508"), anyList())).thenReturn(42L);
         // 저장 직전 2차 중복 검사에 걸린 항목
-        when(destinationSavePersistenceService.registerDestination(
+        when(persistenceService.registerDestination(
                 any(DestinationForm.class), eq(7L), eq("126509"), anyList()))
                 .thenThrow(new DuplicateTourApiDestinationException("126509"));
-        when(destinationSavePersistenceService.registerDestination(
+        when(persistenceService.registerDestination(
                 any(DestinationForm.class), eq(7L), eq("126510"), anyList()))
                 .thenThrow(new IllegalStateException("insert failed"));
 
@@ -236,7 +235,7 @@ class KtoTourBulkImportServiceTest {
 
         assertThat(response.duplicateCount()).isEqualTo(1);
         verify(ktoTourDetailLookupService, never()).lookup(any(), any());
-        verify(destinationSavePersistenceService, never())
+        verify(persistenceService, never())
                 .registerDestination(any(), any(), any(), anyList());
     }
 
@@ -245,7 +244,7 @@ class KtoTourBulkImportServiceTest {
         prepareDetail("126508", "창덕궁");
         when(destinationService.existsTourApiDestination("126508")).thenReturn(false);
         when(ktoTourImageImportService.preparePhotos(any(), any())).thenReturn(List.of());
-        when(destinationSavePersistenceService.registerDestination(
+        when(persistenceService.registerDestination(
                 any(DestinationForm.class), eq(7L), eq("126508"), anyList())).thenReturn(42L);
 
         KtoTourBulkImportResponse response = service.importSelected(
@@ -253,7 +252,7 @@ class KtoTourBulkImportServiceTest {
 
         assertThat(response.successCount()).isEqualTo(1);
         assertThat(response.results()).hasSize(1);
-        verify(destinationSavePersistenceService, times(1))
+        verify(persistenceService, times(1))
                 .registerDestination(any(DestinationForm.class), eq(7L), eq("126508"), anyList());
     }
 
@@ -267,7 +266,7 @@ class KtoTourBulkImportServiceTest {
 
         assertThat(response.failureCount()).isEqualTo(1);
         assertThat(response.results().get(0).message()).contains("지역");
-        verify(destinationSavePersistenceService, never())
+        verify(persistenceService, never())
                 .registerDestination(any(), any(), any(), anyList());
     }
 
@@ -280,7 +279,7 @@ class KtoTourBulkImportServiceTest {
                 "126508", "창덕궁", null, true, null, "KTO_TOURAPI", "KOGL_TYPE_1"));
         when(destinationService.existsTourApiDestination("126508")).thenReturn(false);
         when(ktoTourImageImportService.preparePhotos("126508", "창덕궁")).thenReturn(prepared);
-        when(destinationSavePersistenceService.registerDestination(
+        when(persistenceService.registerDestination(
                 any(DestinationForm.class), eq(7L), eq("126508"), anyList()))
                 .thenThrow(new IllegalStateException("insert failed"));
 
@@ -300,7 +299,7 @@ class KtoTourBulkImportServiceTest {
         KtoTourImageImportService realSelection = new KtoTourImageImportService(ktoTourService, downloads);
         when(ktoTourImageImportService.preparePhotos("126508", "창덕궁"))
                 .thenAnswer(invocation -> realSelection.preparePhotos("126508", "창덕궁"));
-        when(destinationSavePersistenceService.registerDestination(
+        when(persistenceService.registerDestination(
                 any(DestinationForm.class), eq(7L), eq("126508"), eq(List.of()))).thenReturn(42L);
 
         var response = service.importSelected(List.of(item("126508")), 7L);
@@ -321,7 +320,7 @@ class KtoTourBulkImportServiceTest {
         when(ktoTourImageImportService.preparePhotos("126508", "창덕궁")).thenReturn(prepared);
         RuntimeException duplicate = uniqueConstraint ? new org.springframework.dao.DuplicateKeyException("duplicate")
                 : new DuplicateTourApiDestinationException("126508");
-        when(destinationSavePersistenceService.registerDestination(
+        when(persistenceService.registerDestination(
                 any(DestinationForm.class), eq(7L), eq("126508"), eq(prepared))).thenThrow(duplicate);
 
         var response = service.importSelected(List.of(item("126508")), 7L);
@@ -329,7 +328,7 @@ class KtoTourBulkImportServiceTest {
         assertThat(response.duplicateCount()).isEqualTo(1);
         assertThat(response.successCount()).isZero();
         verify(ktoPhotoImportService).cleanupPreparedPhotos(prepared);
-        verify(destinationSavePersistenceService, never()).updateDestination(any(), any(), anyList());
+        verify(persistenceService, never()).updateDestination(any(), any(), anyList());
     }
 
     /** 관리자 직접 등록 여행지와 이름·위치가 같은 후보는 '중복 확인'으로 따로 세고 미등록 탭에서 뺀다. */
@@ -414,7 +413,7 @@ class KtoTourBulkImportServiceTest {
                         tuple("126509", KtoTourBulkImportResponse.Status.POSSIBLE_DUPLICATE, 12L));
         assertThat(response.possibleDuplicateCount()).isEqualTo(1);
         verify(ktoTourImageImportService, never()).preparePhotos(any(), any());
-        verify(destinationSavePersistenceService, never())
+        verify(persistenceService, never())
                 .registerDestination(any(), any(), any(), anyList());
     }
 
@@ -425,7 +424,7 @@ class KtoTourBulkImportServiceTest {
         when(destinationService.existsTourApiDestination("126509")).thenReturn(false);
         when(duplicateService.check(any())).thenReturn(possibleCheck(12L));
         when(ktoTourImageImportService.preparePhotos(any(), any())).thenReturn(List.of());
-        when(destinationSavePersistenceService.registerDestination(
+        when(persistenceService.registerDestination(
                 any(DestinationForm.class), eq(7L), eq("126509"), anyList())).thenReturn(43L);
 
         KtoTourBulkImportResponse response = service.importSelected(

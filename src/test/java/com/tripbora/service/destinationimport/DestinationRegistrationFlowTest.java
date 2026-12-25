@@ -24,6 +24,7 @@ import com.tripbora.service.destination.DuplicateTourApiDestinationException;
 import com.tripbora.service.destination.DuplicateWikidataDestinationException;
 import com.tripbora.service.kto.InvalidKtoSelectedPhotosException;
 import com.tripbora.service.kto.KtoPhotoDownloadService;
+import com.tripbora.service.kto.KtoPhotoImportPersistenceService;
 import com.tripbora.service.kto.KtoPhotoImportService;
 import com.tripbora.service.kto.KtoPhotoItemFailureException;
 import com.tripbora.service.kto.KtoTourService;
@@ -135,7 +136,8 @@ class DestinationRegistrationFlowTest {
         KtoPhotoDownloadService downloads = LocalPhotoDownloads.commons(uploads, local,
                 uri -> log.add("GET " + uri.getPath()));
         context = new PurgeSqlRecorder(log, this::execute).context(Map.of("custom.upload-path", uploads.toString()),
-                DestinationSavePersistenceService.class, DestinationDuplicateService.class, CountryCategoryService.class,
+                DestinationSavePersistenceService.class, KtoPhotoImportPersistenceService.class,
+                DestinationDuplicateService.class, CountryCategoryService.class,
                 DestinationTranslationSourceMapper.class, DestinationViewDailyMapper.class, DestinationViewClock.class);
         context.registerBean(KtoPhotoImportService.class, () -> new KtoPhotoImportService(downloads,
                 new KtoTourService(RestClient.builder(), json, "sample-key", local + "/KorService2")));

@@ -123,14 +123,14 @@ class AdminDestinationCatalogApiTest {
         var form = new MockMultipartFile("destination", "", "application/json", FORM.getBytes(StandardCharsets.UTF_8));
         var photo = new MockMultipartFile("images", "photo.jpg", "image/jpeg", new byte[] {1, 2, 3});
         long id = 9007199254740993L;
-        when(registration.registerDestination(any(), eq(42L), isNull(), eq(List.of()))).thenReturn(id);
+        when(registration.registerDestination(any(), eq(42L), isNull())).thenReturn(id);
 
         mvc.perform(multipart(BASE).file(form).file(photo).with(user(account(UserRole.ADMIN))).with(csrf()))
                 .andExpect(status().isCreated()).andExpect(header().string("Location", BASE + "/" + id))
                 .andExpect(jsonPath("$.id").value(Long.toString(id)));
 
         var formCaptor = ArgumentCaptor.forClass(com.tripbora.dto.DestinationForm.class);
-        verify(registration).registerDestination(formCaptor.capture(), eq(42L), isNull(), eq(List.of()));
+        verify(registration).registerDestination(formCaptor.capture(), eq(42L), isNull());
         assertThat(formCaptor.getValue().getImages()).containsExactly(photo);
         assertThat(formCaptor.getValue().getMainCategoryId()).isEqualTo(19L);
     }

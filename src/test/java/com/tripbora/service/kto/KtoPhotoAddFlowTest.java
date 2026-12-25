@@ -3,6 +3,9 @@ package com.tripbora.service.kto;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import com.tripbora.model.DestinationImage;
+import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
+import com.tripbora.repository.destination.DestinationViewDailyMapper;
+import com.tripbora.service.destination.DestinationViewClock;
 import com.tripbora.service.user.PurgeSqlRecorder;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.AfterEach;
@@ -97,7 +100,8 @@ class KtoPhotoAddFlowTest {
                 }, uploads, 10 * 1024);
         var tour = new KtoTourService(RestClient.builder(), new ObjectMapper(), "sample-key", local + "/KorService2");
         context = new PurgeSqlRecorder(log, this::execute).context(
-                Map.of("custom.upload-path", uploads.toString()), KtoPhotoImportPersistenceService.class);
+                Map.of("custom.upload-path", uploads.toString()), KtoPhotoImportPersistenceService.class,
+                DestinationTranslationSourceMapper.class, DestinationViewDailyMapper.class, DestinationViewClock.class);
         service = new DestinationKtoImageManagementService(
                 new KtoPhotoImportService(downloads, tour, Clock.fixed(CHECKED_AT, ZoneOffset.UTC)),
                 context.getBean(KtoPhotoImportPersistenceService.class));

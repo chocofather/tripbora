@@ -7,8 +7,6 @@ import com.tripbora.model.DestinationTranslation;
 import com.tripbora.model.DestinationTranslationSource;
 import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
-import com.tripbora.service.kto.KtoPhotoImportPersistenceService;
-import com.tripbora.service.kto.PreparedKtoPhoto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -25,7 +23,6 @@ import java.util.Set;
 public class DestinationSavePersistenceService {
 
     private final DestinationService destinationService;
-    private final KtoPhotoImportPersistenceService ktoPhotoImportPersistenceService;
     @Autowired private DestinationMapper destinationMapper;
     @Autowired private DestinationTranslationSourceMapper translationSourceMapper;
     @Autowired private DestinationImageService destinationImageService;
@@ -154,39 +151,20 @@ public class DestinationSavePersistenceService {
         }
     }
 
-    @Transactional
-    public Long registerDestination(DestinationForm form,
-                                    Long userId,
-                                    List<PreparedKtoPhoto> preparedPhotos) {
-        return registerDestination(form, userId, null, preparedPhotos);
-    }
-
     /**
-     * TourAPI 여행지 저장. 후보 조회 때 이미 한 번 걸렀더라도 같은 트랜잭션 안에서 한 번 더 확인해,
+     * 관리자 직접 등록과 TourAPI 여행지 저장. 후보 조회 때 이미 한 번 걸렀더라도 같은 트랜잭션 안에서 한 번 더 확인해,
      * 재클릭이나 동시 작업으로 같은 contentId 가 두 번 저장되지 않게 한다.
+     * 공급자 사진까지 한 번에 저장하는 호출자는 자신의 트랜잭션 안에서 부른다.
      *
-     * @param externalContentId null 이면 관리자 직접 등록과 똑같이 저장한다.
+     * @param externalContentId TourAPI contentId. null 이면 관리자 직접 등록으로 저장한다.
      * @return 저장된 여행지 번호
      */
     @Transactional
-    public Long registerDestination(DestinationForm form,
-                                    Long userId,
-                                    String externalContentId,
-                                    List<PreparedKtoPhoto> preparedPhotos) {
+    public Long registerDestination(DestinationForm form, Long userId, String externalContentId) {
         if (externalContentId != null
                 && destinationService.existsTourApiDestination(externalContentId)) {
             throw new DuplicateTourApiDestinationException(externalContentId);
         }
-        Long destinationId = destinationService.registerDestination(form, userId, externalContentId);
-        ktoPhotoImportPersistenceService.persistPhotos(destinationId, preparedPhotos);
-        return destinationId;
-    }
-
-    @Transactional
-    public void updateDestination(Long destinationId,
-                                  DestinationForm form,
-                                  List<PreparedKtoPhoto> preparedPhotos) {
-        destinationService.updateDestination(destinationId, form);
-        ktoPhotoImportPersistenceService.persistPhotos(destinationId, preparedPhotos);
+        return destinationService.registerDestination(form, userId, externalContentId);
     }
 }

@@ -10,7 +10,6 @@ import com.tripbora.service.destination.DestinationDuplicateCheck;
 import com.tripbora.service.destination.DestinationDuplicateQuery;
 import com.tripbora.service.destination.DestinationDuplicateService;
 import com.tripbora.service.destination.DestinationDuplicateStatus;
-import com.tripbora.service.destination.DestinationSavePersistenceService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destination.DuplicateTourApiDestinationException;
 import lombok.RequiredArgsConstructor;
@@ -51,7 +50,7 @@ public class KtoTourBulkImportService {
     private final KtoTourImageImportService ktoTourImageImportService;
     private final KtoPhotoImportService ktoPhotoImportService;
     private final DestinationService destinationService;
-    private final DestinationSavePersistenceService destinationSavePersistenceService;
+    private final KtoPhotoImportPersistenceService persistenceService;
     private final KtoTourDuplicateMarker duplicateMarker;
     private final DestinationDuplicateService duplicateService;
 
@@ -184,7 +183,7 @@ public class KtoTourBulkImportService {
 
         List<PreparedKtoPhoto> preparedPhotos = ktoTourImageImportService.preparePhotos(contentId, title);
         try {
-            Long destinationId = destinationSavePersistenceService.registerDestination(
+            Long destinationId = persistenceService.registerDestination(
                     form, userId, contentId, preparedPhotos);
             log.info("TourAPI 일괄등록 이미지 저장 완료 (contentId={}, destinationId={}, saved={})",
                     contentId, destinationId, preparedPhotos.size());

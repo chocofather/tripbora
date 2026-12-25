@@ -13,6 +13,7 @@ import com.tripbora.service.destination.DuplicateDestinationException;
 import com.tripbora.service.destination.DuplicateWikidataDestinationException;
 import com.tripbora.service.destination.PreparedDestinationImage;
 import com.tripbora.service.kto.InvalidKtoSelectedPhotosException;
+import com.tripbora.service.kto.KtoPhotoImportPersistenceService;
 import com.tripbora.service.kto.KtoPhotoImportService;
 import com.tripbora.service.kto.PreparedKtoPhoto;
 import com.tripbora.model.DestinationImageCommonsSource;
@@ -47,6 +48,7 @@ class DestinationSaveOrchestrationServiceTest {
 
     @Mock private KtoPhotoImportService ktoPhotoImportService;
     @Mock private DestinationSavePersistenceService persistenceService;
+    @Mock private KtoPhotoImportPersistenceService ktoPersistenceService;
     @Mock private DestinationDuplicateService duplicateService;
 
     private DestinationSaveOrchestrationService service;
@@ -54,7 +56,7 @@ class DestinationSaveOrchestrationServiceTest {
     @BeforeEach
     void setUp() {
         service = new DestinationSaveOrchestrationService(
-                ktoPhotoImportService, persistenceService);
+                ktoPhotoImportService, persistenceService, ktoPersistenceService);
         ReflectionTestUtils.setField(service, "duplicateService", duplicateService);
         // 따로 정하지 않으면 저장 직전 공통 판별은 미등록이다.
         org.mockito.Mockito.lenient().when(duplicateService.check(any()))
@@ -105,13 +107,13 @@ class DestinationSaveOrchestrationServiceTest {
                 DestinationDuplicateStatus.REGISTERED, DestinationDuplicateReason.EXTERNAL_CONTENT_ID,
                 6L, "창덕궁", null, "같은 외부 콘텐츠 ID"));
 
-        when(persistenceService.registerDestination(acknowledged, 7L, "126508", List.of())).thenReturn(42L);
+        when(ktoPersistenceService.registerDestination(acknowledged, 7L, "126508", List.of())).thenReturn(42L);
         assertThat(service.registerDestination(acknowledged, 7L, List.of())).isEqualTo(42L);
         assertThatThrownBy(() -> service.registerDestination(confirmed, 7L, List.of()))
                 .isInstanceOf(DuplicateDestinationException.class);
 
-        verify(persistenceService).registerDestination(acknowledged, 7L, "126508", List.of());
-        verify(persistenceService, never()).registerDestination(confirmed, 7L, "126509", List.of());
+        verify(ktoPersistenceService).registerDestination(acknowledged, 7L, "126508", List.of());
+        verify(ktoPersistenceService, never()).registerDestination(confirmed, 7L, "126509", List.of());
     }
 
     /** 외부 후보 없이 직접 입력한 등록은 이름이 겹쳐도 막지 않는다(기존 동작). */
@@ -120,11 +122,11 @@ class DestinationSaveOrchestrationServiceTest {
         DestinationForm form = new DestinationForm();
         form.getTranslations().get(0).setName("경복궁");
 
-        when(persistenceService.registerDestination(form, 7L, List.of())).thenReturn(42L);
+        when(ktoPersistenceService.registerDestination(form, 7L, List.of())).thenReturn(42L);
         assertThat(service.registerDestination(form, 7L, List.of())).isEqualTo(42L);
 
         verify(duplicateService, never()).check(any());
-        verify(persistenceService).registerDestination(form, 7L, List.of());
+        verify(ktoPersistenceService).registerDestination(form, 7L, List.of());
     }
 
     /**
@@ -141,7 +143,7 @@ class DestinationSaveOrchestrationServiceTest {
         acknowledged.setRegionId(11L);
         acknowledged.setAllowPossibleDuplicate(true);
         when(duplicateService.check(any())).thenReturn(possible(5L));
-        when(persistenceService.registerDestination(acknowledged, 7L, null, List.of())).thenReturn(42L);
+        when(ktoPersistenceService.registerDestination(acknowledged, 7L, null, List.of())).thenReturn(42L);
 
         assertThatThrownBy(() -> service.registerImportedDestination(unconfirmed, 7L))
                 .isInstanceOf(DuplicateDestinationException.class);
@@ -156,9 +158,9 @@ class DestinationSaveOrchestrationServiceTest {
         org.assertj.core.api.Assertions.assertThat(query.getValue().externalContentId()).isNull();
         org.assertj.core.api.Assertions.assertThat(query.getValue().names()).contains("경복궁");
         org.assertj.core.api.Assertions.assertThat(query.getValue().regionId()).isEqualTo(11L);
-        verify(persistenceService, never()).registerDestination(unconfirmed, 7L, null, List.of());
+        verify(ktoPersistenceService, never()).registerDestination(unconfirmed, 7L, null, List.of());
         // 기존 관리자 직접 등록 경로(3인자)는 쓰지 않는다.
-        verify(persistenceService, never()).registerDestination(any(), any(), org.mockito.ArgumentMatchers.<List<PreparedKtoPhoto>>any());
+        verify(ktoPersistenceService, never()).registerDestination(any(), any(), org.mockito.ArgumentMatchers.<List<PreparedKtoPhoto>>any());
     }
 
     /** JSON 일괄등록이라도 확정 중복(같은 contentId)은 확인 여부와 상관없이 저장하지 않는다. */
@@ -173,7 +175,7 @@ class DestinationSaveOrchestrationServiceTest {
 
         assertThatThrownBy(() -> service.registerImportedDestination(form, 7L))
                 .isInstanceOf(DuplicateDestinationException.class);
-        verify(persistenceService, never()).registerDestination(any(), any(), any(), any());
+        verify(ktoPersistenceService, never()).registerDestination(any(), any(), any(), any());
     }
 
     private DestinationDuplicateCheck possible(Long destinationId) {
@@ -189,7 +191,7 @@ class DestinationSaveOrchestrationServiceTest {
         assertThatThrownBy(() -> service.registerDestination(form, 7L, selected))
                 .isInstanceOf(InvalidKtoSelectedPhotosException.class);
 
-        verifyNoInteractions(ktoPhotoImportService, persistenceService);
+        verifyNoInteractions(ktoPhotoImportService, persistenceService, ktoPersistenceService);
     }
 
     @Test
@@ -263,7 +265,7 @@ class DestinationSaveOrchestrationServiceTest {
 
         service.registerDestination(form, 7L, List.of());
 
-        verify(persistenceService).registerDestination(form, 7L, List.of());
+        verify(ktoPersistenceService).registerDestination(form, 7L, List.of());
         verifyNoInteractions(ktoPhotoImportService);
     }
 
@@ -275,8 +277,8 @@ class DestinationSaveOrchestrationServiceTest {
 
         service.registerDestination(form, 7L, List.of());
 
-        verify(persistenceService).registerDestination(form, 7L, "126508", List.of());
-        verify(persistenceService, never()).registerDestination(form, 7L, List.of());
+        verify(ktoPersistenceService).registerDestination(form, 7L, "126508", List.of());
+        verify(ktoPersistenceService, never()).registerDestination(form, 7L, List.of());
     }
 
     @Test
@@ -293,7 +295,7 @@ class DestinationSaveOrchestrationServiceTest {
         assertThatThrownBy(() -> service.registerDestination(withWikidata, 7L, List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
 
-        verifyNoInteractions(persistenceService, ktoPhotoImportService);
+        verifyNoInteractions(persistenceService, ktoPersistenceService, ktoPhotoImportService);
     }
 
     @Test
@@ -305,9 +307,9 @@ class DestinationSaveOrchestrationServiceTest {
 
         service.registerDestination(form, 7L, selected);
 
-        InOrder order = inOrder(ktoPhotoImportService, persistenceService);
+        InOrder order = inOrder(ktoPhotoImportService, ktoPersistenceService);
         order.verify(ktoPhotoImportService).preparePhotos(selected);
-        order.verify(persistenceService).registerDestination(form, 7L, prepared);
+        order.verify(ktoPersistenceService).registerDestination(form, 7L, prepared);
         verify(ktoPhotoImportService, never()).cleanupPreparedPhotos(prepared);
     }
 
@@ -318,7 +320,7 @@ class DestinationSaveOrchestrationServiceTest {
         List<PreparedKtoPhoto> prepared = List.of(prepared(false));
         RuntimeException failure = new RuntimeException("db failure");
         when(ktoPhotoImportService.preparePhotos(selected)).thenReturn(prepared);
-        doThrow(failure).when(persistenceService)
+        doThrow(failure).when(ktoPersistenceService)
                 .registerDestination(form, 7L, prepared);
 
         assertThatThrownBy(() -> service.registerDestination(form, 7L, selected))
@@ -336,7 +338,7 @@ class DestinationSaveOrchestrationServiceTest {
 
         service.updateDestination(9L, form, selected);
 
-        verify(persistenceService).updateDestination(9L, form, prepared);
+        verify(ktoPersistenceService).updateDestination(9L, form, prepared);
     }
 
     private DestinationForm formWithDirectUpload(boolean main) {

@@ -10,6 +10,7 @@ import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destination.DuplicateDestinationException;
 import com.tripbora.service.destination.PreparedDestinationImage;
 import com.tripbora.service.kto.InvalidKtoSelectedPhotosException;
+import com.tripbora.service.kto.KtoPhotoImportPersistenceService;
 import com.tripbora.service.kto.KtoPhotoImportService;
 import com.tripbora.service.kto.PreparedKtoPhoto;
 import com.tripbora.service.wikidata.CommonsPhotoImportService;
@@ -32,6 +33,7 @@ public class DestinationSaveOrchestrationService {
 
     private final KtoPhotoImportService ktoPhotoImportService;
     private final DestinationSavePersistenceService persistenceService;
+    private final KtoPhotoImportPersistenceService ktoPersistenceService;
     @Autowired private WikidataRegistrationService wikidataRegistrationService;
     @Autowired private CommonsPhotoImportService commonsPhotoImportService;
     @Autowired private DestinationDuplicateService duplicateService;
@@ -117,9 +119,9 @@ public class DestinationSaveOrchestrationService {
             // TourAPI 후보를 고른 등록은 contentId 를 남겨, 이후 TourAPI 목록에서 같은 곳을 등록됨으로 본다.
             // contentId 가 없으면 지금처럼 관리자 직접 등록(ADMIN)이다.
             if (ktoContentId == null && !imported) {
-                return persistenceService.registerDestination(form, userId, preparedPhotos);
+                return ktoPersistenceService.registerDestination(form, userId, preparedPhotos);
             }
-            return persistenceService.registerDestination(form, userId, ktoContentId, preparedPhotos);
+            return ktoPersistenceService.registerDestination(form, userId, ktoContentId, preparedPhotos);
         } catch (RuntimeException exception) {
             ktoPhotoImportService.cleanupPreparedPhotos(preparedPhotos);
             if (!commonsPhotos.isEmpty()) commonsPhotoImportService.cleanup(commonsPhotos);
@@ -132,7 +134,7 @@ public class DestinationSaveOrchestrationService {
                                   List<KtoSelectedPhotoRequest> selectedPhotos) {
         List<PreparedKtoPhoto> preparedPhotos = preparePhotos(safeSelections(selectedPhotos));
         try {
-            persistenceService.updateDestination(destinationId, form, preparedPhotos);
+            ktoPersistenceService.updateDestination(destinationId, form, preparedPhotos);
         } catch (RuntimeException exception) {
             ktoPhotoImportService.cleanupPreparedPhotos(preparedPhotos);
             throw exception;

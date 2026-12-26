@@ -169,6 +169,9 @@ public class P5Verification {
         // 적용본에만 있는 계약은 커뮤니티의 구현으로 조립한다.
         if (type.getName().equals("com.tripbora.travelinfo.contract.TravelInfoBookmarks"))
             return build(Class.forName("com.tripbora.community.application.TravelInfoBookmarkService"));
+        // I3-2부터 축제 관리 서비스는 사진 파일의 삭제만 계약으로 받는다. 구현은 전과 같은 다운로드 서비스다.
+        if (type.getName().equals("com.tripbora.travelinfo.contract.FestivalImageFiles"))
+            return build(KtoFestivalImageDownloadService.class);
         require(type.getName().startsWith("com.tripbora.") && !type.isInterface(), "Unexpected dependency " + type.getName());
         return build(type);
     }

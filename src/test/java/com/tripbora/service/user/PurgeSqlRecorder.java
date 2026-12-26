@@ -163,8 +163,9 @@ public final class PurgeSqlRecorder {
 
         @Override protected void doBegin(Object transaction, TransactionDefinition definition) {
             assertThat(definition.getPropagationBehavior()).isEqualTo(TransactionDefinition.PROPAGATION_REQUIRED);
-            active = true;
+            // 기록이 시작을 실패시키면 트랜잭션이 열리지 않은 채로 남아야 한다.
             events.add("begin");
+            active = true;
         }
 
         @Override protected void doCommit(DefaultTransactionStatus status) { events.add("commit"); }

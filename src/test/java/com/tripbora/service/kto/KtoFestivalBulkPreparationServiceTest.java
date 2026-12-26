@@ -71,7 +71,7 @@ class KtoFestivalBulkPreparationServiceTest {
         assertThat(service.preview(new KtoFestivalBulkPreviewRequest("123", 2025, "DETAIL:poster"), 7L).status())
                 .isEqualTo("NEEDS_REVIEW");
         assertThat(service.preview(new KtoFestivalBulkPreviewRequest("123", 2026, "MAIN"), 7L).token()).isNull();
-        verify(registration, never()).createWithRequiredThumbnail(any(), any());
+        verify(registration, never()).createPrepared(any(), any());
     }
 
     @Test

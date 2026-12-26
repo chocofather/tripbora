@@ -2,7 +2,6 @@ package com.tripbora.service.kto;
 
 import com.tripbora.dto.kto.KtoFestivalBulkJob;
 import com.tripbora.dto.kto.KtoFestivalBulkStartRequest;
-import com.tripbora.service.travelinfo.FestivalRegistrationService;
 import com.tripbora.service.travelinfo.FestivalValidationException;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -16,26 +15,26 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** 짧은 시작/상태 요청과 별개로 실행한다. 항목별 저장는 다른 빈의 트랜잭션 프록시를 통과한다. */
+/** 짧은 시작/상태 요청과 별개로 실행한다. 항목별 저장은 다른 빈의 트랜잭션 프록시를 통과한다. */
 @Service
 @Slf4j
 public class KtoFestivalBulkJobService {
     private static final int MAX_JOBS = 100;
     private static final Duration RESULT_TTL = Duration.ofHours(24);
     private final KtoFestivalBulkPreparationService preparation;
-    private final FestivalRegistrationService registration;
+    private final KtoFestivalRegistrationService registration;
     private final Executor executor;
     private final Map<UUID, Job> jobs = new LinkedHashMap<>();
 
     @Autowired
-    public KtoFestivalBulkJobService(KtoFestivalBulkPreparationService preparation, FestivalRegistrationService registration) {
+    public KtoFestivalBulkJobService(KtoFestivalBulkPreparationService preparation, KtoFestivalRegistrationService registration) {
         this(preparation, registration, new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
                 new ArrayBlockingQueue<>(3), task -> {
                     Thread worker = new Thread(task, "kto-festival-bulk"); worker.setDaemon(true); return worker;
                 }, new ThreadPoolExecutor.AbortPolicy()));
     }
 
-    KtoFestivalBulkJobService(KtoFestivalBulkPreparationService preparation, FestivalRegistrationService registration, Executor executor) {
+    KtoFestivalBulkJobService(KtoFestivalBulkPreparationService preparation, KtoFestivalRegistrationService registration, Executor executor) {
         this.preparation = preparation; this.registration = registration; this.executor = executor;
     }
 

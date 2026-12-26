@@ -10,7 +10,7 @@ public class FestivalValidationException extends RuntimeException {
         this(field, message, Reason.INPUT);
     }
 
-    FestivalValidationException(String field, String message, Reason reason) {
+    public FestivalValidationException(String field, String message, Reason reason) {
         super(message);
         this.field = field;
         this.reason = reason;

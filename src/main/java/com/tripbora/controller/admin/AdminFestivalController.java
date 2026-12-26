@@ -9,8 +9,8 @@ import com.tripbora.model.TravelInfoContentType;
 import com.tripbora.model.TravelInfoScope;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.category.InfoCategoryService;
+import com.tripbora.service.kto.KtoFestivalRegistrationService;
 import com.tripbora.service.travelinfo.FestivalAdminService;
-import com.tripbora.service.travelinfo.FestivalRegistrationService;
 import com.tripbora.service.travelinfo.FestivalRegistrationResult;
 import com.tripbora.service.travelinfo.FestivalValidationException;
 import com.tripbora.service.travelinfo.TravelInfoService;
@@ -39,7 +39,7 @@ public class AdminFestivalController {
 
     private final TravelInfoService travelInfoService;
     private final InfoCategoryService infoCategoryService;
-    private final FestivalRegistrationService festivalRegistrationService;
+    private final KtoFestivalRegistrationService festivalRegistrationService;
     private final FestivalAdminService festivalAdminService;
 
     @GetMapping

@@ -12,8 +12,8 @@ import com.tripbora.model.TravelInfoScope;
 import com.tripbora.repository.travelinfo.FestivalInfoMapper;
 import com.tripbora.repository.travelinfo.TravelInfoMapper;
 import com.tripbora.service.category.InfoCategoryService;
-import com.tripbora.service.kto.KtoFestivalImageDownloadService;
 import com.tripbora.service.post.PostContentSanitizer;
+import com.tripbora.travelinfo.contract.FestivalImageFiles;
 import com.tripbora.travelinfo.contract.TravelInfoBookmarks;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +40,7 @@ public class FestivalAdminService {
     private final InfoCategoryService infoCategoryService;
     private final TravelInfoBookmarks travelInfoBookmarks;
     private final PostContentSanitizer postContentSanitizer;
-    private final KtoFestivalImageDownloadService festivalImageDownloadService;
+    private final FestivalImageFiles festivalImageFiles;
     private final TravelInfoService travelInfoService;
     private final FestivalInfoService festivalInfoService;
 
@@ -254,7 +254,7 @@ public class FestivalAdminService {
 
     private void deleteFestivalImageSafely(String imageUrl) {
         try {
-            boolean deleted = festivalImageDownloadService.deleteDownloadedFestivalImage(imageUrl);
+            boolean deleted = festivalImageFiles.deleteDownloadedFestivalImage(imageUrl);
             if (!deleted) {
                 log.warn("관리 축제 업로드 경로가 아니어서 이미지 파일 삭제를 건너뜁니다: {}", imageUrl);
             }

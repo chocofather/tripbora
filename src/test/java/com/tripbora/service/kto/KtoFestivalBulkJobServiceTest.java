@@ -13,7 +13,7 @@ import static org.mockito.Mockito.*;
 
 class KtoFestivalBulkJobServiceTest {
     final KtoFestivalBulkPreparationService preparation = mock(KtoFestivalBulkPreparationService.class);
-    final FestivalRegistrationService registration = mock(FestivalRegistrationService.class);
+    final KtoFestivalRegistrationService registration = mock(KtoFestivalRegistrationService.class);
     final Queue<Runnable> pending = new ArrayDeque<>();
     final Executor executor = pending::add;
 

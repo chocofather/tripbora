@@ -1,5 +1,6 @@
 package com.tripbora.service.kto;
 
+import com.tripbora.travelinfo.contract.FestivalImageFiles;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -26,7 +27,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 @Service
-public class KtoFestivalImageDownloadService {
+public class KtoFestivalImageDownloadService implements FestivalImageFiles {
 
     private static final String FESTIVAL_DIRECTORY = "travel-info/festivals";
     private static final String FESTIVAL_URL_PREFIX = "/uploads/travel-info/festivals/";
@@ -114,6 +115,7 @@ public class KtoFestivalImageDownloadService {
         return image != null && deleteDownloadedFestivalImage(image.localImageUrl());
     }
 
+    @Override
     public boolean deleteDownloadedFestivalImage(String localImageUrl) {
         String fileName = managedFileName(localImageUrl);
         if (fileName == null) {

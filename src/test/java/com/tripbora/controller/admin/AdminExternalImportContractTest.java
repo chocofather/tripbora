@@ -29,7 +29,7 @@ import com.tripbora.service.pixabay.DestinationPixabayImageManagementService;
 import com.tripbora.service.pixabay.PixabayApiException;
 import com.tripbora.service.pixabay.PixabayPhotoException;
 import com.tripbora.service.travelinfo.FestivalRegistrationResult;
-import com.tripbora.service.travelinfo.FestivalRegistrationService;
+import com.tripbora.service.kto.KtoFestivalRegistrationService;
 import com.tripbora.service.wikidata.CommonsPhotoSelectionException;
 import com.tripbora.service.wikidata.CommonsRateLimitException;
 import com.tripbora.service.wikidata.DestinationCommonsImageManagementService;
@@ -94,7 +94,7 @@ class AdminExternalImportContractTest {
     @MockitoBean DestinationKtoImageManagementService kto;
     @MockitoBean DestinationCommonsImageManagementService commons;
     @MockitoBean DestinationPixabayImageManagementService pixabay;
-    @MockitoBean FestivalRegistrationService festivals;
+    @MockitoBean KtoFestivalRegistrationService festivals;
     @MockitoBean CustomLoginSuccessHandler login;
     @MockitoBean CustomLogoutSuccessHandler logout;
     @MockitoBean UserMapper members;

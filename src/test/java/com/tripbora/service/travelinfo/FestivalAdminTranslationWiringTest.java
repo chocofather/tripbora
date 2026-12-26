@@ -20,7 +20,6 @@ import com.tripbora.repository.travelinfo.FestivalInfoMapper;
 import com.tripbora.repository.travelinfo.TravelInfoMapper;
 import com.tripbora.service.file.FileUploadService;
 import com.tripbora.service.kto.KtoFestivalImageDownloadService;
-import com.tripbora.service.kto.KtoFestivalService;
 import com.tripbora.repository.category.CategoryMapper;
 import com.tripbora.repository.category.CountryCategoryMapper;
 import com.tripbora.service.category.InfoCategoryService;
@@ -68,7 +67,6 @@ class FestivalAdminTranslationWiringTest {
     @Mock private FestivalInfoMapper festivalInfoMapper;
     @Mock private InfoCategoryMapper infoCategoryMapper;
     @Mock private BookmarkMapper bookmarkMapper;
-    @Mock private KtoFestivalService ktoFestivalService;
     @Mock private KtoFestivalImageDownloadService festivalImageDownloadService;
     @Mock private FileUploadService fileUploadService;
 
@@ -92,8 +90,7 @@ class FestivalAdminTranslationWiringTest {
         FestivalInfoService festivalInfoService = new FestivalInfoService(festivalInfoMapper);
         registrationService = new FestivalRegistrationService(
                 travelInfoMapper, festivalInfoMapper, infoCategoryService, sanitizer,
-                ktoFestivalService, festivalImageDownloadService, travelInfoService,
-                festivalInfoService);
+                travelInfoService, festivalInfoService);
         adminService = new FestivalAdminService(
                 travelInfoMapper, festivalInfoMapper, infoCategoryService, new TravelInfoBookmarkService(bookmarkMapper),
                 sanitizer, festivalImageDownloadService, travelInfoService, festivalInfoService);

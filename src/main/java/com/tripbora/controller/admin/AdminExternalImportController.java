@@ -9,8 +9,8 @@ import com.tripbora.service.destination.DestinationNotFoundException;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destinationimport.DestinationSaveOrchestrationService;
 import com.tripbora.service.kto.DestinationKtoImageManagementService;
+import com.tripbora.service.kto.KtoFestivalRegistrationService;
 import com.tripbora.service.pixabay.DestinationPixabayImageManagementService;
-import com.tripbora.service.travelinfo.FestivalRegistrationService;
 import com.tripbora.service.wikidata.DestinationCommonsImageManagementService;
 import com.tripbora.web.ApiRequest;
 import jakarta.servlet.http.HttpServletRequest;
@@ -46,7 +46,7 @@ public class AdminExternalImportController {
     private final DestinationKtoImageManagementService kto;
     private final DestinationCommonsImageManagementService commons;
     private final DestinationPixabayImageManagementService pixabay;
-    private final FestivalRegistrationService festivals;
+    private final KtoFestivalRegistrationService festivals;
 
     @PostMapping(path = DESTINATION_IMPORT, consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Created> importDestination(@RequestBody byte[] body, HttpServletRequest request,

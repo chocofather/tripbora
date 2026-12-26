@@ -421,11 +421,13 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] I2-2에서 여행지와 관광공사 사진을 함께 저장하는 트랜잭션의 진입점을 `KtoPhotoImportPersistenceService`로 옮겼다. 저장의 원자성, 일괄 등록의 항목별 트랜잭션과 재시도, SQL 순서, 응답, 파일 정리는 그대로다. 전체 Java 9,487건에서 신규 회귀는 0건이고, 모듈 경계 예외는 190건에서 187건으로 줄었다. 실제 외부 API는 검증하지 않았다. [I2-2 결과](phase06-plan.adoc#phase06-i2-2)
 - [x] I2 최종 완료. 격리 MySQL 실행 `d1fd1defb0da`에서 변경 전후 13개 시나리오의 결과, SQL 호출 순서, 쓰기 행 수, SQL·데이터 해시가 일치했다. 등록의 전체 롤백·파일 정리, 일괄 등록의 항목별 커밋과 재시도, 같은 외부 ID 동시 등록의 거절을 확인했다. 앞선 두 실행의 실패는 러너의 잠금 관측 오류였으며 조건을 완화하지 않고 고쳤다. `I2_COMPARE MATCH 13`, `I2_VERDICT PASS`, `I2_CLEANUP containers=0 networks=0`을 대조했다. 실제 공급자 API와 관리자 브라우저는 검증하지 않았다. [I2 통합 검증 결과](phase06-plan.adoc#phase06-i2-result)
 - [x] I3-1에서 축제·여행정보 서비스 5개의 분류·개최분 조회를 `InfoCategoryService`와 `FestivalInfoService`로 옮겼다. SQL, 조회 결과, 예외 유형, 트랜잭션과 응답은 그대로다. 전체 Java 9,507건에서 신규 회귀는 0건이고, 모듈 경계 예외는 187건에서 181건으로 줄었다. MySQL과 실제 외부 API는 검증하지 않았다. [I3-1 결과](phase06-plan.adoc#phase06-i3-1)
-- [ ] I3-2에서 축제 사진의 준비와 저장 트랜잭션을 분리하고, 격리 MySQL에서 I3-1과 함께 전후를 비교한다. 별도 승인 후 시작한다. [I3-1 상태](phase06-plan.adoc#phase06-i3-1)
+- [x] I3-2에서 관광공사 축제의 조회·검증·사진 다운로드를 `KtoFestivalRegistrationService`로 옮겨 저장 트랜잭션 밖에서 실행한다. 저장의 원자성, 사진·출처·썸네일, 중복 검사, 오류와 경고는 그대로다. 받은 파일은 한 곳에서만 정리한다. 전체 Java 9,528건에서 신규 회귀는 0건이고, 모듈 경계 예외는 181건에서 167건으로 줄었다. 실제 외부 API는 검증하지 않았다. [I3-2 결과](phase06-plan.adoc#phase06-i3-2)
+- [x] I3 최종 완료. 격리 MySQL 실행 `a171e6b64aea`에서 변경 전후 13개 시나리오를 비교해, 승인된 차이 외에는 결과, SQL 호출 순서, 쓰기 행 수, 최종 데이터가 같음을 확인했다. 커넥션이 하나일 때 사진을 받는 동안 보낸 다른 조회는 변경 전에는 기다렸고 변경 후에는 바로 처리됐다. 전체 롤백·파일 정리, 일괄등록의 항목별 저장, 같은 개최분 동시 등록의 거절도 확인했다. `I3_COMPARE MATCH 13`, `I3_VERDICT PASS`, `I3_CLEANUP containers=0 networks=0`을 대조했다. 실제 관광공사 API와 관리자 브라우저는 검증하지 않았다. [I3 통합 검증 결과](phase06-plan.adoc#phase06-i3-result)
 - [ ] 관광공사 사진의 제목·촬영자로 화면이 보낸 값을 그대로 쓰는 문제는 별도 후속 과제로 둔다. 동시 중복 등록은 Phase 09에서 다룬다. [I1-1 결과](phase06-plan.adoc#phase06-i1-1)
 - [ ] 검증 번들 빌드로 Gradle 출력 경로가 바뀐 뒤 `build/classes`에 옛 클래스가 남아 경계 검사가 거짓으로 실패하는 문제를 Z1에서 검토한다. [현상과 검토 범위](phase06-plan.adoc#phase06-z1-stale-classes)
 - [ ] `operations → translation` 순환 행의 근본 원인인 `shared → web` 참조를 Z1에서 검토한다. [원인과 해소 방안](phase06-plan.adoc#phase06-x4-boundary)
 - [ ] `HomeFestivalRegionService`가 관광공사 지역 매칭을 직접 참조해 `travelinfo`와 `ingestion`의 순환이 남는 문제를 Z1에서 검토한다. I3 범위에서 제외했다. [근거와 검토 범위](phase06-plan.adoc#phase06-z1-home-festival-region)
+- [ ] I3-2에서 고친 P5 검증 도구를 Z1에서 격리 MySQL로 다시 검증한다. 지금은 오프라인 조립 검사만 통과했다. [변경과 재검증 범위](phase06-plan.adoc#phase06-z1-p5-runner)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인

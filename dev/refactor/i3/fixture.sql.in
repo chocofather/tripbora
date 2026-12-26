@@ -1,0 +1,260 @@
+SET NAMES utf8mb4;
+-- Disposable I3 schema. Tables are copied from docs/db/tripbora_schema_reference.md, plus the coordinates that
+-- V20261024_002 added, so that every foreign key, CHECK, unique key and index is the real one.
+-- Other tables are left out. No application migration is run.
+SET FOREIGN_KEY_CHECKS = 0;
+
+CREATE TABLE `bookmarks` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `user_id` bigint NOT NULL,
+  `target_id` bigint NOT NULL,
+  `target_type` varchar(20) NOT NULL DEFAULT 'DESTINATION',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_bookmarks_user_type_target` (`user_id`,`target_type`,`target_id`),
+  KEY `fk_bookmark_users1_idx` (`user_id`),
+  KEY `idx_bookmarks_target` (`target_type`,`target_id`),
+  CONSTRAINT `bookmark_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `festival_info` (
+  `info_id` bigint NOT NULL,
+  `event_place` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `address` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `play_time` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `use_time` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
+  `sponsor1` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `sponsor1_tel` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `sponsor2` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `sponsor2_tel` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `contact_tel` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `homepage_url` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `source_type` varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'ADMIN',
+  `external_content_id` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `event_year` smallint NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`info_id`),
+  UNIQUE KEY `uq_festival_info_source_content_year` (`source_type`,`external_content_id`,`event_year`),
+  CONSTRAINT `fk_festival_info_travel_info` FOREIGN KEY (`info_id`) REFERENCES `travel_info` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_festival_info_event_year` CHECK ((`event_year` between 1900 and 2999))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `festival_info_translations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `info_id` bigint NOT NULL,
+  `language_code` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `event_place` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `address` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `play_time` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `use_time` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `sponsor1` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `sponsor2` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_festival_info_translation` (`info_id`,`language_code`),
+  KEY `idx_festival_info_translation_locale` (`language_code`,`info_id`),
+  CONSTRAINT `fk_festival_info_translation` FOREIGN KEY (`info_id`) REFERENCES `festival_info` (`info_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `info_categories` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL,
+  `content_type` varchar(20) NOT NULL DEFAULT 'GENERAL',
+  `display_order` int NOT NULL DEFAULT '1',
+  `is_visible` tinyint(1) NOT NULL DEFAULT '1',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_info_categories_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `info_category_translations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `info_category_id` bigint NOT NULL,
+  `language_code` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_info_category_translation` (`info_category_id`,`language_code`),
+  KEY `idx_info_category_translation_locale` (`language_code`,`info_category_id`),
+  CONSTRAINT `fk_info_category_translation` FOREIGN KEY (`info_category_id`) REFERENCES `info_categories` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `info_images` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `image_url` varchar(255) NOT NULL,
+  `source_type` varchar(30) NOT NULL DEFAULT 'ADMIN_UPLOAD',
+  `source_name` varchar(100) DEFAULT NULL,
+  `external_content_id` varchar(100) DEFAULT NULL,
+  `source_title` varchar(255) DEFAULT NULL,
+  `license_type` varchar(50) DEFAULT NULL,
+  `source_image_url` varchar(1000) DEFAULT NULL,
+  `license_checked_at` datetime DEFAULT NULL,
+  `is_main` tinyint(1) NOT NULL DEFAULT '0',
+  `is_thumbnail` tinyint(1) NOT NULL DEFAULT '0',
+  `order_index` int NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `info_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_info_image_travle_info1_idx` (`info_id`),
+  CONSTRAINT `fk_infoimages_info` FOREIGN KEY (`info_id`) REFERENCES `travel_info` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `info_periods` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `start_date` date NOT NULL,
+  `end_date` date NOT NULL,
+  `info_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_festical_periods_travle_info1_idx` (`info_id`),
+  CONSTRAINT `fk_festivalperiods_info` FOREIGN KEY (`info_id`) REFERENCES `travel_info` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `travel_info` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `title` varchar(255) NOT NULL,
+  `content` mediumtext NOT NULL,
+  `content_format` varchar(20) NOT NULL DEFAULT 'QUILL',
+  `structured_content` json DEFAULT NULL,
+  `scope` varchar(20) DEFAULT NULL,
+  `content_type` varchar(20) NOT NULL DEFAULT 'GENERAL',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `category_id` bigint NOT NULL,
+  `views` int NOT NULL DEFAULT '0',
+  `is_home_featured` tinyint(1) NOT NULL DEFAULT '0',
+  `home_featured_order` int NOT NULL DEFAULT '1',
+  `user_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_travle_info_info_category1_idx` (`category_id`),
+  KEY `fk_travle_info_users1_idx` (`user_id`),
+  KEY `idx_travel_info_home_featured` (`is_home_featured`,`home_featured_order`,`id`),
+  CONSTRAINT `fk_travelinfo_category` FOREIGN KEY (`category_id`) REFERENCES `info_categories` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_travelinfo_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `chk_travel_info_content_format` CHECK ((`content_format` in (_utf8mb4'QUILL',_utf8mb4'STRUCTURED'))),
+  CONSTRAINT `chk_travel_info_home_featured_order` CHECK ((`home_featured_order` >= 1)),
+  CONSTRAINT `chk_travel_info_is_home_featured` CHECK ((`is_home_featured` in (0,1)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `travel_info_translations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `travel_info_id` bigint NOT NULL,
+  `language_code` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `content` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `structured_text` json DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_travel_info_translation` (`travel_info_id`,`language_code`),
+  KEY `idx_travel_info_translation_locale` (`language_code`,`travel_info_id`),
+  CONSTRAINT `fk_travel_info_translation` FOREIGN KEY (`travel_info_id`) REFERENCES `travel_info` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `full_name` varchar(50) DEFAULT NULL,
+  `user_phone` varchar(20) DEFAULT NULL,
+  `user_birth` date DEFAULT NULL,
+  `user_email` varchar(100) DEFAULT NULL,
+  `user_password` varchar(255) DEFAULT NULL,
+  `nickname` varchar(50) NOT NULL,
+  `user_role` varchar(50) NOT NULL,
+  `verification_token` varchar(255) DEFAULT NULL,
+  `verification_token_exp` datetime DEFAULT NULL,
+  `verification_requested_at` datetime DEFAULT NULL,
+  `email_verification_purpose` varchar(30) DEFAULT NULL,
+  `profile_image` varchar(255) DEFAULT NULL,
+  `status` enum('INACTIVE','ACTIVE','SUSPENDED','DEACTIVATED','RESTRICTED','WITHDRAWAL_PENDING') NOT NULL DEFAULT 'INACTIVE',
+  `last_login` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `withdrawal_requested_at` datetime(6) DEFAULT NULL,
+  `purge_scheduled_at` datetime(6) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `reset_token` varchar(255) DEFAULT NULL,
+  `reset_token_exp` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `nickname_UNIQUE` (`nickname`),
+  UNIQUE KEY `user_email_UNIQUE` (`user_email`),
+  UNIQUE KEY `verification_token_UNIQUE` (`verification_token`),
+  KEY `idx_users_withdrawal_purge` (`status`,`purge_scheduled_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+ALTER TABLE festival_info
+    ADD COLUMN latitude DECIMAL(10,8) NULL,
+    ADD COLUMN longitude DECIMAL(11,8) NULL,
+    ADD CONSTRAINT chk_festival_info_coordinates CHECK (
+        (latitude IS NULL AND longitude IS NULL)
+        OR (latitude IS NOT NULL AND longitude IS NOT NULL
+            AND latitude BETWEEN -90 AND 90
+            AND longitude BETWEEN -180 AND 180)
+    );
+
+-- Single control row. NULL means no injected failure. The target is the title of the festival being saved or deleted.
+CREATE TABLE i3_fixture_fault (
+    id INT PRIMARY KEY,
+    fault VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin,
+    target VARCHAR(255) CHARACTER SET utf8mb3
+) ENGINE=InnoDB;
+INSERT INTO i3_fixture_fault (id) VALUES (1);
+
+INSERT INTO users (id, nickname, user_role, status) VALUES (1, 'FixtureAdmin', 'ADMIN', 'ACTIVE');
+INSERT INTO info_categories (id, name, content_type) VALUES (1, '일반', 'GENERAL'), (2, '축제', 'FESTIVAL');
+
+-- One failure per statement that registers a festival, always at the last row the statement writes, and one for the delete.
+DELIMITER $$
+CREATE TRIGGER i3_article BEFORE INSERT ON travel_info FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM i3_fixture_fault WHERE id = 1 AND fault = 'ARTICLE' AND target = NEW.title) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'I3_ARTICLE';
+    END IF;
+END$$
+CREATE TRIGGER i3_translation BEFORE INSERT ON travel_info_translations FOR EACH ROW
+BEGIN
+    IF NEW.language_code = 'en' AND EXISTS (
+        SELECT 1 FROM i3_fixture_fault f JOIN travel_info t ON t.title = f.target
+        WHERE f.id = 1 AND f.fault = 'TRANSLATION' AND t.id = NEW.travel_info_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'I3_TRANSLATION';
+    END IF;
+END$$
+CREATE TRIGGER i3_period BEFORE INSERT ON info_periods FOR EACH ROW
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM i3_fixture_fault f JOIN travel_info t ON t.title = f.target
+        WHERE f.id = 1 AND f.fault = 'PERIOD' AND t.id = NEW.info_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'I3_PERIOD';
+    END IF;
+END$$
+CREATE TRIGGER i3_festival BEFORE INSERT ON festival_info FOR EACH ROW
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM i3_fixture_fault f JOIN travel_info t ON t.title = f.target
+        WHERE f.id = 1 AND f.fault = 'FESTIVAL' AND t.id = NEW.info_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'I3_FESTIVAL';
+    END IF;
+END$$
+CREATE TRIGGER i3_detail BEFORE INSERT ON festival_info_translations FOR EACH ROW
+BEGIN
+    IF NEW.language_code = 'en' AND EXISTS (
+        SELECT 1 FROM i3_fixture_fault f JOIN travel_info t ON t.title = f.target
+        WHERE f.id = 1 AND f.fault = 'DETAIL' AND t.id = NEW.info_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'I3_DETAIL';
+    END IF;
+END$$
+CREATE TRIGGER i3_image BEFORE INSERT ON info_images FOR EACH ROW
+BEGIN
+    IF NEW.order_index = 2 AND EXISTS (
+        SELECT 1 FROM i3_fixture_fault f JOIN travel_info t ON t.title = f.target
+        WHERE f.id = 1 AND f.fault = 'IMAGE' AND t.id = NEW.info_id) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'I3_IMAGE';
+    END IF;
+END$$
+CREATE TRIGGER i3_delete BEFORE DELETE ON travel_info FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM i3_fixture_fault WHERE id = 1 AND fault = 'DELETE' AND target = OLD.title) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'I3_DELETE';
+    END IF;
+END$$
+DELIMITER ;
+-- data_locks links a session to its transaction and names the index of an observed wait.
+GRANT SELECT ON performance_schema.data_lock_waits TO 'tripbora_i3_runner'@'%';
+GRANT SELECT ON performance_schema.data_locks TO 'tripbora_i3_runner'@'%';
+GRANT SELECT ON performance_schema.threads TO 'tripbora_i3_runner'@'%';

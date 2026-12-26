@@ -1,0 +1,36 @@
+gradle.beforeProject { project ->
+    if (project == project.rootProject) {
+        def stage = project.hasProperty('i3Baseline') ? 'baseline' : 'candidate'
+        project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/phase06-i3/bundles/${stage}"))
+    }
+}
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def main = project.sourceSets.main
+    if (project.hasProperty('i3Baseline')) {
+        // I2를 마친 커밋 49252fa0의 소스. I3-1과 I3-2를 함께 비교한다.
+        main.java.setSrcDirs(['build/phase06-i3/baseline-source/src/main/java'])
+        main.resources.setSrcDirs(['build/phase06-i3/baseline-source/src/main/resources'])
+    }
+    // 두 번들이 같은 러너와 로컬 다운로드 연결을 그대로 컴파일한다.
+    def compileRunner = project.tasks.register('compileI3Verification', JavaCompile) {
+        source 'dev/refactor/i3/I3Verification.java', 'src/test/java/com/tripbora/service/kto/LocalPhotoDownloads.java'
+        classpath = main.runtimeClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('runner'))
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        dependsOn project.tasks.named('classes')
+    }
+    project.tasks.register('prepareI3Verification', Sync) {
+        dependsOn compileRunner
+        from(compileRunner.flatMap { it.destinationDirectory }) { into 'runner' }
+        from(main.output.classesDirs) { into 'app' }
+        from(main.resources) {
+            include 'mapper/*.xml'
+            into 'app'
+        }
+        from(project.configurations.runtimeClasspath) { into 'lib' }
+        into project.layout.buildDirectory.dir('bundle')
+    }
+}

@@ -12,7 +12,7 @@ import com.tripbora.model.TravelInfoScope;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.travelinfo.FestivalAdminService;
-import com.tripbora.service.travelinfo.FestivalRegistrationService;
+import com.tripbora.service.kto.KtoFestivalRegistrationService;
 import com.tripbora.service.travelinfo.TravelInfoService;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -47,7 +47,7 @@ class AdminFestivalEditPeriodPreloadTest {
 
     @MockitoBean private TravelInfoService travelInfoService;
     @MockitoBean private InfoCategoryService infoCategoryService;
-    @MockitoBean private FestivalRegistrationService festivalRegistrationService;
+    @MockitoBean private KtoFestivalRegistrationService festivalRegistrationService;
     @MockitoBean private FestivalAdminService festivalAdminService;
     @MockitoBean private CustomLoginSuccessHandler customLoginSuccessHandler;
     @MockitoBean private CustomLogoutSuccessHandler customLogoutSuccessHandler;

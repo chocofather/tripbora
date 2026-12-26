@@ -14,7 +14,7 @@ import com.tripbora.model.TravelInfoScope;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.category.InfoCategoryService;
 import com.tripbora.service.travelinfo.TravelInfoService;
-import com.tripbora.service.travelinfo.FestivalRegistrationService;
+import com.tripbora.service.kto.KtoFestivalRegistrationService;
 import com.tripbora.service.travelinfo.FestivalRegistrationResult;
 import com.tripbora.service.travelinfo.FestivalValidationException;
 import com.tripbora.service.travelinfo.FestivalAdminService;
@@ -60,7 +60,7 @@ class AdminFestivalControllerTest {
     @MockitoBean
     private InfoCategoryService infoCategoryService;
     @MockitoBean
-    private FestivalRegistrationService festivalRegistrationService;
+    private KtoFestivalRegistrationService festivalRegistrationService;
     @MockitoBean
     private FestivalAdminService festivalAdminService;
     @MockitoBean

@@ -14,7 +14,7 @@
 
 | `POST /admin/festivals/create`의 TourAPI 축제 등록
 | `POST /admin/api/v1/festivals/external-import`
-| `FestivalRegistrationService`가 공급자 값과 사진 이용 조건을 확인한다. 저장 완료 시 `201`, 문자열 ID, 기존 v1 상세 `Location` 및 기존 정책에 따른 사진 경고를 반환한다.
+| `KtoFestivalRegistrationService`가 공급자 값과 사진 이용 조건을 확인하고 `FestivalRegistrationService`가 저장한다. 저장 완료 시 `201`, 문자열 ID, 기존 v1 상세 `Location` 및 기존 정책에 따른 사진 경고를 반환한다.
 
 | `GET /admin/destinations/{id}/images`에서 외부 사진 패널에 전달하는 값
 | `GET /admin/api/v1/destinations/{destinationId}/images/import-options`

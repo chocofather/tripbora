@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tripbora.config.CustomLoginSuccessHandler;
 import com.tripbora.config.CustomLogoutSuccessHandler;
 import com.tripbora.config.SecurityConfig;
-import com.tripbora.controller.course.api.CourseTravelPlanController;
+import com.tripbora.controller.travelplan.api.CourseTravelPlanController;
 import com.tripbora.dto.CourseDetailDto;
 import com.tripbora.dto.TravelPlanDayDetailDto;
 import com.tripbora.dto.TravelPlanDetailDto;
@@ -250,6 +250,39 @@ class TravelPlanControllerTest {
         mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token, START).session(session).with(user(member())).with(csrf().asHeader()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.violations[0].field").value("endDate"));
         mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token).session(session).with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value("42"));
+    }
+
+    @Test
+    void unexpectedFailureHidesTheCauseAndKeepsTheTokenReusable() throws Exception {
+        var session = new MockHttpSession();
+        String token = issueCoursePlanToken(session);
+        when(travelPlanService.createPlan(7L, "제목", LocalDate.parse(START), LocalDate.parse(END), "나", 9L))
+                .thenThrow(new IllegalStateException("internal-detail")).thenReturn(42L);
+
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token).session(session).with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(header().string("Cache-Control", "no-store, private"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("internal-detail"))));
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, token).session(session).with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value("42"));
+    }
+
+    /** 폼과 API가 같은 세션 속성을 쓴다. 발급 한도를 넘으면 가장 오래된 토큰부터 만료한다. */
+    @Test
+    void issuedTokensKeepTheirSessionAttributeAndTwentyTokenLimit() throws Exception {
+        var session = new MockHttpSession();
+        var tokens = new java.util.ArrayList<String>();
+        for (int issued = 0; issued < 21; issued++) tokens.add(issueCoursePlanToken(session));
+        when(travelPlanService.createPlan(7L, "제목", LocalDate.parse(START), LocalDate.parse(END), "나", 9L))
+                .thenReturn(42L);
+
+        var stored = (Map<?, ?>) session.getAttribute(
+                "com.tripbora.controller.travelplan.TravelPlanController.courseSubmissions");
+        assertThat(java.util.List.copyOf(stored.keySet())).isEqualTo(tokens.subList(1, 21));
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, tokens.get(0)).session(session).with(user(member())).with(csrf().asHeader()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.violations[0].field").value("sourceCourseId"));
+        mockMvc.perform(jsonCoursePlan(COURSE_PLAN_API, tokens.get(1)).session(session).with(user(member())).with(csrf().asHeader()))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value("42"));
     }
 

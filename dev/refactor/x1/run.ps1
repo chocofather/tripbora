@@ -2,7 +2,7 @@
 param(
     [string]$BaselineBundle,
     [Alias('X1Bundle')][string]$CandidateBundle,
-    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1', 'X3', 'X4', 'P5', 'I1', 'I2', 'I3', 'I4')][string]$Phase = 'X1'
+    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1', 'X3', 'X4', 'P5', 'I1', 'I2', 'I3', 'I4', 'T1')][string]$Phase = 'X1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -66,6 +66,11 @@ if ($Phase -eq 'P1') {
     $database = 'tripbora_i4_fixture'
     $databaseUser = 'tripbora_i4_runner'
     $databaseHost = 'i4-mysql'
+} elseif ($Phase -eq 'T1') {
+    $fixtureDirectory = Join-Path $PSScriptRoot '../t1'
+    $database = 'tripbora_t1_fixture'
+    $databaseUser = 'tripbora_t1_runner'
+    $databaseHost = 't1-mysql'
 }
 $requiredMappers = @{
     P1 = 'UserMapper', 'UserPolicyConsentMapper', 'PolicyMapper'
@@ -82,6 +87,8 @@ $requiredMappers = @{
     I3 = 'TravelInfoMapper', 'FestivalInfoMapper', 'InfoCategoryMapper'
     I4 = 'DestinationJsonUpdateMapper', 'DestinationFieldProtectionMapper', 'DestinationMapper',
         'DestinationTranslationSourceMapper', 'CountryCategoryMapper', 'CategoryMapper', 'AmenityMapper'
+    T1 = 'CourseMapper', 'CourseStructureMapper', 'TravelPlanMapper', 'TravelPlanItemMapper', 'TravelPlanAlternativeMapper',
+        'TravelPlanInvitationMapper', 'TravelPlanFinalMapper', 'TravelPlanPollMapper'
 }
 $requiredMappers.X4 = $requiredMappers.X3
 $x1Fixture = (Resolve-Path -LiteralPath (Join-Path $fixtureDirectory 'fixture.sql.in')).Path

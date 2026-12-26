@@ -1,5 +1,6 @@
 package com.tripbora.service.travelplan;
 
+import com.tripbora.course.contract.CoursePlanTemplates;
 import com.tripbora.dto.TravelPlanDayDetailDto;
 import com.tripbora.dto.TravelPlanDetailDto;
 import com.tripbora.dto.TravelPlanListItemDto;
@@ -8,7 +9,6 @@ import com.tripbora.dto.TravelPlanMembersDto;
 import com.tripbora.dto.TravelPlanPastMemberDto;
 import com.tripbora.dto.CourseDetailDto;
 import com.tripbora.dto.CourseDayDto;
-import com.tripbora.service.course.CourseService;
 import com.tripbora.model.TravelPlan;
 import com.tripbora.model.TravelPlanDay;
 import com.tripbora.model.TravelPlanItem;
@@ -71,12 +71,12 @@ public class TravelPlanService {
     private final TravelPlanInvitationService travelPlanInvitationService;
     /** 실시간 알림은 커밋 뒤에 나가야 해서 여기서는 이벤트만 남긴다. */
     private final ApplicationEventPublisher eventPublisher;
-    private final CourseService courseService;
+    private final CoursePlanTemplates courseTemplates;
 
     @Transactional(readOnly = true)
     public CourseDetailDto getCourseTemplate(Long courseId) {
         try {
-            return courseService.getCourseForPlan(courseId);
+            return courseTemplates.getCourseForPlan(courseId);
         } catch (ResponseStatusException exception) {
             if (exception.getStatusCode() != HttpStatus.NOT_FOUND) throw exception;
             throw new TravelPlanValidationException("sourceCourseId",

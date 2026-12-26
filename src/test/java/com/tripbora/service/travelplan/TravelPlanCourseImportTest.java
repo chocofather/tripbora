@@ -1,13 +1,16 @@
 package com.tripbora.service.travelplan;
 
+import com.tripbora.course.contract.CoursePlanTemplates;
 import com.tripbora.dto.*;
 import com.tripbora.model.*;
 import com.tripbora.repository.travelplan.*;
-import com.tripbora.service.course.CourseService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.time.LocalDate;
 import java.util.List;
 import static org.assertj.core.api.Assertions.*;
@@ -19,9 +22,62 @@ class TravelPlanCourseImportTest {
     @Mock TravelPlanMapper travelPlanMapper;
     @Mock TravelPlanItemMapper travelPlanItemMapper;
     @Mock TravelPlanInvitationService travelPlanInvitationService;
-    @Mock CourseService courseService;
+    @Mock CoursePlanTemplates courseTemplates;
+    @Mock org.springframework.context.ApplicationEventPublisher eventPublisher;
     @InjectMocks TravelPlanService service;
     final LocalDate start = LocalDate.of(2026, 10, 20);
+
+    /** 코스와 방이 서로 다른 시점의 데이터를 읽지 않도록 한 트랜잭션, 한 커넥션을 쓴다. */
+    @Test void courseIsReadInsideTheTransactionThatCreatesTheRoom() throws Exception {
+        var course = template(); saved();
+        when(travelPlanItemMapper.insertItem(any())).thenReturn(1);
+        var dataSource = mock(javax.sql.DataSource.class);
+        var connection = mock(java.sql.Connection.class);
+        when(dataSource.getConnection()).thenReturn(connection);
+        when(connection.getAutoCommit()).thenReturn(true);
+        when(courseTemplates.getCourseForPlan(9L)).thenAnswer(call -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+            assertThat(TransactionSynchronizationManager.getCurrentTransactionName())
+                    .isEqualTo(TravelPlanService.class.getName() + ".createPlan");
+            assertThat(TransactionSynchronizationManager.isCurrentTransactionReadOnly()).isFalse();
+            verify(connection, never()).commit();
+            verifyNoInteractions(travelPlanMapper, travelPlanItemMapper);
+            return course;
+        });
+        var transactions = new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource);
+        transactional(transactions).createPlan(1L, "제목", start, start.plusDays(1), "나", 9L);
+        verify(dataSource).getConnection();
+        verify(connection).commit();
+        verify(connection, never()).rollback();
+    }
+
+    /** 실제 조회 구현은 바깥 트랜잭션에 참여하고 스스로 새 트랜잭션을 열지 않는다. */
+    @Test void courseLookupJoinsTheCallersTransaction() throws Exception {
+        var implementation = com.tripbora.service.course.CourseServiceImpl.class;
+        var attribute = new AnnotationTransactionAttributeSource().getTransactionAttribute(
+                implementation.getMethod("getCourseForPlan", Long.class), implementation);
+        assertThat(attribute).isNotNull();
+        assertThat(attribute.getPropagationBehavior()).isEqualTo(TransactionDefinition.PROPAGATION_REQUIRED);
+        assertThat(attribute.isReadOnly()).isTrue();
+    }
+
+    /** 방을 만드는 동안에는 구독자가 없다. 성공해도 실패해도 실시간 이벤트를 남기지 않는다. */
+    @Test void creatingARoomFromACourseLeavesNoRealtimeEvent() {
+        template(); saved();
+        when(travelPlanItemMapper.insertItem(any())).thenReturn(1, 1, 1, 0);
+        service.createPlan(1L, "제목", start, start.plusDays(1), "나", 9L);
+        assertThatThrownBy(() -> service.createPlan(1L, "제목", start, start.plusDays(1), "나", 9L))
+                .isInstanceOf(RuntimeException.class);
+        verifyNoInteractions(eventPublisher);
+    }
+
+    TravelPlanService transactional(org.springframework.transaction.PlatformTransactionManager transactions) {
+        var factory = new org.springframework.aop.framework.ProxyFactory(service);
+        factory.setProxyTargetClass(true);
+        factory.addAdvice(new org.springframework.transaction.interceptor.TransactionInterceptor(transactions,
+                new AnnotationTransactionAttributeSource()));
+        return (TravelPlanService) factory.getProxy();
+    }
 
     CourseDetailDto template() {
         var course = new CourseDetailDto();
@@ -33,7 +89,7 @@ class TravelPlanCourseImportTest {
         var c = new CourseStopDto(); c.setName("다음 날 장소");
         first.setItems(List.of(a, b)); second.setItems(List.of(c));
         course.setDays(List.of(first, second));
-        when(courseService.getCourseForPlan(9L)).thenReturn(course);
+        when(courseTemplates.getCourseForPlan(9L)).thenReturn(course);
         return course;
     }
 

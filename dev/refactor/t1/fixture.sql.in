@@ -1,0 +1,536 @@
+-- Disposable T1 schema. Tables are copied from docs/db/tripbora_schema_reference.md, plus what V20261015_001,
+-- V20261018_001, V20261018_003, V20261018_004, V20261022_001 and V20261023_001 added, so that every foreign key,
+-- CHECK, unique key and index is the real one. Other tables are left out. No application migration is run.
+-- The initialisation client may start in latin1; names below are Korean.
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+CREATE TABLE `users` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `full_name` varchar(50) DEFAULT NULL,
+  `user_phone` varchar(20) DEFAULT NULL,
+  `user_birth` date DEFAULT NULL,
+  `user_email` varchar(100) DEFAULT NULL,
+  `user_password` varchar(255) DEFAULT NULL,
+  `nickname` varchar(50) NOT NULL,
+  `user_role` varchar(50) NOT NULL,
+  `verification_token` varchar(255) DEFAULT NULL,
+  `verification_token_exp` datetime DEFAULT NULL,
+  `verification_requested_at` datetime DEFAULT NULL,
+  `email_verification_purpose` varchar(30) DEFAULT NULL,
+  `profile_image` varchar(255) DEFAULT NULL,
+  `status` enum('INACTIVE','ACTIVE','SUSPENDED','DEACTIVATED','RESTRICTED','WITHDRAWAL_PENDING') NOT NULL DEFAULT 'INACTIVE',
+  `last_login` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `withdrawal_requested_at` datetime(6) DEFAULT NULL,
+  `purge_scheduled_at` datetime(6) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `reset_token` varchar(255) DEFAULT NULL,
+  `reset_token_exp` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `nickname_UNIQUE` (`nickname`),
+  UNIQUE KEY `user_email_UNIQUE` (`user_email`),
+  UNIQUE KEY `verification_token_UNIQUE` (`verification_token`),
+  KEY `idx_users_withdrawal_purge` (`status`,`purge_scheduled_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `country_categories` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `region_name` varchar(100) NOT NULL,
+  `name_en` varchar(100) DEFAULT NULL,
+  `icon_path` varchar(255) DEFAULT NULL,
+  `code` varchar(20) DEFAULT NULL,
+  `parent_id` bigint DEFAULT NULL,
+  `depth` int DEFAULT '0',
+  `subregion` varchar(50) DEFAULT NULL,
+  `is_visible` tinyint DEFAULT '1',
+  PRIMARY KEY (`id`),
+  KEY `idx_country_categories_parent` (`parent_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `country_category_translations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `country_category_id` bigint NOT NULL,
+  `language_code` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_country_category_translation` (`country_category_id`,`language_code`),
+  KEY `idx_country_category_translation_locale` (`language_code`,`country_category_id`),
+  CONSTRAINT `fk_country_category_translation_category` FOREIGN KEY (`country_category_id`) REFERENCES `country_categories` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `destinations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `latitude` decimal(10,8) DEFAULT NULL,
+  `longitude` decimal(11,8) DEFAULT NULL,
+  `google_place_id` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `views` int NOT NULL DEFAULT '0',
+  `season` enum('SPRING','SUMMER','FALL','WINTER','ALL_SEASONS') NOT NULL,
+  `user_id` bigint NOT NULL,
+  `region_id` bigint NOT NULL,
+  `type` varchar(32) NOT NULL DEFAULT 'ATTRACTION',
+  `source_type` varchar(30) NOT NULL DEFAULT 'ADMIN',
+  `external_content_id` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_destinations_source_content` (`source_type`,`external_content_id`),
+  KEY `fk_destinations_users1_idx` (`user_id`),
+  KEY `fk_destinations_country_category2_idx` (`region_id`),
+  CONSTRAINT `fk_destinations_region` FOREIGN KEY (`region_id`) REFERENCES `country_categories` (`id`),
+  CONSTRAINT `fk_destinations_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `destination_translations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `language_code` varchar(10) NOT NULL,
+  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `destination_id` bigint NOT NULL,
+  `short_description` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `unique_destination_language` (`language_code`,`destination_id`),
+  KEY `fk_destination_translations_destinations_idx` (`destination_id`),
+  CONSTRAINT `fk_destinationtranslations_destination` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `destination_images` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `image_url` varchar(255) NOT NULL,
+  `source_type` varchar(30) NOT NULL DEFAULT 'ADMIN_UPLOAD',
+  `source_name` varchar(100) DEFAULT NULL,
+  `external_content_id` varchar(100) DEFAULT NULL,
+  `source_title` varchar(255) DEFAULT NULL,
+  `photographer` varchar(100) DEFAULT NULL,
+  `license_type` varchar(50) DEFAULT NULL,
+  `license_detail` varchar(255) DEFAULT NULL,
+  `source_url` varchar(1000) DEFAULT NULL,
+  `source_image_url` varchar(1000) DEFAULT NULL,
+  `license_checked_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `is_main` tinyint NOT NULL DEFAULT '0',
+  `is_slide` tinyint NOT NULL DEFAULT '0',
+  `order_index` int NOT NULL DEFAULT '1',
+  `destination_id` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_destinations_images_destinations1_idx` (`destination_id`),
+  CONSTRAINT `fk_destinationimages_destination` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `courses` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `title_source_language` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'und',
+  `content` mediumtext CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `content_source_language` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'und',
+  `views` int NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `deleted` tinyint DEFAULT '0',
+  `country_id` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_courses_user` (`user_id`),
+  KEY `idx_courses_country_id` (`country_id`),
+  CONSTRAINT `fk_courses_country` FOREIGN KEY (`country_id`) REFERENCES `country_categories` (`id`),
+  CONSTRAINT `fk_courses_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `course_destinations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `visit_order` int NOT NULL DEFAULT '1',
+  `course_id` bigint NOT NULL,
+  `destination_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_course_destination_course1_idx` (`course_id`),
+  KEY `fk_course_destination_destinations1_idx` (`destination_id`),
+  CONSTRAINT `fk_coursedestinations_course` FOREIGN KEY (`course_id`) REFERENCES `courses` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_coursedestinations_destinations` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `travel_plans` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `created_by_user_id` bigint NOT NULL,
+  `title` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `start_date` date NOT NULL,
+  `end_date` date NOT NULL,
+  `representative_image_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  `last_activity_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `finalized_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_travel_plans_created_by_user_id` (`created_by_user_id`),
+  KEY `idx_travel_plans_status_activity` (`status`,`last_activity_at`,`id`),
+  CONSTRAINT `fk_travel_plans_created_by_user` FOREIGN KEY (`created_by_user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `chk_travel_plans_date_range` CHECK ((`end_date` >= `start_date`))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_members` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `travel_plan_id` bigint NOT NULL,
+  `user_id` bigint NOT NULL,
+  `display_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `role` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'MEMBER',
+  `status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  `rejoin_allowed` tinyint(1) NOT NULL DEFAULT '1',
+  `joined_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `left_at` timestamp NULL DEFAULT NULL,
+  `removed_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_travel_plan_members_plan_user` (`travel_plan_id`,`user_id`),
+  UNIQUE KEY `uk_travel_plan_members_plan_display_name` (`travel_plan_id`,`display_name`),
+  KEY `idx_travel_plan_members_user_status` (`user_id`,`status`,`travel_plan_id`),
+  KEY `idx_travel_plan_members_plan_role_status` (`travel_plan_id`,`role`,`status`),
+  CONSTRAINT `fk_travel_plan_members_plan` FOREIGN KEY (`travel_plan_id`) REFERENCES `travel_plans` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_travel_plan_members_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_days` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `travel_plan_id` bigint NOT NULL,
+  `day_number` int NOT NULL,
+  `plan_date` date NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_travel_plan_days_plan_day_number` (`travel_plan_id`,`day_number`),
+  UNIQUE KEY `uk_travel_plan_days_plan_date` (`travel_plan_id`,`plan_date`),
+  CONSTRAINT `fk_travel_plan_days_plan` FOREIGN KEY (`travel_plan_id`) REFERENCES `travel_plans` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_travel_plan_days_day_number` CHECK ((`day_number` >= 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_items` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `travel_plan_day_id` bigint NOT NULL,
+  `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tag` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `display_order` int NOT NULL DEFAULT '1',
+  `created_by_member_id` bigint DEFAULT NULL,
+  `version` int NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_travel_plan_items_day_order` (`travel_plan_day_id`,`display_order`,`id`),
+  KEY `idx_travel_plan_items_created_by_member` (`created_by_member_id`),
+  CONSTRAINT `fk_travel_plan_items_created_by_member` FOREIGN KEY (`created_by_member_id`) REFERENCES `travel_plan_members` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_travel_plan_items_day` FOREIGN KEY (`travel_plan_day_id`) REFERENCES `travel_plan_days` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_travel_plan_items_display_order` CHECK ((`display_order` >= 1)),
+  CONSTRAINT `chk_travel_plan_items_version` CHECK ((`version` >= 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_item_alternatives` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `travel_plan_item_id` bigint NOT NULL,
+  `alternative_order` int NOT NULL,
+  `condition_label` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tag` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_by_member_id` bigint DEFAULT NULL,
+  `version` int NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_travel_plan_item_alternatives_item_order` (`travel_plan_item_id`,`alternative_order`),
+  KEY `idx_travel_plan_item_alternatives_created_by_member` (`created_by_member_id`),
+  CONSTRAINT `fk_travel_plan_item_alternatives_created_by_member` FOREIGN KEY (`created_by_member_id`) REFERENCES `travel_plan_members` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_travel_plan_item_alternatives_item` FOREIGN KEY (`travel_plan_item_id`) REFERENCES `travel_plan_items` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_travel_plan_item_alternatives_order` CHECK ((`alternative_order` in (1,2))),
+  CONSTRAINT `chk_travel_plan_item_alternatives_version` CHECK ((`version` >= 0))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_invitations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `travel_plan_id` bigint NOT NULL,
+  `created_by_user_id` bigint NOT NULL,
+  `token_hash` char(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `token_encrypted` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  `invalidated_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_travel_plan_invitations_token_hash` (`token_hash`),
+  KEY `idx_travel_plan_invitations_plan_status` (`travel_plan_id`,`status`,`created_at`),
+  KEY `idx_travel_plan_invitations_created_by` (`created_by_user_id`),
+  CONSTRAINT `fk_travel_plan_invitations_created_by` FOREIGN KEY (`created_by_user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_travel_plan_invitations_plan` FOREIGN KEY (`travel_plan_id`) REFERENCES `travel_plans` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_polls` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `travel_plan_id` bigint NOT NULL,
+  `created_by_member_id` bigint DEFAULT NULL,
+  `title` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `selection_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `result_visibility` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `close_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `deadline_at` timestamp NULL DEFAULT NULL,
+  `status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'OPEN',
+  `close_reason` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `closed_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_travel_plan_polls_plan_status_created` (`travel_plan_id`,`status`,`created_at`),
+  KEY `idx_travel_plan_polls_plan_closed` (`travel_plan_id`,`status`,`closed_at`),
+  KEY `idx_travel_plan_polls_created_by_member` (`created_by_member_id`),
+  KEY `idx_travel_plan_polls_deadline` (`status`,`close_type`,`deadline_at`),
+  CONSTRAINT `fk_travel_plan_polls_created_by_member` FOREIGN KEY (`created_by_member_id`) REFERENCES `travel_plan_members` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_travel_plan_polls_plan` FOREIGN KEY (`travel_plan_id`) REFERENCES `travel_plans` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_poll_options` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `poll_id` bigint NOT NULL,
+  `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `display_order` int NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_travel_plan_poll_options_poll_order` (`poll_id`,`display_order`,`id`),
+  CONSTRAINT `fk_travel_plan_poll_options_poll` FOREIGN KEY (`poll_id`) REFERENCES `travel_plan_polls` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_travel_plan_poll_options_display_order` CHECK ((`display_order` >= 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_poll_votes` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `poll_id` bigint NOT NULL,
+  `member_id` bigint DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_travel_plan_poll_votes_poll_member` (`poll_id`,`member_id`),
+  KEY `idx_travel_plan_poll_votes_member` (`member_id`),
+  CONSTRAINT `fk_travel_plan_poll_votes_member` FOREIGN KEY (`member_id`) REFERENCES `travel_plan_members` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_travel_plan_poll_votes_poll` FOREIGN KEY (`poll_id`) REFERENCES `travel_plan_polls` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_poll_vote_selections` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `vote_id` bigint NOT NULL,
+  `option_id` bigint NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_travel_plan_poll_vote_selections_vote_option` (`vote_id`,`option_id`),
+  KEY `idx_travel_plan_poll_vote_selections_option` (`option_id`),
+  CONSTRAINT `fk_travel_plan_poll_vote_selections_option` FOREIGN KEY (`option_id`) REFERENCES `travel_plan_poll_options` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_travel_plan_poll_vote_selections_vote` FOREIGN KEY (`vote_id`) REFERENCES `travel_plan_poll_votes` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_final_snapshots` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `travel_plan_id` bigint NOT NULL,
+  `title` varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `start_date` date NOT NULL,
+  `end_date` date NOT NULL,
+  `representative_image_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `finalized_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_travel_plan_final_snapshots_plan` (`travel_plan_id`),
+  KEY `idx_travel_plan_final_snapshots_finalized` (`finalized_at`,`id`),
+  CONSTRAINT `fk_travel_plan_final_snapshots_plan` FOREIGN KEY (`travel_plan_id`) REFERENCES `travel_plans` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_travel_plan_final_snapshots_date_range` CHECK ((`end_date` >= `start_date`))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_final_members` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `snapshot_id` bigint NOT NULL,
+  `user_id` bigint DEFAULT NULL,
+  `display_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `role` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `hidden_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_travel_plan_final_members_snapshot_display_name` (`snapshot_id`,`display_name`),
+  UNIQUE KEY `uk_travel_plan_final_members_snapshot_user` (`snapshot_id`,`user_id`),
+  KEY `idx_travel_plan_final_members_user_visible` (`user_id`,`hidden_at`,`snapshot_id`),
+  CONSTRAINT `fk_travel_plan_final_members_snapshot` FOREIGN KEY (`snapshot_id`) REFERENCES `travel_plan_final_snapshots` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_travel_plan_final_members_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_final_days` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `snapshot_id` bigint NOT NULL,
+  `day_number` int NOT NULL,
+  `plan_date` date NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_travel_plan_final_days_snapshot_day_number` (`snapshot_id`,`day_number`),
+  UNIQUE KEY `uk_travel_plan_final_days_snapshot_date` (`snapshot_id`,`plan_date`),
+  CONSTRAINT `fk_travel_plan_final_days_snapshot` FOREIGN KEY (`snapshot_id`) REFERENCES `travel_plan_final_snapshots` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_travel_plan_final_days_day_number` CHECK ((`day_number` >= 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_final_items` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `final_day_id` bigint NOT NULL,
+  `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tag` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `display_order` int NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_travel_plan_final_items_day_order` (`final_day_id`,`display_order`,`id`),
+  CONSTRAINT `fk_travel_plan_final_items_day` FOREIGN KEY (`final_day_id`) REFERENCES `travel_plan_final_days` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_travel_plan_final_items_display_order` CHECK ((`display_order` >= 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `travel_plan_final_item_alternatives` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `final_item_id` bigint NOT NULL,
+  `alternative_order` int NOT NULL,
+  `condition_label` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `content` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tag` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_travel_plan_final_item_alternatives_item_order` (`final_item_id`,`alternative_order`),
+  CONSTRAINT `fk_travel_plan_final_item_alternatives_item` FOREIGN KEY (`final_item_id`) REFERENCES `travel_plan_final_items` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_travel_plan_final_item_alternatives_order` CHECK ((`alternative_order` in (1,2)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- V20261015_001
+ALTER TABLE courses
+    ADD COLUMN course_kind VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'TRAVELER',
+    ADD COLUMN status VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'PUBLISHED',
+    ADD COLUMN summary VARCHAR(300) NULL,
+    ADD COLUMN cover_image_url VARCHAR(255) NULL,
+    ADD COLUMN structured_content JSON NULL,
+    ADD CONSTRAINT chk_courses_kind CHECK (course_kind IN ('OFFICIAL', 'TRAVELER')),
+    ADD CONSTRAINT chk_courses_status CHECK (status IN ('DRAFT', 'PUBLISHED', 'HIDDEN'));
+CREATE TABLE course_days (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    course_id BIGINT NOT NULL,
+    day_number INT NOT NULL,
+    title VARCHAR(100) NULL,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_course_days_number (course_id, day_number),
+    CONSTRAINT fk_course_days_course FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE CASCADE,
+    CONSTRAINT chk_course_days_number CHECK (day_number >= 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE course_items (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    course_day_id BIGINT NOT NULL,
+    display_order INT NOT NULL,
+    item_type VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'PLACE',
+    destination_id BIGINT NULL,
+    country_id BIGINT NULL,
+    place_name VARCHAR(255) NULL,
+    address VARCHAR(500) NULL,
+    latitude DECIMAL(10,8) NULL,
+    longitude DECIMAL(11,8) NULL,
+    start_time TIME NULL,
+    end_time TIME NULL,
+    memo VARCHAR(1000) NULL,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_course_items_order (course_day_id, display_order),
+    KEY idx_course_items_destination (destination_id),
+    KEY idx_course_items_country (country_id),
+    CONSTRAINT fk_course_items_day FOREIGN KEY (course_day_id) REFERENCES course_days (id) ON DELETE CASCADE,
+    CONSTRAINT fk_course_items_destination FOREIGN KEY (destination_id) REFERENCES destinations (id) ON DELETE SET NULL,
+    CONSTRAINT fk_course_items_country FOREIGN KEY (country_id) REFERENCES country_categories (id) ON DELETE SET NULL,
+    CONSTRAINT chk_course_items_order CHECK (display_order >= 1),
+    CONSTRAINT chk_course_items_type CHECK (item_type IN ('PLACE', 'STAY', 'FOOD', 'TRANSPORT', 'ETC')),
+    CONSTRAINT chk_course_items_coordinates CHECK (
+        (latitude IS NULL AND longitude IS NULL)
+        OR (latitude IS NOT NULL AND longitude IS NOT NULL
+            AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180)
+    )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE course_countries (
+    course_id BIGINT NOT NULL,
+    country_id BIGINT NOT NULL,
+    display_order INT NOT NULL,
+    PRIMARY KEY (course_id, country_id),
+    UNIQUE KEY uq_course_countries_order (course_id, display_order),
+    KEY idx_course_countries_country (country_id),
+    CONSTRAINT fk_course_countries_course FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE CASCADE,
+    CONSTRAINT fk_course_countries_country FOREIGN KEY (country_id) REFERENCES country_categories (id) ON DELETE RESTRICT,
+    CONSTRAINT chk_course_countries_order CHECK (display_order >= 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- V20261018_001, V20261018_003, V20261018_004
+ALTER TABLE travel_plan_items
+    ADD COLUMN start_time TIME NULL AFTER tag,
+    ADD COLUMN detail_json JSON NULL AFTER start_time,
+    ADD CONSTRAINT chk_travel_plan_items_start_time
+        CHECK (start_time IS NULL OR (start_time >= '00:00:00' AND start_time < '24:00:00'));
+ALTER TABLE travel_plan_final_items
+    ADD COLUMN start_time TIME NULL AFTER tag,
+    ADD COLUMN detail_json JSON NULL AFTER start_time,
+    ADD CONSTRAINT chk_travel_plan_final_items_start_time
+        CHECK (start_time IS NULL OR (start_time >= '00:00:00' AND start_time < '24:00:00'));
+ALTER TABLE travel_plan_days
+    ADD COLUMN title VARCHAR(150) NULL AFTER plan_date,
+    ADD COLUMN title_version INT NOT NULL DEFAULT 0 AFTER title;
+
+-- V20261022_001, V20261023_001
+ALTER TABLE destinations
+    ADD COLUMN is_public TINYINT(1) NOT NULL DEFAULT 1,
+    ADD CONSTRAINT chk_destinations_is_public CHECK (is_public IN (0, 1));
+ALTER TABLE destination_images
+    ADD COLUMN card_position_x TINYINT UNSIGNED NOT NULL DEFAULT 50,
+    ADD COLUMN card_position_y TINYINT UNSIGNED NOT NULL DEFAULT 50,
+    ADD CONSTRAINT chk_destination_image_card_position
+        CHECK (card_position_x BETWEEN 0 AND 100 AND card_position_y BETWEEN 0 AND 100);
+
+-- Single control row. NULL means no injected failure.
+CREATE TABLE t1_fixture_fault (
+    id INT PRIMARY KEY,
+    fault VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin
+) ENGINE=InnoDB;
+INSERT INTO t1_fixture_fault (id) VALUES (1);
+
+INSERT INTO users (id, nickname, user_role, status) VALUES
+    (1, 'CourseWriter', 'USER', 'ACTIVE'), (2, 'PlanOwner', 'USER', 'ACTIVE'), (3, 'Member3', 'USER', 'ACTIVE'),
+    (4, 'Member4', 'USER', 'ACTIVE'), (5, 'Member5', 'USER', 'ACTIVE'), (6, 'Member6', 'USER', 'ACTIVE'),
+    (7, 'Member7', 'USER', 'ACTIVE'), (8, 'Member8', 'USER', 'ACTIVE'), (9, 'Member9', 'USER', 'ACTIVE'),
+    (10, 'Member10', 'USER', 'ACTIVE');
+INSERT INTO country_categories (id, region_name, name_en, code, parent_id, depth) VALUES
+    (1, '대한민국', 'South Korea', 'KR', NULL, 1), (2, '서울', 'Seoul', 'KR-11', 1, 2);
+INSERT INTO destinations (id, latitude, longitude, season, user_id, region_id, is_public) VALUES
+    (1, 37.57960000, 126.97700000, 'SPRING', 1, 2, 1), (2, 37.55120000, 126.98820000, 'SPRING', 1, 2, 0);
+INSERT INTO destination_translations (language_code, name, short_description, destination_id) VALUES
+    ('ko', '경복궁', '조선의 법궁', 1), ('en', 'Gyeongbokgung', 'Main palace', 1), ('ko', '숨긴 전망대', '숨긴 소개', 2);
+
+-- One failure per kind of write. A plan with a course writes them in this order; ACTIVITY and ROLE belong to later edits.
+DELIMITER $$
+CREATE PROCEDURE t1_fail(IN step VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin)
+BEGIN
+    IF EXISTS (SELECT 1 FROM t1_fixture_fault WHERE id = 1 AND fault = step) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'T1_FAULT';
+    END IF;
+END$$
+CREATE TRIGGER t1_plan BEFORE INSERT ON travel_plans FOR EACH ROW CALL t1_fail('PLAN')$$
+CREATE TRIGGER t1_member BEFORE INSERT ON travel_plan_members FOR EACH ROW CALL t1_fail('MEMBER')$$
+CREATE TRIGGER t1_days BEFORE INSERT ON travel_plan_days FOR EACH ROW
+BEGIN
+    IF NEW.day_number = 2 THEN CALL t1_fail('DAYS'); END IF;
+END$$
+CREATE TRIGGER t1_title BEFORE UPDATE ON travel_plan_days FOR EACH ROW CALL t1_fail('TITLE')$$
+CREATE TRIGGER t1_item BEFORE INSERT ON travel_plan_items FOR EACH ROW
+BEGIN
+    IF NEW.display_order = 2 THEN CALL t1_fail('ITEM'); END IF;
+END$$
+CREATE TRIGGER t1_invite BEFORE INSERT ON travel_plan_invitations FOR EACH ROW CALL t1_fail('INVITE')$$
+CREATE TRIGGER t1_activity BEFORE UPDATE ON travel_plans FOR EACH ROW CALL t1_fail('ACTIVITY')$$
+CREATE TRIGGER t1_role BEFORE UPDATE ON travel_plan_members FOR EACH ROW
+BEGIN
+    IF NEW.role = 'OWNER' AND OLD.role <> 'OWNER' THEN CALL t1_fail('ROLE'); END IF;
+END$$
+DELIMITER ;
+-- data_locks links a session to its transaction and names the index of an observed wait.
+GRANT SELECT ON performance_schema.data_lock_waits TO 'tripbora_t1_runner'@'%';
+GRANT SELECT ON performance_schema.data_locks TO 'tripbora_t1_runner'@'%';
+GRANT SELECT ON performance_schema.threads TO 'tripbora_t1_runner'@'%';

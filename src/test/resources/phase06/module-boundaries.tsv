@@ -22,7 +22,6 @@ cycle	course	files
 cycle	course	reference
 cycle	course	shared
 cycle	course	translation
-cycle	course	travelplan
 cycle	course	web
 cycle	diary	files
 cycle	diary	identity
@@ -71,7 +70,6 @@ cycle	travelinfo	web
 cycle	travelplan	course
 cycle	travelplan	files
 cycle	travelplan	shared
-cycle	travelplan	web
 cycle	web	diary
 cycle	web	discovery
 cycle	web	files
@@ -89,9 +87,6 @@ direction	controller.course.CourseController	web.CourseUrls
 direction	controller.course.LegacyCourseController	web.CourseUrls
 direction	controller.course.api.CourseDetailResponse	web.CourseUrls
 direction	controller.course.api.CoursePublicMedia	config.WebConfig
-direction	controller.course.api.CourseTravelPlanController	service.travelplan.TravelPlanService
-direction	controller.course.api.CourseTravelPlanController	service.travelplan.TravelPlanValidationException
-direction	controller.course.api.CourseTravelPlanController	web.CoursePlanSubmission
 direction	controller.course.api.MemberCourseController	service.board.BoardService
 direction	controller.course.api.MemberCourseController	service.board.BoardService$MyPostsPage
 direction	controller.course.api.MemberCourseController	service.bookmark.MyPageBookmarkService
@@ -106,7 +101,6 @@ direction	controller.diary.DiaryController	config.DiaryPinLockedAdvice
 direction	controller.diary.api.DiaryApiErrors	controller.admin.api.AdminDiaryApiController
 direction	controller.diary.api.DiaryView	config.WebConfig
 direction	controller.travelinfo.TravelInfoApiView	config.WebConfig
-direction	controller.travelplan.TravelPlanController	web.CoursePlanSubmission
 direction	controller.user.EmailVerificationController	security.AccountAbuseGuard
 direction	controller.user.EmailVerificationController	security.TooManyAccountRequestsException
 direction	controller.user.LoginController	security.LoginFormState

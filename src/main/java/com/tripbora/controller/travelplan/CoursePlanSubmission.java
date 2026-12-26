@@ -1,4 +1,4 @@
-package com.tripbora.web;
+package com.tripbora.controller.travelplan;
 
 import com.tripbora.service.travelplan.TravelPlanValidationException;
 import jakarta.servlet.http.HttpSession;

@@ -1,15 +1,15 @@
-package com.tripbora.controller.course.api;
+package com.tripbora.controller.travelplan.api;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
+import com.tripbora.controller.travelplan.CoursePlanSubmission;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.travelplan.TravelPlanService;
 import com.tripbora.service.travelplan.TravelPlanValidationException;
 import com.tripbora.web.ApiProblem;
 import com.tripbora.web.ApiRequest;
-import com.tripbora.web.CoursePlanSubmission;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;

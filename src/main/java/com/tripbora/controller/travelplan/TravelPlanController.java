@@ -19,7 +19,6 @@ import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.travelplan.TravelPlanInvitationService;
 import com.tripbora.service.travelplan.TravelPlanService;
 import com.tripbora.service.travelplan.TravelPlanValidationException;
-import com.tripbora.web.CoursePlanSubmission;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;

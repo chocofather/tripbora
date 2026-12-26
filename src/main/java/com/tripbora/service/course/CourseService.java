@@ -1,6 +1,7 @@
 package com.tripbora.service.course;
 
 import com.tripbora.config.i18n.SupportedLanguage;
+import com.tripbora.course.contract.CoursePlanTemplates;
 import com.tripbora.course.contract.DestinationCourseStops;
 import com.tripbora.dto.CourseDetailDto;
 import com.tripbora.dto.CourseCreateRequest;
@@ -12,9 +13,7 @@ import com.tripbora.dto.CourseThemeDto;
 import java.util.List;
 import java.util.Optional;
 
-public interface CourseService extends DestinationCourseStops {
-    /** 공개 코스의 일정 복사 전용 조회. 조회수나 원본 코스를 변경하지 않는다. */
-    CourseDetailDto getCourseForPlan(Long courseId);
+public interface CourseService extends DestinationCourseStops, CoursePlanTemplates {
     List<CourseThemeDto> getCourseThemes();
     List<com.tripbora.model.CountryCategory> getCourseCountries(SupportedLanguage requestedLanguage);
 

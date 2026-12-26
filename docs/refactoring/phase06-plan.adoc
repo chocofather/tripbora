@@ -2004,6 +2004,133 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/x1/ru
 * *기록의 한계.* 롤백 뒤의 행은 러너가 조회해 다르면 실패하는 방식으로 확인했으며 값 자체는 로그에 없다. SQLState `40003`은 MySQL에서 만들지 않았고 대역 테스트로만 확인했다.
 * *미검증 범위.* 합성 데이터와 Controller 직접 호출에 한정한다. **HTTP 필터와 CSRF, 로그인한 관리자 화면에서의 저장, 실제 데이터는 확인하지 않았다.**
 
+[[phase06-t1]]
+=== T1 여행계획의 코스 가져오기 경계
+
+* *상태.* **T1 완료.** 2026-12-26 구현과 자동 검증을 마쳤고 2026-12-27 link:#phase06-t1-result[격리 MySQL 실행 `3789c509a767`]이 통과했다. 기준본은 I4를 마친 커밋 `088f936f`다.
+* *이동.* `CourseTravelPlanController`를 `controller.course.api`에서 `controller.travelplan.api`로, `CoursePlanSubmission`을 `web`에서 `controller.travelplan`으로 옮겼다. 두 클래스는 package와 import만 바뀌었다. 로그의 분류 이름은 새 패키지를 따른다.
+* *조회 계약.* `course.contract.CoursePlanTemplates`를 추가했다. 가져올 코스 하나를 읽는 메서드만 있다. `TravelPlanService`는 `CourseService` 전체 대신 이 계약만 받고, 구현은 기존 `CourseServiceImpl`이 그대로 맡는다.
+* *트랜잭션.* 코스 조회는 새 트랜잭션을 열지 않고 방을 만드는 트랜잭션에 참여한다. 코스와 방을 같은 연결에서 다룬다.
+* *바꾸지 않은 것.* URL, 상태 코드와 응답 본문, 세션 속성 이름과 토큰 20개 제한, 토큰 재사용 정책, SQL과 Mapper, 여행지 순서와 날짜 계산, 소유권·참여자 권한·공개 범위, STOMP 주소와 권한 검증, 커밋 후 메시지 전송, 화면과 JavaScript.
+* *경계.* `ModuleBoundaryTest` 실측 결과 예외는 163건에서 **157건**으로 줄어 목표와 같다. `cycle` 2건과 `direction` 4건을 삭제했고 추가한 예외는 없다. 남은 예외는 `cycle` 80건, `direction` 68건, `web-adapter` 9건이다. 줄어든 6건은 모두 두 클래스의 이동에서 나왔다. 조회 계약은 예외 수를 줄이지 않지만 여행계획이 코스의 쓰기 기능에 닿지 못하게 한다.
+* *범위 제외.* link:#phase06-t1-existing-issues[기존 동시성 결함 5건]과 link:#phase06-t1-hidden-destination[비공개 여행지 정보의 복사]는 고치지 않았다.
+
+==== T1 특성 테스트와 전체 회귀
+
+* *특성 테스트.* 새 테스트 5건을 포함한 두 클래스 128건이 이동 전 코드에서 먼저 통과했고 이동 후에도 통과했다. 코스 조회가 방을 만드는 트랜잭션 안에서 실행되고 스스로 새 트랜잭션을 열지 않는지, 실시간 이벤트를 남기지 않는지, 예상하지 못한 실패가 원인을 드러내지 않고 토큰을 다시 쓸 수 있게 두는지, 세션 속성 이름과 20개 제한이 그대로인지 확인한다.
+* *계약.* `OpenApiMappingContractTest` 2건, `MemberCourseApiTest` 23건, `ModuleBoundaryTest` 4건이 모두 통과했다.
+* *전체 회귀.* Java 9,558건 중 9,421건 통과, 134건 실패, 건너뜀 3건이다. 133건은 원장의 고정 실패와 일치한다. 나머지 1건은 link:#phase06-z1-log-level-order[이미 기록한 실행 순서 문제]의 테스트이며, 같은 소스에서 그 클래스만 실행하면 22건이 모두 통과한다. 신규 회귀는 0건이다. JavaScript 단위 409건도 모두 통과했다.
+
+[[phase06-t1-s7]]
+==== S7 기존 실패 25건의 원인
+
+줄바꿈만 LF로 바꾼 같은 커밋의 사본에서 `repository.TravelPlan*` 525건을 실행해 원인을 나눴다. 520건이 통과하고 5건만 실패했다. **운영 코드의 결함으로 확인된 항목은 없다.** 테스트는 고치지 않았고 25건은 고정 실패로 남는다.
+
+[cols="2,1,5",options="header"]
+|===
+| 원인 | 건수 | 내용
+
+| Windows 줄바꿈
+| 20
+| 소스를 CRLF로 읽어 여러 줄 문자열이 `\n` 기준 기대값과 어긋난다. LF에서는 통과한다. 채팅 Mapper 2건과 화면 4건, 생성 화면 1건, 삭제 화면 2건, 편집 초안 1건, 확정 화면 1건, 최종본 Mapper 1건과 화면 1건, 초대 1건, 참여자 목록 3건, 투표 화면 3건이다.
+
+| 바뀐 소스를 따라가지 못한 문구 단언
+| 5
+| 삭제 버튼에 아이콘이 생김(`theEditorDeleteIncludesAlternativesWhenTheyExist`), 종료일 표시 형식 변경(`listShowsTitlePeriodMemberCountAndTheOwnerBadge`), 자동 저장용 `focusout` 추가(`losingFocusNeverCancelsOrLetsGoOfTheSpotByItself`), 추가 입력란의 두 번째 `compositionstart`(`theAlternativeUsesTheSameImeHelperAsTheMainLine`), 스키마 레퍼런스의 문자 집합 표기(`enumsMatchTheDefaultsRecordedInTheSchema`)다. 기본값과 편집 자리의 유지 동작은 달라지지 않았다.
+|===
+
+T1 전에 확인하기로 한 네 가지는 다음과 같다.
+
+[cols="2,2,5",options="header"]
+|===
+| 항목 | 수준 | 결과
+
+| 최종본 삭제 호출자
+| 코드와 기능 테스트
+| 실패 원인은 줄바꿈이다. 방 삭제는 진행 중인 방과 완료된 방의 두 서비스에서만 호출한다. 관련 서비스 테스트 26건이 통과한다.
+
+| 채팅 접근 시점
+| 코드와 기능 테스트
+| 실패 원인은 줄바꿈이다. `TravelPlanChatServiceTest` 56건이 통과한다.
+
+| 실시간 순서
+| 코드와 기능 테스트
+| 실패 원인은 줄바꿈이다. 커밋 후에만 보내는 계약 테스트가 통과한다. 격리 MySQL의 `after-commit`에서도 커밋이 끝난 뒤에 보냈다.
+
+| IME
+| **미검증**
+| 추가 입력란에서 한글을 조합하는 동안 자동 저장을 미루는 코드는 확인했지만, 이 동작을 직접 실행하는 테스트가 없고 실제 브라우저와 입력기로도 확인하지 않았다. Phase 08의 브라우저 검증에서 확인한다.
+|===
+
+[[phase06-t1-mysql]]
+==== T1 격리 MySQL 검증 도구
+
+link:../../dev/refactor/t1/T1Verification.java[T1 러너]는 커밋 `088f936f`와 현재 소스를 비교한다. 실제 Controller·서비스·Mapper·커밋 후 리스너를 조립하고 메시지를 내보내는 채널만 기록용으로 바꾼다. 두 번들의 응답, 최종 데이터, SQL 본문과 순서, 쓰기 행 수, 트랜잭션 결과, 메시지가 모두 같아야 한다.
+
+[cols="2,1,5",options="header"]
+|===
+| 시나리오 | 요청 | 확인 내용
+
+| `import-success`, `import-refused`
+| 3, 6
+| 여러 날 코스, Day 정보가 없던 예전 코스, 코스 없는 방의 날짜·순서·본문·시작 시각. 임시 저장·숨김·삭제·없는 코스와 짧은 기간은 쓰기 없이 거절
+
+| `token`, `double-submit`
+| 6, 2
+| 같은 토큰은 화면 폼과 JSON API를 합쳐 방 하나만 만듦. 다른 회원·다른 코스·세션 없음은 SQL 없이 거절. 동시 전송은 뒤 요청이 기다렸다가 같은 방을 받음
+
+| `rollback`
+| 7
+| 방·참여자·날짜·DAY 제목·두 번째 일정·초대의 저장을 각각 실패시켜 전체 롤백을 확인하고 같은 토큰으로 재시도
+
+| `consistent-read`
+| 2
+| 가져오는 도중 다른 연결이 코스를 고쳐 커밋해도 처음 읽은 판만 복사
+
+| `same-version`
+| 2
+| 두 세션이 같은 일정을 동시에 고치면 뒤 저장은 `travel_plans.PRIMARY`에서 기다린 뒤 충돌
+
+| `access`
+| 15
+| 외부인, 나간 사람, 내보낸 사람, 다른 방의 날짜, 방장을 넘긴 뒤의 권한과 재발급 전 초대 링크. 나가면 열어 둔 연결을 끊음
+
+| `after-commit`
+| 6
+| **메시지가 나가는 순간 다른 연결에서 앞 트랜잭션이 끝났는지 확인.** 되돌아간 저장·방장 이전·확정은 보내지 않음. 완료된 방의 저장은 거절
+
+| `known-risks`
+| 10
+| link:#phase06-t1-existing-issues[기존 동시성 결함]의 순서를 고정해 실행. 옳고 그름은 판정하지 않고 `T1_OBSERVED`로 기록해 전후가 같은지만 비교
+|===
+
+* *실행 전 확인.* 두 번들의 오프라인 `--check-bundle`이 통과했고 단계를 바꿔 실행하면 거부한다. 이 검사는 토큰과 오류 응답, 커밋 후 리스너의 메시지 주소와 연결 끊기도 확인한다. 비교기는 모의 로그에서 정상 1건을 통과시키고 어긋난 13건을 거부했다.
+* *번들의 차이.* 두 번들의 러너와 라이브러리, Mapper XML은 같다. 클래스는 옮긴 두 클래스, 새 계약, `CourseService`, `TravelPlanController`, `TravelPlanService`에서만 다르다.
+* *실행 방법.* 번들은 만들어 두었으므로 마지막 명령만 실행하면 된다. 앞의 두 명령은 번들을 다시 만들 때만 필요하다. 기준본은 `git archive`로 `build/phase06-t1/baseline-source`에 푼 소스를 사용한다. 마지막 명령은 임시 MySQL 컨테이너를 만들고 지우므로 사용자가 실행한다.
+
+[source,powershell]
+----
+.\gradlew.bat --offline --no-daemon --project-cache-dir build/phase06-t1/cache-bundle-baseline -I dev/refactor/t1-verification.init.gradle -Pt1Baseline prepareT1Verification
+.\gradlew.bat --offline --no-daemon --project-cache-dir build/phase06-t1/cache-bundle-candidate -I dev/refactor/t1-verification.init.gradle prepareT1Verification
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/x1/run.ps1 -Phase T1
+----
+
+* *통과 기준.* `T1_COMPARE MATCH 10`, `T1_VERDICT PASS`, `T1_CLEANUP containers=0 networks=0`이 모두 나와야 한다.
+* *검증 범위의 한계.* 합성 데이터와 직접 호출에 한정한다. HTTP 필터와 CSRF, 로그인한 브라우저, 실제 WebSocket 연결과 구독 권한, 실제 데이터는 포함하지 않는다. STOMP 구독 권한은 기존 자동 테스트로만 확인했다.
+
+[[phase06-t1-result]]
+==== T1 격리 MySQL 검증 결과
+
+* *판정.* 2026-12-27 사용자 실행 `3789c509a767`의 `build/phase06-t1/results/3789c509a767/`에서 `T1_COMPARE MATCH 10`, `T1_VERDICT PASS`, `T1_CLEANUP containers=0 networks=0`을 확인했다. 기준본과 적용본 모두 격리 확인, MySQL 9.2.0 `REPEATABLE-READ`, FK 38개·CHECK 22개·유일 키 23개·트리거 8개, 시나리오 10건 `integrity=OK`, `T1_RUN COMPLETE 10`을 기록했다. 원본 로그로 비교기를 다시 실행한 결과도 같다.
+* *전후 동등성.* 단계 이름이 적힌 첫 줄을 빼면 두 로그가 완전히 같다. 요청 59건의 응답과 트랜잭션 결과, 데이터·SQL·응답·메시지 해시, 호출 순서와 쓰기 행 수가 모두 일치한다. T1로 달라진 동작은 없다.
+* *코스 가져오기.* 여행지 순서와 날짜, 본문이 그대로 복사됐고 원본 코스는 바뀌지 않았다. 다른 연결이 도중에 코스를 고쳐도 처음 읽은 판만 복사했다.
+* *토큰과 롤백.* 반복 전송과 동시 전송은 방 하나만 만들었다. 저장 6단계의 실패는 모두 되돌아갔고 같은 토큰으로 다시 만들 수 있었다.
+* *권한과 동시 편집.* 외부인, 나간 사람, 내보낸 사람의 이후 요청은 모두 거절됐다. 같은 일정을 동시에 고치면 뒤 저장이 `travel_plans.PRIMARY`에서 기다린 뒤 충돌로 끝났다.
+* *메시지.* 커밋이 끝난 뒤에만 보냈고 되돌아간 요청은 보내지 않았다.
+* *기존 결함의 재현.* **`known-risks`의 다섯 순서에서 모두 잘못된 결과가 나왔다.** 전후가 같으므로 T1의 회귀가 아니다. 판정 `PASS`는 이 동작이 옳다는 뜻이 아니라 전후가 같다는 뜻이다. 내용은 link:#phase06-t1-existing-issues[Phase 09 과제]에 기록했다.
+* *소스 일치.* 적용본 번들의 클래스는 전체 회귀에 쓴 컴파일 결과와 같고, Mapper XML은 현재 소스와 같다. 번들을 만든 뒤 바뀐 `src`와 검증 도구 파일은 없으며 실행 뒤 바뀐 번들 파일도 없다. 기준본 소스는 커밋 `088f936f`의 Java와 Mapper XML 전체와 같다. 두 번들의 차이는 위에 적은 클래스뿐이다.
+* *미검증 범위.* 합성 데이터와 직접 호출에 한정한다. **HTTP 필터와 CSRF, 로그인한 브라우저, 실제 WebSocket 구독, IME, 실제 데이터는 확인하지 않았다.**
+
 [[phase06-i1-kto-duplicate]]
 === Phase 09 미해결 항목 · 관광공사 사진의 동시 중복 등록
 
@@ -2110,6 +2237,51 @@ I4 사전 분석에서 커밋 `b94a8ccc`의 코드로 확인했다. 모두 I4 �
 
 티켓과 결과 기록이 서버 재시작으로 사라지는 것은 이미 문서에 적힌 제약이므로 결함으로 세지 않았다.
 
+[[phase06-t1-existing-issues]]
+=== Phase 09 미해결 항목 · 여행계획의 기존 동시성 결함 5건
+
+* *상태.* **미해결. 5건 모두 격리 MySQL 실행 `3789c509a767`의 `known-risks`에서 재현했다.** 커밋 `088f936f`와 T1 적용본의 결과가 같으므로 T1 이전부터 있던 결함이며 신규 회귀가 아니다. T1에서 고치지 않았다.
+* *재현 방법.* 앞 요청이 첫 조회를 마치고 방을 잠그기 직전에 뒤 요청을 커밋까지 실행했다. 두 요청 모두 성공으로 끝났다. 순서를 고정한 재현이므로 실제 서비스에서 얼마나 자주 생기는지, 이미 생긴 데이터가 있는지는 알 수 없다.
+* *공통 원인.* MySQL의 기본 격리 수준에서는 트랜잭션의 첫 일반 조회가 읽을 시점을 정한다. 자격이나 초대를 먼저 읽고 방을 잠그므로, 그 사이에 커밋된 변경이 잠근 뒤의 일반 조회에 보이지 않는다.
+
+[cols="1,3,3,3",options="header"]
+|===
+| 우선순위 | 재현한 현상 | 근거 | 검토 범위
+
+| **권한, 우선 해결**
+| 내보내기가 커밋된 뒤에도 그 참여자가 먼저 보낸 일정 추가가 저장됐다(`removed-write`, 일정 4개에서 5개).
+| `TravelPlanService.requireActiveAccess`는 자격을 읽은 뒤 방을 잠그고 자격을 다시 보지 않는다. `removeMember`는 방을 먼저 잠그지 않는다. 내보내기 전에 시작한 요청에서만 생기며, 내보낸 뒤 새로 보낸 요청은 `access`에서 거절됐다.
+| 잠근 뒤의 자격 재확인, 내보내기와 나가기의 잠금. 같은 검사를 쓰는 일정 수정·삭제·이동·DAY 제목·대체 일정과 스스로 나가는 경우는 재현하지 않았으므로 함께 확인한다. `TravelPlanDashboardService`는 잠근 뒤 자격을 다시 읽어 이미 막고 있다.
+
+| 접근 통제
+| 초대 링크를 끈 것이 커밋된 뒤에도 그 링크로 참여했다(`join-disabled`).
+| `TravelPlanInvitationService.join`은 초대를 먼저 읽는다. 잠근 뒤의 재확인도 같은 시점을 읽고, 같은 조회는 MyBatis의 세션 캐시가 돌려준다.
+| 잠금 순서, 재확인 조회의 방식
+
+| 정합성
+| 동시에 참여해 정원 8명을 넘는 9명이 됐다(`join-capacity`).
+| 위와 같은 `join`이다. 인원도 같은 시점으로 세며 정원을 막는 DB 제약은 없다.
+| 인원 조회의 방식. 이미 정원을 넘은 방의 처리
+
+| 정합성
+| 확정 직전에 커밋된 일정 수정이 최종본에서 빠졌다(`finalize-edit`). 수정한 사람은 저장 성공을 받았다.
+| `TravelPlanFinalizeService.finalizePlan`은 자격을 읽은 뒤 방을 잠그고 일정은 일반 조회로 복사한다.
+| 잠금을 첫 조회로 옮기는 방법, 격리 수준
+
+| 정합성
+| 같은 날에 동시에 추가한 두 일정의 순서 번호가 겹쳤다(`add-order`).
+| `addTypedItem`은 잠근 뒤 일반 조회로 마지막 순서를 읽는다. 순서 번호에는 유일 키가 없다. 화면은 같은 번호를 id 순으로 그린다. `moveItemToDay`도 같은 방식이지만 재현하지 않았다.
+| 순서 조회의 방식, `READ_COMMITTED`를 쓰는 `addEmptyTypedItem`과의 통일
+|===
+
+[[phase06-t1-hidden-destination]]
+=== Phase 09 정책 검토 항목 · 비공개 여행지 정보의 복사
+
+* *상태.* **정책 미정.** 의도한 동작인지 확인하지 못했으므로 결함으로 단정하지 않는다. 위 동시성 결함과 별도로 다룬다. T1 이전부터 있던 동작이다.
+* *현상.* 관리자가 비공개로 돌린 여행지가 이미 공개 코스에 들어 있으면, 코스를 가져올 때 이름과 짧은 소개가 여행계획에 복사된다. 격리 MySQL 실행 `3789c509a767`의 `import-success`에서 확인했다.
+* *근거.* `CourseStructureMapper`와 `CourseMapper`의 여행지 조회에 `is_public` 조건이 없다. 같은 조회를 쓰는 코스 상세에도 나올 수 있지만 화면과 실제 데이터에서는 확인하지 않았다.
+* *검토 범위.* 공개 코스에 남은 비공개 여행지를 어떻게 보여 줄지 먼저 정한다. 정해지면 코스 상세, 가져오기, 이미 복사된 일정을 함께 다룬다.
+
 [[phase06-z1-home-festival-region]]
 === Z1 검토 항목 · 홈 축제의 지역 매칭 방향
 
@@ -2208,7 +2380,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/compa
 
 | S7 · 25
 | repository.TravelPlan*의 채팅·확정·삭제·초대·투표·편집 등
-| T1 전 Mapper 조건, Java 경로·문자열 및 UI 단언을 분류한다. 최종본 삭제 호출자·접근 시점·IME·실시간 순서를 기능 테스트와 대조한다.
+| link:#phase06-t1-s7[분류 완료]. Windows 줄바꿈 20건, 바뀐 소스를 따라가지 못한 문구 단언 5건이며 운영 결함으로 확인된 항목은 없다. 최종본 삭제 호출자·접근 시점·실시간 순서는 기능 테스트와 대조했고 IME는 미검증이다. 테스트 수정은 하지 않았다.
 
 | S8 · 18
 | repository에서 클래스명에 Diary가 있는 표지·노트·체험 계약
@@ -2461,7 +2633,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | 일기·표지의 회원 상태 조회를 호출자별로 전환한다. PIN·비공개 사진은 별도 경계 검사
 | DiaryPinAccessTest, DiaryPinGuardTest, DiaryApiContractTest. 소유자·타인·잠김·세션 만료·비공개 스트림·파일 복구
 
-| T1
+| link:#phase06-t1[T1]
 | C3,S7 조사
 | 높음
 | 여행계획의 코스 가져오기 읽기만 제한한다. 방 접근·확정은 내부 유지

@@ -1,6 +1,6 @@
 package com.tripbora.config.i18n;
 
-import com.tripbora.security.AccountAbuseGuard;
+import com.tripbora.identity.contract.AccountAbuseGuard;
 import com.tripbora.controller.user.SocialSignupController;
 import com.tripbora.model.PendingSocialSignup;
 import com.tripbora.model.SocialProvider;

@@ -1,6 +1,6 @@
 package com.tripbora.controller.user.api;
 
-import com.tripbora.security.TooManyAccountRequestsException;
+import com.tripbora.identity.contract.TooManyAccountRequestsException;
 import com.tripbora.service.user.AccountValidationException;
 import com.tripbora.service.user.ProfileValidationException;
 import com.tripbora.service.user.RegistrationValidationException;

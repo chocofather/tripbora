@@ -1,5 +1,6 @@
 package com.tripbora.security;
 
+import com.tripbora.identity.contract.TooManyAccountRequestsException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -8,7 +9,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static com.tripbora.security.AccountAbuseGuard.RecoveryEmailKind.PASSWORD_RESET;
+import static com.tripbora.identity.contract.AccountAbuseGuard.RecoveryEmailKind.PASSWORD_RESET;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -145,7 +146,37 @@ class InMemoryAccountAbuseGuardTest {
                 .doesNotThrowAnyException();
     }
 
+    /* ===== 정책 값 ===== */
+
+    /** 횟수와 시간은 상수가 아니라 실제 값으로 고정한다. 창이 끝나는 바로 그 시각에 다시 열린다. */
+    @Test
+    void theAgreedLimitsAndWindowsStayTheSame() {
+        for (int attempt = 0; attempt < 60; attempt++) {
+            guard.checkExistenceLookup("203.0.113.10");
+        }
+        for (int attempt = 0; attempt < 15; attempt++) {
+            guard.checkRecoveryRequest("203.0.113.10");
+        }
+        assertThat(guard.allowRecoveryEmail(PASSWORD_RESET, "member@gmail.com")).isTrue();
+        assertThat(retryAfter(() -> guard.checkExistenceLookup("203.0.113.10"))).isEqualTo(60);
+        assertThat(retryAfter(() -> guard.checkRecoveryRequest("203.0.113.10"))).isEqualTo(3600);
+
+        advance(Duration.ofSeconds(59));
+        assertThat(retryAfter(() -> guard.checkExistenceLookup("203.0.113.10"))).isEqualTo(1);
+        assertThat(guard.allowRecoveryEmail(PASSWORD_RESET, "member@gmail.com")).isFalse();
+
+        advance(Duration.ofSeconds(1));
+        guard.checkExistenceLookup("203.0.113.10");
+        assertThat(guard.allowRecoveryEmail(PASSWORD_RESET, "member@gmail.com")).isTrue();
+        assertThat(retryAfter(() -> guard.checkRecoveryRequest("203.0.113.10"))).isEqualTo(3540);
+    }
+
     /* ===== 도우미 ===== */
+
+    private long retryAfter(Runnable request) {
+        return org.assertj.core.api.Assertions.catchThrowableOfType(
+                TooManyAccountRequestsException.class, request::run).getRetryAfterSeconds();
+    }
 
     private void fillLookupLimit(String ipAddress) {
         for (int attempt = 0; attempt < InMemoryAccountAbuseGuard.EXISTENCE_LOOKUP_LIMIT;

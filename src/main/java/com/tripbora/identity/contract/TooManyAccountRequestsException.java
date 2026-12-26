@@ -1,4 +1,4 @@
-package com.tripbora.security;
+package com.tripbora.identity.contract;
 
 /**
  * 회원 관련 공개 endpoint 의 요청 한도를 넘었을 때 나는 예외.

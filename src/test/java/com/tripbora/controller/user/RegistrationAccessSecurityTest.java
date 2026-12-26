@@ -1,6 +1,6 @@
 package com.tripbora.controller.user;
 
-import com.tripbora.security.AccountAbuseGuard;
+import com.tripbora.identity.contract.AccountAbuseGuard;
 import com.tripbora.config.CustomLoginSuccessHandler;
 import com.tripbora.config.CustomLogoutSuccessHandler;
 import com.tripbora.config.SecurityConfig;

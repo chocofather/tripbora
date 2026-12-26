@@ -1,9 +1,9 @@
 package com.tripbora.controller.user;
 
 import com.tripbora.dto.RegistrationForm;
-import com.tripbora.security.AccountAbuseGuard;
+import com.tripbora.identity.contract.AccountAbuseGuard;
+import com.tripbora.identity.contract.TooManyAccountRequestsException;
 import com.tripbora.security.ClientIpResolver;
-import com.tripbora.security.TooManyAccountRequestsException;
 import com.tripbora.service.policy.SignupPolicyService;
 import com.tripbora.service.user.EmailPolicy;
 import com.tripbora.service.user.PasswordPolicy;

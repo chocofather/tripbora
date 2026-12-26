@@ -1,9 +1,9 @@
 package com.tripbora.controller.user;
 
 import com.tripbora.config.i18n.SupportedLanguage;
-import com.tripbora.security.AccountAbuseGuard;
+import com.tripbora.identity.contract.AccountAbuseGuard;
+import com.tripbora.identity.contract.TooManyAccountRequestsException;
 import com.tripbora.security.ClientIpResolver;
-import com.tripbora.security.TooManyAccountRequestsException;
 import com.tripbora.service.user.UserService;
 import com.tripbora.service.user.NicknamePolicy;
 import com.tripbora.service.user.NicknameVocabulary;

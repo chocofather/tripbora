@@ -18,7 +18,7 @@ import java.util.LinkedHashMap;
  *
  * <p>서버를 다시 띄우면 상태가 사라진다. 단일 인스턴스 단계에서는 그것을 허용한다.
  * 여러 대로 늘릴 때는 이 클래스를 공유 저장소(Redis 등) 구현으로 바꾸면 되고,
- * 부르는 쪽은 {@link AccountAbuseGuard} 하나만 보므로 함께 고칠 자리가 없다.
+ * 부르는 쪽은 {@link com.tripbora.identity.contract.AccountAbuseGuard} 하나만 보므로 함께 고칠 자리가 없다.
  */
 public class FixedWindowRateLimiter {
 

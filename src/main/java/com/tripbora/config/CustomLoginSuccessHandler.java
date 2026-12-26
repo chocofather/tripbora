@@ -1,6 +1,7 @@
 package com.tripbora.config;
 
 import com.tripbora.controller.user.EmailVerificationController;
+import com.tripbora.identity.contract.LoginCompletion;
 import com.tripbora.model.User;
 import com.tripbora.model.UserStatus;
 import com.tripbora.security.CustomUserDetails;
@@ -19,7 +20,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -34,7 +34,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 
 @Component
-public class CustomLoginSuccessHandler implements AuthenticationSuccessHandler {
+public class CustomLoginSuccessHandler implements LoginCompletion {
 
     /** 소셜 연결 결과 안내가 렌더링되는 화면. 마이페이지 계정 및 보안과 같은 자리를 쓴다. */
     static final String SOCIAL_LINK_RESULT_PATH = "/mypage/account";

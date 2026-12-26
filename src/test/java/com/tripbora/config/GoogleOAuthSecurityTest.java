@@ -1,6 +1,6 @@
 package com.tripbora.config;
 
-import com.tripbora.security.AccountAbuseGuard;
+import com.tripbora.identity.contract.AccountAbuseGuard;
 import com.tripbora.controller.user.LoginController;
 import com.tripbora.controller.user.SocialLinkController;
 import com.tripbora.controller.user.SocialSignupController;

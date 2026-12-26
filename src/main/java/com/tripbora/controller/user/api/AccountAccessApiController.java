@@ -2,8 +2,8 @@ package com.tripbora.controller.user.api;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.RegistrationForm;
+import com.tripbora.identity.contract.AccountAbuseGuard;
 import com.tripbora.model.PolicyType;
-import com.tripbora.security.AccountAbuseGuard;
 import com.tripbora.security.ClientIpResolver;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.policy.SignupPolicyService;

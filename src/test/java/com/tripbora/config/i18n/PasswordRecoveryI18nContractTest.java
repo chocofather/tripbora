@@ -1,6 +1,6 @@
 package com.tripbora.config.i18n;
 
-import com.tripbora.security.AccountAbuseGuard;
+import com.tripbora.identity.contract.AccountAbuseGuard;
 import com.tripbora.controller.user.UserController;
 import com.tripbora.model.User;
 import com.tripbora.service.user.PasswordPolicy;

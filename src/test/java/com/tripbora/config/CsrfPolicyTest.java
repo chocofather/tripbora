@@ -1,6 +1,6 @@
 package com.tripbora.config;
 
-import com.tripbora.security.AccountAbuseGuard;
+import com.tripbora.identity.contract.AccountAbuseGuard;
 import com.tripbora.controller.user.UserController;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.policy.SignupPolicyFixtures;

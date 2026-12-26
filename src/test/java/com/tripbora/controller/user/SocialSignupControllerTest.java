@@ -1,6 +1,6 @@
 package com.tripbora.controller.user;
 
-import com.tripbora.security.AccountAbuseGuard;
+import com.tripbora.identity.contract.AccountAbuseGuard;
 import com.tripbora.dto.SocialSignupForm;
 import com.tripbora.service.policy.SignupPolicyFixtures;
 import com.tripbora.service.policy.SignupPolicyService;

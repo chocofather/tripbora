@@ -1,8 +1,8 @@
 package com.tripbora.controller.user;
 
-import com.tripbora.security.AccountAbuseGuard;
+import com.tripbora.identity.contract.AccountAbuseGuard;
+import com.tripbora.identity.contract.TooManyAccountRequestsException;
 import com.tripbora.security.ClientIpResolver;
-import com.tripbora.security.TooManyAccountRequestsException;
 import com.tripbora.service.user.EmailVerificationService;
 import com.tripbora.service.user.EmailCorrectionService;
 import com.tripbora.service.user.EmailVerificationService.ResendOutcome;

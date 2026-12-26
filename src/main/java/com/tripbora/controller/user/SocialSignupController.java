@@ -1,13 +1,13 @@
 package com.tripbora.controller.user;
 
 import com.tripbora.dto.SocialSignupForm;
+import com.tripbora.identity.contract.AccountAbuseGuard;
+import com.tripbora.identity.contract.TooManyAccountRequestsException;
 import com.tripbora.model.PendingSocialLoginLink;
 import com.tripbora.model.PendingSocialSignup;
 import com.tripbora.model.SocialProvider;
-import com.tripbora.security.AccountAbuseGuard;
 import com.tripbora.security.ClientIpResolver;
 import com.tripbora.security.CustomUserDetails;
-import com.tripbora.security.TooManyAccountRequestsException;
 import com.tripbora.service.policy.SignupPolicyService;
 import com.tripbora.service.user.SocialSignupAuthenticationException;
 import com.tripbora.service.user.SocialSignupAuthenticationService;

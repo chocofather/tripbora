@@ -1,6 +1,6 @@
 package com.tripbora.service.user;
 
-import com.tripbora.config.CustomLoginSuccessHandler;
+import com.tripbora.identity.contract.LoginCompletion;
 import com.tripbora.model.PendingSocialLink;
 import com.tripbora.model.PendingSocialSignup;
 import com.tripbora.model.User;
@@ -28,7 +28,7 @@ import java.util.Set;
 public class SocialSignupAuthenticationService {
 
     private final UserMapper userMapper;
-    private final CustomLoginSuccessHandler customLoginSuccessHandler;
+    private final LoginCompletion customLoginSuccessHandler;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy =
             new ChangeSessionIdAuthenticationStrategy();
     private final SecurityContextRepository securityContextRepository =
@@ -44,7 +44,7 @@ public class SocialSignupAuthenticationService {
      * 소셜 계정을 기존 회원에게 연결한 직후의 로그인.
      *
      * <p>제재 중인 계정도 기존 로그인 정책에서는 인증까지 허용하므로 같은 기준을 쓴다.
-     * 격리 화면으로 보내는 일은 {@link CustomLoginSuccessHandler} 가 그대로 맡는다.
+     * 격리 화면으로 보내는 일은 {@link LoginCompletion} 이 그대로 맡는다.
      */
     public void authenticateExistingMember(Long userId,
                                            HttpServletRequest request,

@@ -1,7 +1,13 @@
+// 재검증 번들은 build/phase06-p5-z1에 만든다. 2026-12-25 실행의 번들과 결과가 있는 build/phase06-p5는 기준 소스만 읽는다.
 gradle.beforeProject { project ->
     if (project == project.rootProject) {
         def stage = project.hasProperty('p5Baseline') ? 'baseline' : 'candidate'
-        project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/phase06-p5/bundles/${stage}"))
+        // 실행 이력을 공유하면 Gradle이 출력 폴더가 바뀔 때 직전 폴더의 컴파일 결과를 지운다.
+        def cache = project.file("build/phase06-p5-z1/cache-${stage}")
+        if (gradle.startParameter.projectCacheDir?.canonicalFile != cache.canonicalFile) {
+            throw new GradleException("기존 빌드 출력을 보존하려면 --project-cache-dir build/phase06-p5-z1/cache-${stage} 를 지정해야 합니다.")
+        }
+        project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/phase06-p5-z1/bundles/${stage}"))
     }
 }
 

@@ -427,12 +427,13 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] I4-2에서 JSON 보강의 커밋 결과 안내를 고쳤다. 커밋을 보내기 전의 실패와 확인된 롤백은 `FAILED`, 커밋 결과가 불명확한 경우만 `UNKNOWN`이다. JSON 형식, HTTP 계약, 티켓, 병합 규칙과 화면은 그대로다. 전체 Java 9,553건에서 I4-2로 인한 신규 회귀는 0건이고, 모듈 경계 예외는 163건 그대로다. [I4-2 결과](phase06-plan.adoc#phase06-i4-2)
 - [x] I4 최종 완료. 격리 MySQL 실행 `6588098ea549`에서 변경 전후 12개 시나리오의 최종 데이터, SQL 호출 순서, 쓰기 행 수, 트랜잭션 결과가 일치했다. 관리자 안내는 연결 유실 3건에서만 승인된 대로 달라졌다. 저장 도중, 커밋 직전, 커밋 후 응답 전에 실제 연결을 끊어 안내와 저장된 데이터를 대조했다. 전체 롤백과 재시도, 충돌, 티켓의 1회 사용도 확인했다. `I4_COMPARE MATCH 12`, `I4_VERDICT PASS`, `I4_CLEANUP containers=0 networks=0`을 대조했다. 관리자 브라우저와 실제 데이터는 검증하지 않았다. [I4 통합 검증 결과](phase06-plan.adoc#phase06-i4-result)
 - [x] T1 완료. 코스를 여행계획으로 가져오는 Controller와 토큰 클래스를 여행계획 패키지로 옮기고, 코스 조회를 `CoursePlanTemplates` 계약으로 좁혔다. URL, 응답, 세션과 토큰 정책, 권한, STOMP 동작은 그대로다. 전체 Java 9,558건에서 신규 회귀는 0건이고, 모듈 경계 예외는 163건에서 157건으로 줄었다. S7 기존 실패 25건은 줄바꿈 20건과 오래된 문구 단언 5건으로 분류했다. 격리 MySQL 실행 `3789c509a767`에서 변경 전후 10개 시나리오의 응답, 데이터, SQL, 트랜잭션, 메시지가 일치했다. `T1_COMPARE MATCH 10`, `T1_VERDICT PASS`, `T1_CLEANUP containers=0 networks=0`을 대조했다. 이 실행에서 재현된 기존 동시성 결함 5건은 Phase 09에서 다룬다. IME, 로그인한 브라우저, 실제 WebSocket 구독, 실제 데이터는 검증하지 않았다. [T1 결과](phase06-plan.adoc#phase06-t1-result)
+- [x] Z1-0에서 테스트의 로그 순서 의존성을 없애고, 소스 없는 클래스의 탐지를 추가하고, P5 번들과 결과의 출력 폴더를 분리했다. 운영 코드는 바꾸지 않았다. 전체 Java 9,562건에서 신규 회귀는 0건이고 실패 133건과 건너뜀 3건은 원장과 일치한다. MySQL은 실행하지 않았다. [Z1-0 결과](phase06-plan.adoc#phase06-z1-0)
 - [ ] 관광공사 사진의 제목·촬영자로 화면이 보낸 값을 그대로 쓰는 문제는 별도 후속 과제로 둔다. 동시 중복 등록은 Phase 09에서 다룬다. [I1-1 결과](phase06-plan.adoc#phase06-i1-1)
-- [ ] 검증 번들 빌드로 Gradle 출력 경로가 바뀐 뒤 `build/classes`에 옛 클래스가 남아 경계 검사가 거짓으로 실패하는 문제를 Z1에서 검토한다. [현상과 검토 범위](phase06-plan.adoc#phase06-z1-stale-classes)
+- [ ] 검증 번들 빌드로 Gradle 출력 경로가 바뀐 뒤 `build/classes`에 옛 클래스가 남아 경계 검사가 거짓으로 실패하는 문제를 해소한다. Z1-0에서 탐지를 추가했으나 자동으로 지우지 않으며, 확인된 6개 파일은 남아 있다. 소스 파일 안의 중첩 클래스만 지운 경우는 찾지 못한다. [현상과 탐지의 한계](phase06-plan.adoc#phase06-z1-stale-classes)
 - [ ] `operations → translation` 순환 행의 근본 원인인 `shared → web` 참조를 Z1에서 검토한다. [원인과 해소 방안](phase06-plan.adoc#phase06-x4-boundary)
 - [ ] `HomeFestivalRegionService`가 관광공사 지역 매칭을 직접 참조해 `travelinfo`와 `ingestion`의 순환이 남는 문제를 Z1에서 검토한다. I3 범위에서 제외했다. [근거와 검토 범위](phase06-plan.adoc#phase06-z1-home-festival-region)
-- [ ] 다른 테스트가 바꾼 로그 수준이 남아 축제 등록의 로그 테스트가 실행 순서에 따라 실패하는 문제를 Z1에서 검토한다. [원인과 검토 범위](phase06-plan.adoc#phase06-z1-log-level-order)
-- [ ] I3-2에서 고친 P5 검증 도구를 Z1에서 격리 MySQL로 다시 검증한다. 지금은 오프라인 조립 검사만 통과했다. [변경과 재검증 범위](phase06-plan.adoc#phase06-z1-p5-runner)
+- [x] 다른 테스트가 바꾼 로그 수준이 남아 축제 등록의 로그 테스트가 실행 순서에 따라 실패하는 문제를 Z1-0에서 해소했다. 앞뒤 순서를 바꿔 실행해도 결과가 같다. [원인과 해소](phase06-plan.adoc#phase06-z1-log-level-order)
+- [ ] I3-2에서 고친 P5 검증 도구를 Z1에서 격리 MySQL로 다시 검증한다. 지금은 오프라인 조립 검사만 통과했다. 새 번들과 결과는 `build/phase06-p5-z1`에 두고 기존 기록은 보존한다. [재검증 범위와 실행 명령](phase06-plan.adoc#phase06-z1-p5-runner)
 - [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
 - [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
 - [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인

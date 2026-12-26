@@ -3,7 +3,9 @@ package com.tripbora.config.i18n;
 import com.tripbora.config.GlobalRequestControllerAdvice;
 import com.tripbora.dto.DestinationDto;
 import com.tripbora.model.CountryCategory;
+import com.tripbora.testsupport.RestoreLogLevels;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
@@ -32,6 +34,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
+@ExtendWith(RestoreLogLevels.class)
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         classes = LocaleStreamingRuntimeRegressionTest.TestApplication.class,

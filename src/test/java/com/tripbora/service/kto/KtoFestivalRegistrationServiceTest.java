@@ -224,10 +224,14 @@ class KtoFestivalRegistrationServiceTest {
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
         logger.addAppender(appender);
+        // 같은 JVM의 다른 테스트가 남긴 로그 수준과 관계없이 INFO 기록을 확인한다.
+        Level previousLevel = logger.getLevel();
+        logger.setLevel(Level.INFO);
 
         try {
             service.create(form, 7L);
         } finally {
+            logger.setLevel(previousLevel);
             logger.detachAppender(appender);
         }
 

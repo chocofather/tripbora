@@ -8,6 +8,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $Phase = $Phase.ToUpperInvariant()
 $phaseFolder = "build/phase06-$($Phase.ToLowerInvariant())"
+# P5 재검증은 2026-12-25 실행의 번들과 결과를 보존하기 위해 별도 폴더를 쓴다.
+if ($Phase -eq 'P5') { $phaseFolder = 'build/phase06-p5-z1' }
 $runLabel = "tripbora.$($Phase.ToLowerInvariant()).run"
 $runnerClass = "${Phase}Verification"
 $passwordVariable = "${Phase}_TEST_PASSWORD"

@@ -1,9 +1,10 @@
 package com.tripbora.service.kto;
 
 import com.tripbora.dto.kto.KtoTourAreaCandidateResponse;
-import com.tripbora.dto.kto.KtoTourRegionMatchResponse;
 import com.tripbora.dto.kto.KtoTourSearchItemResponse;
 import com.tripbora.dto.kto.KtoTourSearchResponse;
+import com.tripbora.service.category.KoreanRegionMatch;
+import com.tripbora.service.category.KoreanRegionMatchService;
 import com.tripbora.service.destination.DestinationDuplicateCheck;
 import com.tripbora.service.destination.DestinationDuplicateQuery;
 import com.tripbora.service.destination.DestinationDuplicateService;
@@ -30,7 +31,7 @@ public class KtoTourDuplicateMarker {
     private static final int REGION_ADDRESS_TOKENS = 4;
 
     private final DestinationDuplicateService duplicateService;
-    private final KtoTourRegionMatchService regionMatchService;
+    private final KoreanRegionMatchService regionMatchService;
 
     public List<KtoTourAreaCandidateResponse> markAreaCandidates(List<KtoTourAreaCandidateResponse> candidates) {
         if (candidates == null || candidates.isEmpty()) {
@@ -101,7 +102,7 @@ public class KtoTourDuplicateMarker {
             if (byAddressPrefix.containsKey(prefix)) {
                 return byAddressPrefix.get(prefix);
             }
-            KtoTourRegionMatchResponse match = regionMatchService.match(prefix);
+            KoreanRegionMatch match = regionMatchService.match(prefix);
             Long regionId = match != null && match.matched() ? match.deepestRegionId() : null;
             byAddressPrefix.put(prefix, regionId);
             return regionId;

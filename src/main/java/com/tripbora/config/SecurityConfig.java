@@ -16,11 +16,13 @@ import com.tripbora.security.TravelPlanApiSecurity;
 import com.tripbora.security.CommunityApiSecurity;
 import com.tripbora.security.DiaryApiSecurity;
 import com.tripbora.security.AccountApiSecurity;
+import com.tripbora.security.ApiRejectionRoutes;
 import com.tripbora.security.RestrictedAccountFilter;
 import com.tripbora.security.LoginThrottle;
 import com.tripbora.security.LoginThrottleFilter;
 import com.tripbora.security.MissingEmailAccountFilter;
 import com.tripbora.security.WithdrawalPendingAccountFilter;
+import com.tripbora.service.file.PublicImagePaths;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -156,12 +158,12 @@ public class SecurityConfig {
                         /*
                           공개 업로드 이미지. 예전에는 /uploads/** 를 통째로 열어 두어 개인 다이어리
                           사진까지 주소만 알면 열렸다. 이제 공개해도 되는 폴더만 연다.
-                          목록은 정적 매핑(WebConfig)과 한 벌이어야 해서 그쪽 상수를 그대로 쓴다.
+                          목록은 정적 매핑(WebConfig)과 한 벌이어야 해서 같은 상수(PublicImagePaths)를 쓴다.
                           개인 사진은 여기에 없고 /diaries/** 의 통제된 endpoint 로만 나간다.
                         */
                         .requestMatchers(publicUploadPatterns()).permitAll()
                         // 메인 여행지 카드 썸네일. 공개 여행지 사진(destinations)을 줄인 것뿐이다.
-                        .requestMatchers(HttpMethod.GET, WebConfig.PUBLIC_DESTINATION_THUMBNAIL_PREFIX + "**").permitAll()
+                        .requestMatchers(HttpMethod.GET, PublicImagePaths.DESTINATION_THUMBNAIL_PREFIX + "**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/review-photo-terms").permitAll()
 
                         /* === 비회원도 접근 가능한 공개 영역 === */
@@ -339,7 +341,7 @@ public class SecurityConfig {
                 .exceptionHandling(exception -> exception
                         .accessDeniedHandler(accessDeniedHandler())
                         .authenticationEntryPoint((request, response, authException) -> {
-                            if (CourseMemberApiSecurity.respondIfMatched(request, response,
+                            if (ApiRejectionRoutes.respondIfMatched(request, response,
                                     CourseMemberApiSecurity.Rejection.UNAUTHENTICATED)) {
                                 return;
                             }
@@ -404,11 +406,11 @@ public class SecurityConfig {
     /**
      * 공개해도 되는 업로드 폴더의 요청 패턴.
      *
-     * <p>정적 매핑({@link WebConfig#PUBLIC_UPLOAD_DIRECTORIES})과 같은 목록을 써서
+     * <p>정적 매핑({@link WebConfig})과 같은 목록({@link PublicImagePaths#UPLOAD_DIRECTORIES})을 써서
      * 한쪽만 늘어나 매핑은 없는데 접근만 열리는 일이 생기지 않게 한다.
      */
     private static String[] publicUploadPatterns() {
-        return WebConfig.PUBLIC_UPLOAD_DIRECTORIES.stream()
+        return PublicImagePaths.UPLOAD_DIRECTORIES.stream()
                 .map(directory -> "/uploads/" + directory + "/**")
                 .toArray(String[]::new);
     }

@@ -2,9 +2,9 @@ package com.tripbora.service.travelinfo;
 
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.HomeFestivalDto;
-import com.tripbora.dto.kto.KtoTourRegionMatchResponse.RegionPathItem;
+import com.tripbora.service.category.KoreanRegionMatch.RegionPathItem;
+import com.tripbora.service.category.KoreanRegionMatchService;
 import com.tripbora.service.category.ReferenceNameLocalizationService;
-import com.tripbora.service.kto.KtoTourRegionMatchService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class HomeFestivalRegionService {
-    private final KtoTourRegionMatchService regionMatchService;
+    private final KoreanRegionMatchService regionMatchService;
     private final ReferenceNameLocalizationService nameLocalizationService;
 
     public Map<Long, String> resolveLocations(List<HomeFestivalDto> festivals, SupportedLanguage language) {

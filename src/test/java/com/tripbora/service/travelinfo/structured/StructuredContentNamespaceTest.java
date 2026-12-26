@@ -1,6 +1,7 @@
 package com.tripbora.service.travelinfo.structured;
 
 import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.file.StructuredImagePolicy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

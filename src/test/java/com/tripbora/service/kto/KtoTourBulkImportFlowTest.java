@@ -14,6 +14,7 @@ import com.tripbora.model.DestinationImage;
 import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
 import com.tripbora.repository.destination.DestinationViewDailyMapper;
 import com.tripbora.service.category.CountryCategoryService;
+import com.tripbora.service.category.KoreanRegionMatchService;
 import com.tripbora.service.destination.DestinationDuplicateService;
 import com.tripbora.service.destination.DestinationSavePersistenceService;
 import com.tripbora.service.destination.DestinationViewClock;
@@ -115,7 +116,7 @@ class KtoTourBulkImportFlowTest {
                 () -> LocalPhotoDownloads.commons(uploads, local, uri -> log.add("GET " + uri.getPath())));
         context.registerBean(KtoTourService.class,
                 () -> new KtoTourService(RestClient.builder(), new ObjectMapper(), "sample-key", local + "/KorService2"));
-        for (Class<?> type : List.of(KtoTourAreaCandidateCache.class, KtoTourRegionMatchService.class,
+        for (Class<?> type : List.of(KtoTourAreaCandidateCache.class, KoreanRegionMatchService.class,
                 KtoTourDetailLookupService.class, KtoTourDestinationFormMapper.class, KtoTourImageImportService.class,
                 KtoPhotoImportService.class, KtoTourDuplicateMarker.class, KtoTourBulkImportService.class)) {
             context.registerBean(type);

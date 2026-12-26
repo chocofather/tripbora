@@ -1,8 +1,6 @@
-package com.tripbora.service.kto;
+package com.tripbora.service.category;
 
-import com.tripbora.dto.kto.KtoTourRegionMatchResponse;
 import com.tripbora.model.CountryCategory;
-import com.tripbora.service.category.CountryCategoryService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -14,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class KtoTourRegionMatchServiceTest {
+class KoreanRegionMatchServiceTest {
 
     @Mock
     private CountryCategoryService countryCategoryService;
@@ -26,12 +24,12 @@ class KtoTourRegionMatchServiceTest {
         CountryCategory jongno = region(815L, "종로구", 410L, 4);
         stubTree(korea, List.of(seoul), List.of(jongno), List.of());
 
-        KtoTourRegionMatchResponse result = service().match("서울특별시 종로구 율곡로 99");
+        KoreanRegionMatch result = service().match("서울특별시 종로구 율곡로 99");
 
         assertThat(result.matched()).isTrue();
-        assertThat(result.path()).extracting(KtoTourRegionMatchResponse.RegionPathItem::id)
+        assertThat(result.path()).extracting(KoreanRegionMatch.RegionPathItem::id)
                 .containsExactly(900L, 410L, 815L);
-        assertThat(result.path()).extracting(KtoTourRegionMatchResponse.RegionPathItem::regionName)
+        assertThat(result.path()).extracting(KoreanRegionMatch.RegionPathItem::regionName)
                 .containsExactly("대한민국", "서울", "종로구");
         assertThat(result.deepestRegionId()).isEqualTo(815L);
     }
@@ -49,10 +47,10 @@ class KtoTourRegionMatchServiceTest {
         when(countryCategoryService.getRegionsByParentId(suwon.getId())).thenReturn(List.of(paldal));
         when(countryCategoryService.getRegionsByParentId(paldal.getId())).thenReturn(List.of());
 
-        KtoTourRegionMatchResponse result = service().match("경기도 수원시 팔달구 정조로 825");
+        KoreanRegionMatch result = service().match("경기도 수원시 팔달구 정조로 825");
 
         assertThat(result.matched()).isTrue();
-        assertThat(result.path()).extracting(KtoTourRegionMatchResponse.RegionPathItem::id)
+        assertThat(result.path()).extracting(KoreanRegionMatch.RegionPathItem::id)
                 .containsExactly(100L, 220L, 330L, 440L);
         assertThat(result.deepestRegionId()).isEqualTo(440L);
     }
@@ -64,10 +62,10 @@ class KtoTourRegionMatchServiceTest {
         CountryCategory haeundae = region(3L, "해운대구", 2L, 4);
         stubTree(korea, List.of(busan), List.of(haeundae), List.of());
 
-        KtoTourRegionMatchResponse result = service().match("부산광역시 해운대구 해운대해변로 264");
+        KoreanRegionMatch result = service().match("부산광역시 해운대구 해운대해변로 264");
 
         assertThat(result.matched()).isTrue();
-        assertThat(result.path()).extracting(KtoTourRegionMatchResponse.RegionPathItem::regionName)
+        assertThat(result.path()).extracting(KoreanRegionMatch.RegionPathItem::regionName)
                 .containsExactly("대한민국", "부산", "해운대구");
     }
 
@@ -81,9 +79,9 @@ class KtoTourRegionMatchServiceTest {
         when(countryCategoryService.getRegionsByParentId(korea.getId()))
                 .thenReturn(List.of(seoulA, seoulB));
 
-        KtoTourRegionMatchResponse ambiguous = service().match("서울특별시 종로구 율곡로 99");
-        KtoTourRegionMatchResponse missing = service().match("존재하지않는도시 어딘가로 1");
-        KtoTourRegionMatchResponse blank = service().match("   ");
+        KoreanRegionMatch ambiguous = service().match("서울특별시 종로구 율곡로 99");
+        KoreanRegionMatch missing = service().match("존재하지않는도시 어딘가로 1");
+        KoreanRegionMatch blank = service().match("   ");
 
         assertThat(ambiguous.matched()).isFalse();
         assertThat(ambiguous.path()).isEmpty();
@@ -102,14 +100,14 @@ class KtoTourRegionMatchServiceTest {
         when(countryCategoryService.getRegionsByParentId(korea.getId())).thenReturn(List.of(seoul));
         when(countryCategoryService.getRegionsByParentId(seoul.getId())).thenReturn(List.of(jongno));
 
-        KtoTourRegionMatchResponse result = service().match("서울특별시 중구 세종대로 110");
+        KoreanRegionMatch result = service().match("서울특별시 중구 세종대로 110");
 
         assertThat(result.matched()).isFalse();
         assertThat(result.path()).isEmpty();
     }
 
-    private KtoTourRegionMatchService service() {
-        return new KtoTourRegionMatchService(countryCategoryService);
+    private KoreanRegionMatchService service() {
+        return new KoreanRegionMatchService(countryCategoryService);
     }
 
     private void stubTree(CountryCategory root,

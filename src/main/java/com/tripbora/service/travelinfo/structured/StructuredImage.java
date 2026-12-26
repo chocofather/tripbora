@@ -1,5 +1,7 @@
 package com.tripbora.service.travelinfo.structured;
 
+import com.tripbora.service.file.StructuredImagePolicy;
+
 import java.util.List;
 
 /**

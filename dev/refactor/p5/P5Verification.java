@@ -11,7 +11,6 @@ import com.tripbora.service.travelinfo.FestivalAdminService;
 import com.tripbora.service.travelinfo.FestivalDetailService;
 import com.tripbora.service.travelinfo.TravelInfoService;
 import com.tripbora.service.travelinfo.structured.StructuredContentService;
-import com.tripbora.service.travelinfo.structured.StructuredImagePolicy;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.executor.Executor;
 import org.apache.ibatis.mapping.MappedStatement;
@@ -220,7 +219,7 @@ public class P5Verification {
                     && runner.build(KtoFestivalImageDownloadService.class).deleteDownloadedFestivalImage(festival)
                     && runner.files().isEmpty(), "Managed file cannot be deleted");
             var structured = runner.build(StructuredContentService.class);
-            require(structured.collectImageUrls(structured.readStored(document(content), StructuredImagePolicy.TRAVEL_INFO))
+            require(structured.collectImageUrls(structured.readStored(document(content)))
                     .equals(Set.of(content)), "Structured fixture is not readable");
             for (Scenario scenario : runner.scenarios())
                 System.out.printf("P5_SCENARIO %s requests=%d %s%n", scenario.name, scenario.requests, scenario.result);

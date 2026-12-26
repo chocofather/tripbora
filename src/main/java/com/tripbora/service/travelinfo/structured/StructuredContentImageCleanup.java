@@ -1,5 +1,6 @@
 package com.tripbora.service.travelinfo.structured;
 
+import com.tripbora.service.file.StructuredImagePolicy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;

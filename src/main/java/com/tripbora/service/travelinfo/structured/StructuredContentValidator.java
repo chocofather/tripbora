@@ -1,5 +1,6 @@
 package com.tripbora.service.travelinfo.structured;
 
+import com.tripbora.service.file.StructuredImagePolicy;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;

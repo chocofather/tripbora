@@ -1,8 +1,12 @@
-package com.tripbora.service.travelinfo.structured;
+package com.tripbora.service.file;
 
 import java.util.regex.Pattern;
 
-/** 서버의 도메인 설정. 요청 JSON에는 포함하지 않으며 검증과 파일 관리가 같은 namespace를 사용한다. */
+/**
+ * 본문 이미지를 두는 폴더와 서버가 만드는 파일 이름의 규칙. 저장·삭제와 본문 검증이 같은 규칙을 쓴다.
+ *
+ * <p>서버의 설정이며 요청 JSON에는 포함하지 않는다.
+ */
 public record StructuredImagePolicy(String urlPrefix) {
     public static final StructuredImagePolicy TRAVEL_INFO =
             new StructuredImagePolicy("/uploads/travel-info/content/");

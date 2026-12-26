@@ -61,7 +61,9 @@ class ModuleBoundaryTest {
             "config.i18n.SupportedLanguage", "security.CustomUserDetails", "security.ClientIpResolver",
             "security.CourseMemberApiSecurity", "web.ApiProblem", "web.ApiRequest",
             "web.PublicContentResponse", "web.StrictApiJson",
-            "seo.SeoModel", "seo.SeoStructuredData", "seo.SeoTextUtils", "service.post.PostContentSanitizer");
+            "seo.SeoModel", "seo.SeoStructuredData", "seo.SeoTextUtils", "service.post.PostContentSanitizer",
+            // 위 타입의 계산만 돕는다. 업무나 웹 설정을 알지 못한다.
+            "security.IpAddresses", "security.TrustedProxies", "seo.SeoSiteUrl");
     private static final Set<String> ENTRY_POINTS = Set.of("web", "destination-read-web", "operations", "backfill");
 
     @Test

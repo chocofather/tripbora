@@ -110,7 +110,7 @@ public class RestrictedAccountFilter extends OncePerRequestFilter {
 
     private void blockRequest(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
-        if (CourseMemberApiSecurity.respondIfMatched(request, response,
+        if (ApiRejectionRoutes.respondIfMatched(request, response,
                 CourseMemberApiSecurity.Rejection.ACCOUNT_RESTRICTED)) {
             return;
         }

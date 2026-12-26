@@ -1,8 +1,6 @@
-package com.tripbora.service.kto;
+package com.tripbora.service.category;
 
-import com.tripbora.dto.kto.KtoTourRegionMatchResponse;
 import com.tripbora.model.CountryCategory;
-import com.tripbora.service.category.CountryCategoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -11,9 +9,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 국내 주소를 지역 데이터의 한 경로로 바꾼다. 이름이 정확히 하나로 정해지지 않으면 매칭하지 않는다.
+ *
+ * <p>지역 트리만 보고 정하므로 기준 데이터가 소유한다. 관광공사 가져오기와 홈 축제 표시가 함께 쓴다.
+ */
 @Service
 @RequiredArgsConstructor
-public class KtoTourRegionMatchService {
+public class KoreanRegionMatchService {
 
     private static final Map<String, String> PROVINCE_ALIASES = Map.ofEntries(
             Map.entry("서울특별시", "서울"),
@@ -46,32 +49,32 @@ public class KtoTourRegionMatchService {
         return name == null ? null : PROVINCE_ALIASES.getOrDefault(name, name);
     }
 
-    public KtoTourRegionMatchResponse match(String address) {
+    public KoreanRegionMatch match(String address) {
         List<String> tokens = addressTokens(address);
         if (tokens.isEmpty()) {
-            return KtoTourRegionMatchResponse.unmatched();
+            return KoreanRegionMatch.unmatched();
         }
 
         Long koreaRootId = countryCategoryService.getKoreaRootId();
         if (koreaRootId == null) {
-            return KtoTourRegionMatchResponse.unmatched();
+            return KoreanRegionMatch.unmatched();
         }
         CountryCategory current = countryCategoryService.getById(koreaRootId);
         if (current == null) {
-            return KtoTourRegionMatchResponse.unmatched();
+            return KoreanRegionMatch.unmatched();
         }
 
-        List<KtoTourRegionMatchResponse.RegionPathItem> path = new ArrayList<>();
+        List<KoreanRegionMatch.RegionPathItem> path = new ArrayList<>();
         path.add(pathItem(current));
 
         int tokenIndex = 0;
         while (true) {
             List<CountryCategory> children = safeChildren(current.getId());
             if (children.isEmpty()) {
-                return KtoTourRegionMatchResponse.matched(path);
+                return KoreanRegionMatch.matched(path);
             }
             if (tokenIndex >= tokens.size()) {
-                return KtoTourRegionMatchResponse.unmatched();
+                return KoreanRegionMatch.unmatched();
             }
 
             String addressRegionName = tokenIndex == 0
@@ -81,7 +84,7 @@ public class KtoTourRegionMatchService {
                     .filter(child -> addressRegionName.equals(normalize(child.getRegionName())))
                     .toList();
             if (matches.size() != 1) {
-                return KtoTourRegionMatchResponse.unmatched();
+                return KoreanRegionMatch.unmatched();
             }
 
             current = matches.get(0);
@@ -105,8 +108,8 @@ public class KtoTourRegionMatchService {
         return children == null ? List.of() : children;
     }
 
-    private KtoTourRegionMatchResponse.RegionPathItem pathItem(CountryCategory region) {
-        return new KtoTourRegionMatchResponse.RegionPathItem(region.getId(), region.getRegionName());
+    private KoreanRegionMatch.RegionPathItem pathItem(CountryCategory region) {
+        return new KoreanRegionMatch.RegionPathItem(region.getId(), region.getRegionName());
     }
 
     private String normalize(String value) {

@@ -3,6 +3,7 @@ package com.tripbora.config;
 import com.tripbora.controller.diary.DiaryPrivatePhotoController;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.service.diary.DiaryPrivatePhotoService;
+import com.tripbora.service.file.PublicImagePaths;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -53,13 +54,13 @@ class UploadPathExposureTest {
     /** 개인 사진 폴더는 공개 정적 매핑 목록에 없다. */
     @Test
     void thePrivateDiaryFoldersAreNotPubliclyMapped() {
-        assertThat(WebConfig.PUBLIC_UPLOAD_DIRECTORIES)
+        assertThat(PublicImagePaths.UPLOAD_DIRECTORIES)
                 .doesNotContainAnyElementsOf(PRIVATE_DIRECTORIES);
     }
 
     @Test
     void courseBodyImagesHaveNoPublicMappingOrAnonymousAccess() throws Exception {
-        assertThat(WebConfig.PUBLIC_UPLOAD_DIRECTORIES).doesNotContain("course/content", "course");
+        assertThat(PublicImagePaths.UPLOAD_DIRECTORIES).doesNotContain("course/content", "course");
         mockMvc.perform(get("/uploads/course/content/123e4567-e89b-42d3-a456-426614174000.jpg"))
                 .andExpect(status().is3xxRedirection());
     }
@@ -67,7 +68,7 @@ class UploadPathExposureTest {
     /** 공개 콘텐츠 폴더는 그대로 열려 있어야 한다. */
     @Test
     void thePublicContentFoldersAreStillMapped() {
-        assertThat(WebConfig.PUBLIC_UPLOAD_DIRECTORIES).contains(
+        assertThat(PublicImagePaths.UPLOAD_DIRECTORIES).contains(
                 "events", "destinations", "travel-info", "posts", "editor",
                 "comments", "post-comments", "course-comments", "course/cover",
                 "profiles", "diary-stickers", "icons");

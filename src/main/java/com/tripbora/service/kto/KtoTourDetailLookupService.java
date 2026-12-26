@@ -1,7 +1,8 @@
 package com.tripbora.service.kto;
 
 import com.tripbora.dto.kto.KtoTourAutofillResponse;
-import com.tripbora.dto.kto.KtoTourRegionMatchResponse;
+import com.tripbora.service.category.KoreanRegionMatch;
+import com.tripbora.service.category.KoreanRegionMatchService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Service;
 public class KtoTourDetailLookupService {
 
     private final KtoTourService ktoTourService;
-    private final KtoTourRegionMatchService ktoTourRegionMatchService;
+    private final KoreanRegionMatchService regionMatchService;
 
     public KtoTourAutofillResponse lookup(String contentId, String contentTypeId) {
         KtoTourAutofillResponse detail = ktoTourService.getDetail(contentId, contentTypeId);
@@ -22,11 +23,11 @@ public class KtoTourDetailLookupService {
     }
 
     /** 지역 매칭 실패가 상세조회 자체를 실패로 만들지 않는다. */
-    private KtoTourRegionMatchResponse matchRegion(String address) {
+    private KoreanRegionMatch matchRegion(String address) {
         try {
-            return ktoTourRegionMatchService.match(address);
+            return regionMatchService.match(address);
         } catch (RuntimeException exception) {
-            return KtoTourRegionMatchResponse.unmatched();
+            return KoreanRegionMatch.unmatched();
         }
     }
 }

@@ -1,6 +1,6 @@
 package com.tripbora.controller.course.api;
 
-import com.tripbora.config.WebConfig;
+import com.tripbora.service.file.PublicImagePaths;
 import org.jsoup.Jsoup;
 
 import java.net.URI;
@@ -27,7 +27,7 @@ public final class CoursePublicMedia {
         // 브라우저나 서버가 다시 해석할 수 있는 경로 표현은 공개 URL로 내보내지 않는다.
         if (path == null || !path.startsWith("/") || path.endsWith("/") || path.contains("%")
                 || path.contains(";") || !path.equals(image.normalize().getRawPath())
-                || !WebConfig.isPublicImagePath(path)) {
+                || !PublicImagePaths.isPublic(path)) {
             return false;
         }
         if (!image.isAbsolute()) {

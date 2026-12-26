@@ -4,17 +4,17 @@ import com.tripbora.config.CustomLoginSuccessHandler;
 import com.tripbora.config.CustomLogoutSuccessHandler;
 import com.tripbora.config.SecurityConfig;
 import com.tripbora.dto.kto.KtoTourAutofillResponse;
-import com.tripbora.dto.kto.KtoTourRegionMatchResponse;
 import com.tripbora.dto.kto.KtoTourSearchItemResponse;
 import com.tripbora.dto.kto.KtoTourSearchResponse;
 import com.tripbora.repository.user.UserMapper;
+import com.tripbora.service.category.KoreanRegionMatch;
+import com.tripbora.service.category.KoreanRegionMatchService;
 import com.tripbora.service.kto.KtoTourApiException;
 import com.tripbora.service.destination.DestinationDuplicateCheck;
 import com.tripbora.service.destination.DestinationDuplicateReason;
 import com.tripbora.service.destination.DestinationDuplicateStatus;
 import com.tripbora.service.kto.KtoTourDetailLookupService;
 import com.tripbora.service.kto.KtoTourDuplicateMarker;
-import com.tripbora.service.kto.KtoTourRegionMatchService;
 import com.tripbora.service.kto.KtoTourService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,7 +45,7 @@ class AdminKtoTourControllerTest {
     @MockitoBean
     private KtoTourService ktoTourService;
     @MockitoBean
-    private KtoTourRegionMatchService ktoTourRegionMatchService;
+    private KoreanRegionMatchService ktoTourRegionMatchService;
     @MockitoBean
     private KtoTourDuplicateMarker ktoTourDuplicateMarker;
     @MockitoBean
@@ -71,10 +71,10 @@ class AdminKtoTourControllerTest {
                 "궁궐 설명", "https://example.test", "02-0000-0000", "월요일",
                 "09:00~18:00", "무료", "안내"));
         when(ktoTourRegionMatchService.match("서울 종로구")).thenReturn(
-                KtoTourRegionMatchResponse.matched(List.of(
-                        new KtoTourRegionMatchResponse.RegionPathItem(7L, "대한민국"),
-                        new KtoTourRegionMatchResponse.RegionPathItem(38L, "서울"),
-                        new KtoTourRegionMatchResponse.RegionPathItem(235L, "종로구")
+                KoreanRegionMatch.matched(List.of(
+                        new KoreanRegionMatch.RegionPathItem(7L, "대한민국"),
+                        new KoreanRegionMatch.RegionPathItem(38L, "서울"),
+                        new KoreanRegionMatch.RegionPathItem(235L, "종로구")
                 )));
 
         mockMvc.perform(get("/admin/api/kto/tour/search")

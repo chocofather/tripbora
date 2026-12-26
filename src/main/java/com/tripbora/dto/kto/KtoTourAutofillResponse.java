@@ -1,5 +1,7 @@
 package com.tripbora.dto.kto;
 
+import com.tripbora.service.category.KoreanRegionMatch;
+
 public record KtoTourAutofillResponse(
         String contentId,
         String contentTypeId,
@@ -25,7 +27,7 @@ public record KtoTourAutofillResponse(
         Boolean parkingAvailable,
         Boolean takeoutAvailable,
         Boolean reservation,
-        KtoTourRegionMatchResponse regionMatch
+        KoreanRegionMatch regionMatch
 ) {
     public KtoTourAutofillResponse(
             String contentId,
@@ -47,7 +49,7 @@ public record KtoTourAutofillResponse(
                 null, null, null, null, null, null, null, null, null);
     }
 
-    public KtoTourAutofillResponse withRegionMatch(KtoTourRegionMatchResponse match) {
+    public KtoTourAutofillResponse withRegionMatch(KoreanRegionMatch match) {
         return new KtoTourAutofillResponse(
                 contentId, contentTypeId, title, address, longitude, latitude, overview,
                 homepageUrl, contactNumber, closedDays, openingHours, admissionFee, guide,

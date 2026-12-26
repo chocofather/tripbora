@@ -1,7 +1,7 @@
 package com.tripbora.controller.user.api;
 
-import com.tripbora.config.WebConfig;
 import com.tripbora.config.i18n.SupportedLanguage;
+import com.tripbora.service.file.PublicImagePaths;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 
@@ -39,10 +39,10 @@ final class AccountApiView {
             if (path == null || path.startsWith("//") || path.contains("\\") || path.contains("%")
                     || path.contains(";") || !uri.normalize().getPath().equals(path)
                     || java.util.Arrays.stream(path.split("/")).anyMatch(part -> part.equals(".") || part.equals(".."))) return null;
-            if (!uri.isAbsolute()) return uri.getRawAuthority() == null && WebConfig.isPublicImagePath(path) ? value : null;
+            if (!uri.isAbsolute()) return uri.getRawAuthority() == null && PublicImagePaths.isPublic(path) ? value : null;
             return uri.getHost() != null && uri.getUserInfo() == null
                     && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
-                    && !path.startsWith("/diaries/") && (!path.startsWith("/uploads/") || WebConfig.isPublicImagePath(path))
+                    && !path.startsWith("/diaries/") && (!path.startsWith("/uploads/") || PublicImagePaths.isPublic(path))
                     ? value : null;
         } catch (IllegalArgumentException ignored) {
             return null;

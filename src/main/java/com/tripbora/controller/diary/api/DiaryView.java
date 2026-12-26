@@ -1,6 +1,5 @@
 package com.tripbora.controller.diary.api;
 
-import com.tripbora.config.WebConfig;
 import com.tripbora.model.Diary;
 import com.tripbora.model.DiaryCover;
 import com.tripbora.model.DiaryCoverDesign;
@@ -9,6 +8,7 @@ import com.tripbora.model.DiaryCoverElement;
 import com.tripbora.model.DiaryElement;
 import com.tripbora.model.DiaryNotebookType;
 import com.tripbora.model.DiaryPage;
+import com.tripbora.service.file.PublicImagePaths;
 import org.springframework.http.ResponseEntity;
 
 import java.math.BigDecimal;
@@ -100,7 +100,7 @@ public final class DiaryView {
     public static String elementUrl(String type, String url) {
         if (url == null) return null;
         if ("PHOTO".equals(type)) return PHOTO_URL.matcher(url).matches() ? url : null;
-        if ("STICKER".equals(type) && WebConfig.isPublicImagePath(url) && !url.contains("..")
+        if ("STICKER".equals(type) && PublicImagePaths.isPublic(url) && !url.contains("..")
                 && !url.contains("%") && !url.contains("\\")) return url;
         return null;
     }

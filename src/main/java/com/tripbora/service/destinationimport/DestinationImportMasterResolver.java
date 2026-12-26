@@ -9,8 +9,8 @@ import com.tripbora.model.DestinationType;
 import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
+import com.tripbora.service.category.KoreanRegionMatchService;
 import com.tripbora.service.destination.DestinationService;
-import com.tripbora.service.kto.KtoTourRegionMatchService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -193,7 +193,7 @@ public class DestinationImportMasterResolver {
                         + "사용할 수 있는 지역: " + names(children)));
                 return new RegionResult(null, domestic, labels);
             }
-            String wanted = domestic && level == 0 ? KtoTourRegionMatchService.provinceName(value) : value;
+            String wanted = domestic && level == 0 ? KoreanRegionMatchService.provinceName(value) : value;
             List<CountryCategory> matched = children.stream().filter(child -> sameName(child, wanted)).toList();
             if (matched.size() != 1) {
                 errors.add(issue(path + "." + field, matched.isEmpty()

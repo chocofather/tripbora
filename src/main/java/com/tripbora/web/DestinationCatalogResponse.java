@@ -1,6 +1,5 @@
 package com.tripbora.web;
 
-import com.tripbora.config.WebConfig;
 import com.tripbora.dto.AmenityDto;
 import com.tripbora.dto.DestinationDetailDto;
 import com.tripbora.dto.DestinationDto;
@@ -9,6 +8,7 @@ import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationTranslationSource;
 import com.tripbora.model.DestinationType;
 import com.tripbora.model.DestinationSeason;
+import com.tripbora.service.file.PublicImagePaths;
 
 import java.math.BigDecimal;
 import java.net.URI;
@@ -35,10 +35,10 @@ public final class DestinationCatalogResponse {
             if (uri.isAbsolute()) {
                 boolean http = "https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme());
                 boolean privatePath = path.startsWith("/diaries/")
-                        || (path.startsWith("/uploads/") && !WebConfig.isPublicImagePath(path));
+                        || (path.startsWith("/uploads/") && !PublicImagePaths.isPublic(path));
                 return http && uri.getHost() != null && uri.getUserInfo() == null && !privatePath ? value : null;
             }
-            return uri.getRawAuthority() == null && WebConfig.isPublicImagePath(path) ? value : null;
+            return uri.getRawAuthority() == null && PublicImagePaths.isPublic(path) ? value : null;
         } catch (IllegalArgumentException invalidUri) {
             return null;
         }

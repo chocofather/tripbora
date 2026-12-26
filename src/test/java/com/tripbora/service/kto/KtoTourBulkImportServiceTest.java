@@ -6,7 +6,8 @@ import com.tripbora.dto.kto.KtoTourAutofillResponse;
 import com.tripbora.dto.kto.KtoTourBulkImportRequest;
 import com.tripbora.dto.kto.KtoTourBulkImportResponse;
 import com.tripbora.dto.kto.KtoTourImageCandidate;
-import com.tripbora.dto.kto.KtoTourRegionMatchResponse;
+import com.tripbora.service.category.KoreanRegionMatch;
+import com.tripbora.service.category.KoreanRegionMatchService;
 import com.tripbora.service.destination.DestinationDuplicateCheck;
 import com.tripbora.service.destination.DestinationDuplicateQuery;
 import com.tripbora.service.destination.DestinationDuplicateReason;
@@ -58,7 +59,7 @@ class KtoTourBulkImportServiceTest {
     @Mock private DestinationService destinationService;
     @Mock private KtoPhotoImportPersistenceService persistenceService;
     @Mock private DestinationDuplicateService duplicateService;
-    @Mock private KtoTourRegionMatchService regionMatchService;
+    @Mock private KoreanRegionMatchService regionMatchService;
 
     private KtoTourBulkImportService service;
 
@@ -260,7 +261,7 @@ class KtoTourBulkImportServiceTest {
     void unmatchedRegionFailsOnlyThatItem() {
         when(destinationService.existsTourApiDestination("126508")).thenReturn(false);
         when(ktoTourDetailLookupService.lookup("126508", "12")).thenReturn(
-                detail("126508", "창덕궁").withRegionMatch(KtoTourRegionMatchResponse.unmatched()));
+                detail("126508", "창덕궁").withRegionMatch(KoreanRegionMatch.unmatched()));
 
         KtoTourBulkImportResponse response = service.importSelected(List.of(item("126508")), 7L);
 
@@ -372,10 +373,10 @@ class KtoTourBulkImportServiceTest {
                 "서울특별시 종로구 사직로 161", null, "126.9770", "37.5796", false, null));
         stubEmpty(CULTURAL_FACILITY, LEPORTS, SHOPPING);
         when(regionMatchService.match("서울특별시 종로구 사직로 161")).thenReturn(
-                KtoTourRegionMatchResponse.matched(List.of(
-                        new KtoTourRegionMatchResponse.RegionPathItem(7L, "대한민국"),
-                        new KtoTourRegionMatchResponse.RegionPathItem(38L, "서울"),
-                        new KtoTourRegionMatchResponse.RegionPathItem(235L, "종로구"))));
+                KoreanRegionMatch.matched(List.of(
+                        new KoreanRegionMatch.RegionPathItem(7L, "대한민국"),
+                        new KoreanRegionMatch.RegionPathItem(38L, "서울"),
+                        new KoreanRegionMatch.RegionPathItem(235L, "종로구"))));
         stubRegistered();
 
         service.findCandidates("11", null, null, ALL, 1, 20);
@@ -460,10 +461,10 @@ class KtoTourBulkImportServiceTest {
 
     private void prepareDetail(String contentId, String title) {
         when(ktoTourDetailLookupService.lookup(contentId, "12")).thenReturn(
-                detail(contentId, title).withRegionMatch(KtoTourRegionMatchResponse.matched(List.of(
-                        new KtoTourRegionMatchResponse.RegionPathItem(7L, "대한민국"),
-                        new KtoTourRegionMatchResponse.RegionPathItem(38L, "서울"),
-                        new KtoTourRegionMatchResponse.RegionPathItem(235L, "종로구")))));
+                detail(contentId, title).withRegionMatch(KoreanRegionMatch.matched(List.of(
+                        new KoreanRegionMatch.RegionPathItem(7L, "대한민국"),
+                        new KoreanRegionMatch.RegionPathItem(38L, "서울"),
+                        new KoreanRegionMatch.RegionPathItem(235L, "종로구")))));
     }
 
     private KtoTourAutofillResponse detail(String contentId, String title) {

@@ -71,7 +71,7 @@ public class MissingEmailAccountFilter extends OncePerRequestFilter {
             return;
         }
 
-        if (CourseMemberApiSecurity.respondIfMatched(request, response,
+        if (ApiRejectionRoutes.respondIfMatched(request, response,
                 CourseMemberApiSecurity.Rejection.EMAIL_VERIFICATION_REQUIRED)) {
             return;
         }

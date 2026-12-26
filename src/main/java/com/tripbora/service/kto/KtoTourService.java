@@ -9,6 +9,7 @@ import com.tripbora.dto.kto.KtoTourContentImages;
 import com.tripbora.dto.kto.KtoTourImageCandidate;
 import com.tripbora.dto.kto.KtoTourSearchItemResponse;
 import com.tripbora.dto.kto.KtoTourSearchResponse;
+import com.tripbora.service.category.KoreanRegionMatchService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -148,7 +149,7 @@ public class KtoTourService {
      *
      * <p>legacy areaCode/sigunguCode 는 KorService2 에서 상당수 항목이 빈 값이라 쓰지 않는다.
      * 지역 코드는 TourAPI 가 주는 값을 그대로 쓰고 우리 country_categories 와 매칭하지 않는다
-     * (매칭은 등록 시점에 주소로 {@link KtoTourRegionMatchService} 가 한다).
+     * (매칭은 등록 시점에 주소로 {@link KoreanRegionMatchService} 가 한다).
      */
     public List<KtoTourAreaResponse> getLegalDongAreas(String regionCode) {
         String normalizedRegionCode = normalize(regionCode);

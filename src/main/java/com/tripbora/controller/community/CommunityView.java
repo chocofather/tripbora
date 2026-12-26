@@ -1,7 +1,7 @@
 package com.tripbora.controller.community;
 
-import com.tripbora.config.WebConfig;
 import com.tripbora.config.i18n.SupportedLanguage;
+import com.tripbora.service.file.PublicImagePaths;
 import org.jsoup.Jsoup;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -44,7 +44,7 @@ public final class CommunityView {
             return null;
         }
         if (!uri.isAbsolute()) {
-            return uri.getRawAuthority() == null && WebConfig.isPublicImagePath(path) ? value : null;
+            return uri.getRawAuthority() == null && PublicImagePaths.isPublic(path) ? value : null;
         }
         return uri.getHost() != null && uri.getUserInfo() == null
                 && ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
@@ -73,7 +73,7 @@ public final class CommunityView {
     }
 
     private static boolean privatePath(String path) {
-        return path.startsWith("/diaries/") || (path.startsWith("/uploads/") && !WebConfig.isPublicImagePath(path));
+        return path.startsWith("/diaries/") || (path.startsWith("/uploads/") && !PublicImagePaths.isPublic(path));
     }
 
     private static URI parse(String value) {

@@ -69,25 +69,7 @@ public final class CourseMemberApiSecurity {
                 && session.getPrincipal() instanceof CustomUserDetails member && member.getId() != null;
     }
 
-    public static boolean respondIfMatched(HttpServletRequest request, HttpServletResponse response,
-                                           Rejection rejection) throws IOException {
-        if (!MEMBER_ROUTES.matches(request) && !AdminCourseApiSecurity.ROUTES.matches(request)
-                && !TravelPlanApiSecurity.ROUTES.matches(request)
-                && !DestinationCatalogApiSecurity.ADMIN_ROUTES.matches(request)
-                && !TravelInfoApiSecurity.ADMIN_ROUTES.matches(request)
-                && !CommunityApiSecurity.PROTECTED_ROUTES.matches(request)
-                && !DiaryApiSecurity.ROUTES.matches(request)
-                && !AccountApiSecurity.ROUTES.matches(request)
-                && !AdminMemberApiSecurity.ROUTES.matches(request)
-                && !SupportApiSecurity.ROUTES.matches(request)
-                && !DiscoveryApiSecurity.ROUTES.matches(request)
-                && !AdminOperationsApiSecurity.ROUTES.matches(request)) {
-            return false;
-        }
-        respond(response, rejection);
-        return true;
-    }
-
+    /** 여러 업무의 API 가 함께 쓰는 거절 응답. 어느 경로에 쓸지는 {@code ApiRejectionRoutes} 가 정한다. */
     public static void respond(HttpServletResponse response, Rejection rejection) throws IOException {
         response.setStatus(rejection.status.value());
         response.setHeader(HttpHeaders.CACHE_CONTROL, CACHE_CONTROL.getHeaderValue());

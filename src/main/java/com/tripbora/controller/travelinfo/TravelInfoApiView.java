@@ -1,12 +1,12 @@
 package com.tripbora.controller.travelinfo;
 
-import com.tripbora.config.WebConfig;
 import com.tripbora.dto.TravelInfoDetailDto;
 import com.tripbora.dto.TravelInfoListItemDto;
 import com.tripbora.dto.TravelInfoPeriodDto;
 import com.tripbora.model.TravelInfoContentFormat;
 import com.tripbora.model.TravelInfoContentType;
 import com.tripbora.model.TravelInfoScope;
+import com.tripbora.service.file.PublicImagePaths;
 import com.tripbora.service.travelinfo.structured.StructuredContent;
 import com.tripbora.web.PublicContentResponse;
 import org.jsoup.Jsoup;
@@ -30,7 +30,7 @@ public final class TravelInfoApiView {
                     || java.util.Arrays.stream(path.split("/")).anyMatch(part -> part.equals(".") || part.equals(".."))) {
                 return null;
             }
-            boolean publicPath = WebConfig.isPublicImagePath(path);
+            boolean publicPath = PublicImagePaths.isPublic(path);
             if (!uri.isAbsolute()) {
                 return uri.getRawAuthority() == null && publicPath ? value : null;
             }

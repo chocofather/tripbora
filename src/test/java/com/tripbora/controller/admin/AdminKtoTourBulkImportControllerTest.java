@@ -29,6 +29,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -158,14 +159,15 @@ class AdminKtoTourBulkImportControllerTest {
 
     @Test
     void importWithoutCsrfIsRejectedBeforeRegistration() throws Exception {
-        mockMvc.perform(post("/admin/api/kto/tour/bulk/import")
+        var rejected = mockMvc.perform(post("/admin/api/kto/tour/bulk/import")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"items\":[{\"contentId\":\"126508\",\"contentTypeId\":\"12\"}]}")
                         .with(user(adminPrincipal())))
-                .andExpect(status().isForbidden())
-                .andExpect(content().string(""));
+                .andExpect(status().isForbidden());
 
-        verify(ktoTourBulkImportService, never()).importSelected(anyList(), any());
+        // 응답 본문과 관계없이 등록에 닿지 않았는지 먼저 확인한다.
+        verifyNoInteractions(ktoTourBulkImportService, ktoTourService);
+        rejected.andExpect(content().string(""));
     }
 
     @Test

@@ -36,6 +36,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.access.RequestMatcherDelegatingAccessDeniedHandler;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
@@ -44,6 +47,9 @@ import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.util.matcher.RegexRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+
+import java.util.LinkedHashMap;
 
 @Configuration
 @EnableWebSecurity
@@ -331,13 +337,7 @@ public class SecurityConfig {
                         new DelegatingRequestMatcherHeaderWriter(TravelPlanApiSecurity.ROUTES,
                                 new StaticHeadersWriter("Referrer-Policy", "no-referrer"))))
                 .exceptionHandling(exception -> exception
-                        .defaultAccessDeniedHandlerFor((request, response, denied) ->
-                                        CourseMemberApiSecurity.respond(response, apiAccessDenied(request, denied)),
-                                new OrRequestMatcher(CourseMemberApiSecurity.MEMBER_ROUTES, AdminCourseApiSecurity.ROUTES,
-                                        TravelPlanApiSecurity.MEMBERS, DestinationCatalogApiSecurity.ADMIN_ROUTES,
-                                        TravelInfoApiSecurity.ADMIN_ROUTES, CommunityApiSecurity.PROTECTED_ROUTES,
-                                        DiaryApiSecurity.ROUTES, AccountApiSecurity.ROUTES, AdminMemberApiSecurity.ROUTES,
-                                        SupportApiSecurity.ROUTES, DiscoveryApiSecurity.ROUTES, AdminOperationsApiSecurity.ROUTES))
+                        .accessDeniedHandler(accessDeniedHandler())
                         .authenticationEntryPoint((request, response, authException) -> {
                             if (CourseMemberApiSecurity.respondIfMatched(request, response,
                                     CourseMemberApiSecurity.Rejection.UNAUTHENTICATED)) {
@@ -361,7 +361,25 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /** 기존 접근 거부 핸들러의 등록 형태를 유지한 채 카탈로그 요청의 오류를 연결한다. */
+    /**
+     * v1 API 거부는 JSON 으로, 그 밖의 거부는 기본 처리로 넘겨 403 오류 화면을 보여 준다.
+     *
+     * <p>{@code defaultAccessDeniedHandlerFor} 는 하나만 등록하면 Spring Security 가 경로 조건을 보지 않고
+     * 모든 요청에 쓴다. 그래서 경로와 기본 핸들러를 함께 가진 핸들러를 직접 지정한다.
+     */
+    private static AccessDeniedHandler accessDeniedHandler() {
+        RequestMatcher apiRoutes = new OrRequestMatcher(CourseMemberApiSecurity.MEMBER_ROUTES, AdminCourseApiSecurity.ROUTES,
+                TravelPlanApiSecurity.MEMBERS, DestinationCatalogApiSecurity.ADMIN_ROUTES,
+                TravelInfoApiSecurity.ADMIN_ROUTES, CommunityApiSecurity.PROTECTED_ROUTES,
+                DiaryApiSecurity.ROUTES, AccountApiSecurity.ROUTES, AdminMemberApiSecurity.ROUTES,
+                SupportApiSecurity.ROUTES, DiscoveryApiSecurity.ROUTES, AdminOperationsApiSecurity.ROUTES);
+        LinkedHashMap<RequestMatcher, AccessDeniedHandler> handlers = new LinkedHashMap<>();
+        handlers.put(apiRoutes, (request, response, denied) ->
+                CourseMemberApiSecurity.respond(response, apiAccessDenied(request, denied)));
+        return new RequestMatcherDelegatingAccessDeniedHandler(handlers, new AccessDeniedHandlerImpl());
+    }
+
+    /** 요청한 API 에 맞는 거부 사유를 고른다. */
     private static CourseMemberApiSecurity.Rejection apiAccessDenied(HttpServletRequest request, Exception denied) {
         if (AccountApiSecurity.ROUTES.matches(request)) {
             return AccountApiSecurity.accessDenied(request, denied);

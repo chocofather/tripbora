@@ -4,7 +4,7 @@
 
 link:phase06-analysis.adoc[구조 분석과 코드 근거] · link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase05-completion.adoc[Phase 05 완료 보고서] · link:phase05-baseline-failures.adoc[기준선 실패 원장]
 
-사용자가 승인한 구현 범위는 B0–B2, 공개 코스의 C1–C3, 관리자 리뷰 사진의 R1, 계정 조회 경계의 R2–R5와 조회·번역 소유권의 R6–R8이다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다.
+사용자가 승인한 구현 범위는 B0–B2, 공개 코스의 C1–C3, 관리자 리뷰 사진의 R1, 계정 조회 경계의 R2–R5와 조회·번역 소유권의 R6–R8이다. 아래 ID는 개별 검토 단위이며 Git 반영은 사용자가 수행한다. 이후 P1–P5, F2, X1–X4, D1, I1–I4, T1, Z1까지 단위별 승인을 받아 진행했고 2026-12-27 link:#phase06-z1-6-verdict[Phase 06을 완료로 판정]했다.
 
 [[phase06-b0-b2]]
 == B0–B2 실행 기록
@@ -921,7 +921,7 @@ Windows에서 DB 연결을 차단하고 일기 관련 테스트를 기준본 `ed
 
 소유권·PIN·인증·비공개 파일에서 비롯된 실패는 없었다. 기존 테스트의 기대값과 원장은 바꾸지 않았으며 실패는 그대로 추적한다. 진단 사본의 통과는 원인을 가리기 위한 것이고 실패가 해소됐다는 뜻은 아니다.
 
-*별도 테스트 정비 항목.* 실패 42건은 D1 완료와 별개로 남는다. 원인별로 해시 없는 자산 주소 기대 19건(표의 16건, 표지 목록 2건, S4의 관리자 스티커 1건), CRLF 줄 끝 15건, 스키마 문서 문구 4건, S2의 누락된 SQL 파일 2건, Windows 경로 구분자 1건, S1의 Windows 링크 생성 권한 1건이다. 정비할 때는 기대값을 바꾸기 전에 각 테스트가 지키려던 동작을 확인한다.
+*별도 테스트 정비 항목.* 실패 42건은 link:#phase06-z1-6-failures[Z1에서 정비]했다. Windows 링크 권한 1건은 건너뜀으로 남아 있다. 아래는 D1 당시의 분류다. 원인별로 해시 없는 자산 주소 기대 19건(표의 16건, 표지 목록 2건, S4의 관리자 스티커 1건), CRLF 줄 끝 15건, 스키마 문서 문구 4건, S2의 누락된 SQL 파일 2건, Windows 경로 구분자 1건, S1의 Windows 링크 생성 권한 1건이다. 정비할 때는 기대값을 바꾸기 전에 각 테스트가 지키려던 동작을 확인한다.
 
 [[phase06-d1-dev]]
 ==== D1 격리 MySQL 검증 도구
@@ -1241,7 +1241,7 @@ X4-0 이전에 완료로 기록된 일기 사진 삭제 작업에는 파일이 �
 
 * *원인.* 번역 사용량 삭제를 호출하는 쪽이 identity에서 `operations`로 옮겨지면서 같은 순환에 걸린 행의 출발점이 바뀌었다. 순환에 묶인 모듈은 변경 전후 모두 같은 17개다.
 * *근본 원인.* 공통으로 분류한 타입이 `web` 소속 타입을 참조하는 기존 `shared → web` 연결이 `translation → shared → web → operations` 경로를 만든다. 컴파일된 클래스에서 확인한 참조는 14건이다. `ClientIpResolver` → `TrustedProxies`·`IpAddresses` 2건, `SeoStructuredData` → `SeoSiteUrl` 1건, `CourseMemberApiSecurity` → 도메인별 `*ApiSecurity` 11건이다.
-* *해소 방안.* 앞의 3건은 참조 대상을 공통 경계로 옮기고, `CourseMemberApiSecurity`는 여러 도메인의 경로를 모으는 부분을 공통 타입에서 떼어내야 한다. 14건을 모두 없애면 이 행과 `shared → web`을 지나는 다른 순환 행도 함께 줄일 수 있다. 보안과 SEO 공통 타입에 영향을 주므로 X4에서 바꾸지 않았고 Z1의 예외 원장 재대조에서 범위를 정한다. 번역 호출을 identity에 남기면 추가 행은 없지만 `cycle identity → translation`이 남아 합계가 같고, 회원 도메인이 번역을 알아야 한다.
+* *해소 방안.* 앞의 3건은 참조 대상을 공통 경계로 옮기고, `CourseMemberApiSecurity`는 여러 도메인의 경로를 모으는 부분을 공통 타입에서 떼어내야 한다. 14건을 모두 없애면 이 행과 `shared → web`을 지나는 다른 순환 행도 함께 줄일 수 있다. 보안과 SEO 공통 타입에 영향을 주므로 X4에서 바꾸지 않았고, link:#phase06-z1-1[Z1-2]에서 해소했다. 번역 호출을 identity에 남기면 추가 행은 없지만 `cycle identity → translation`이 남아 합계가 같고, 회원 도메인이 번역을 알아야 한다.
 
 [[phase06-x4-dev]]
 ==== X4 격리 MySQL 검증 도구
@@ -2017,7 +2017,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/x1/ru
 [[phase06-t1-s7]]
 ==== S7 기존 실패 25건의 원인
 
-줄바꿈만 LF로 바꾼 같은 커밋의 사본에서 `repository.TravelPlan*` 525건을 실행해 원인을 나눴다. 520건이 통과하고 5건만 실패했다. **운영 코드의 결함으로 확인된 항목은 없다.** 테스트는 고치지 않았고 25건은 고정 실패로 남는다.
+줄바꿈만 LF로 바꾼 같은 커밋의 사본에서 `repository.TravelPlan*` 525건을 실행해 원인을 나눴다. 520건이 통과하고 5건만 실패했다. **운영 코드의 결함으로 확인된 항목은 없다.** T1에서는 테스트를 고치지 않았고, 이 25건은 이후 link:#phase06-z1-6-failures[Z1에서 해소]했다.
 
 [cols="2,1,5",options="header"]
 |===
@@ -2278,7 +2278,7 @@ I4 사전 분석에서 커밋 `b94a8ccc`의 코드로 확인했다. 모두 I4 �
 [[phase06-z1-0]]
 === Z1-0 테스트 격리와 검증 도구 정비
 
-* *상태.* 2026-12-27 구현과 자동 검증을 마쳤다. 운영 코드는 바꾸지 않았다. link:#phase06-z1-p5-runner[P5 MySQL 재검증]은 **미완료**다.
+* *상태.* 2026-12-27 구현과 자동 검증을 마쳤다. 운영 코드는 바꾸지 않았다. 당시 미완료였던 P5 MySQL 재검증은 link:#phase06-z1-5-result[Z1-5]에서 마쳤다.
 * *변경.* 테스트의 로그 수준 복구, 소스 없는 클래스의 탐지, P5 번들과 결과의 출력 폴더 분리다. 각각 link:#phase06-z1-log-level-order[로그 순서], link:#phase06-z1-stale-classes[잔존 클래스], link:#phase06-z1-p5-runner[P5 러너] 항목에 적었다.
 * *전체 회귀.* Java 9,562건 중 9,426건 통과, 133건 실패, 건너뜀 3건이다. 실패와 건너뜀은 모두 원장과 일치하고 신규 회귀는 0건이다. T1의 9,558건에서 늘어난 4건은 이번에 추가한 테스트다.
 * *실행 조건.* DB 주소를 존재하지 않는 `jdbc:tripbora-offline:`으로 바꾸고 Flyway를 껐으며, 외부 HTTP는 닫힌 로컬 포트로 막았다.
@@ -2287,7 +2287,7 @@ I4 사전 분석에서 커밋 `b94a8ccc`의 코드로 확인했다. 모두 I4 �
 [[phase06-z1-home-festival-region]]
 === Z1 검토 항목 · 홈 축제의 지역 매칭 방향
 
-* *상태.* 검토 전이다. I3 범위에서 제외했으며 해소할 작업 단위는 정하지 않았다.
+* *상태.* **완료.** 2026-12-27 link:#phase06-z1-1[Z1-2]에서 해소했다. 매칭은 지역 데이터만 쓰므로 소유 모듈을 가져오기에서 기준 데이터로 바꾸고 `KoreanRegionMatchService`로 이름을 고쳤다. 예외 3건과 순환 2행이 없어졌다. 매칭 규칙과 관리자 자동입력 JSON의 필드 이름은 그대로다. 아래는 해소 전의 기록이다.
 * *현상.* 여행정보의 `HomeFestivalRegionService`가 가져오기의 `KtoTourRegionMatchService`와 응답 타입 2개를 직접 참조한다. 모듈 방향 예외 3건이 이 참조다.
 * *영향.* I3-2에서 축제 등록·관리의 가져오기 참조는 없앴다. 이 3건 때문에 `travelinfo`와 `ingestion` 사이의 순환 2행은 남아 있다.
 * *검토 범위.* 지역 매칭을 여행정보 쪽 계약으로 받을지, 매칭의 소유 모듈을 바꿀지 Z1에서 정한다. 홈 축제의 지역 표시와 언어별 이름은 유지한다.
@@ -2295,18 +2295,19 @@ I4 사전 분석에서 커밋 `b94a8ccc`의 코드로 확인했다. 모두 I4 �
 [[phase06-z1-stale-classes]]
 === Z1 검토 항목 · Gradle 출력 경로 전환과 잔존 클래스
 
-* *상태.* **일부 완료.** link:#phase06-z1-0[Z1-0]에서 탐지와 P5 출력 분리를 마쳤다. 기본 출력 폴더의 잔존 클래스 파일 6개는 지우지 않고 남겨 두었다. 소스의 결함이 아니라 로컬 빌드 산출물의 문제다.
+* *상태.* **탐지 완료, 정리는 승인 대기.** link:#phase06-z1-0[Z1-0]에서 탐지와 P5 출력 분리를 마쳤다. 2026-12-27 최종 확인에서 기본 출력 폴더의 잔존 클래스는 28개다. 사용자 지시에 따라 지우지 않았다. 소스의 결함이 아니라 로컬 빌드 산출물의 문제다.
 * *현상.* I1-3에서 옛 파일을 지운 뒤 기본 `build/classes`로 실행한 `ModuleBoundaryTest`가 실패했다. 이전 단계에서 옮기거나 지운 운영 클래스 46개의 컴파일 결과가 남아 있었다. 빈 출력 폴더에 새로 컴파일하면 통과했다.
 * *원인 추정.* 단계별 검증 도구는 같은 프로젝트의 출력 폴더를 `build/phase06-*/bundles`로 바꿔 컴파일한다. Gradle은 직전 실행의 출력만 정리하므로 기본 폴더로 돌아와도 그 폴더의 옛 파일은 남는 것으로 보인다. 출력 폴더를 바꾼 다음 실행에서 직전 폴더의 컴파일 결과가 지워지는 것은 직접 확인했다.
 * *영향.* 경계 검사가 거짓으로 실패할 수 있다. 같은 이름의 Bean이 옛 위치에도 남으면 로컬 앱 실행이나 `bootJar`에도 영향을 줄 수 있으나 이는 확인하지 않았다. 격리 사본의 회귀와 MySQL 번들은 별도 폴더를 쓰므로 영향이 없다.
 * *당시 조치.* 사용자 승인 후 `build/classes`만 지우고 다시 컴파일했다. 소스 없는 클래스는 0개가 됐고 경계 검사 4건이 통과했다. `gradlew clean`은 `build`의 검증 기록까지 지우므로 쓰지 않는다.
 * *탐지.* link:../../src/test/java/com/tripbora/architecture/CompiledClassSourceTest.java[CompiledClassSourceTest]가 운영·테스트 출력 폴더의 클래스를 소스 목록과 대조해, 소스가 없으면 경로를 알리고 실패한다. 파일은 지우지 않는다. 한 파일에 함께 선언한 다른 이름의 최상위 클래스는 정상으로 본다.
-* *탐지 확인.* 2026-12-27 기본 `build/classes/java`를 읽기 전용으로 검사해 아래 6개를 찾았다. I4-1과 T1에서 옮긴 클래스의 옛 결과이며 검사 뒤에도 파일은 그대로다.
+* *최종 확인.* Z1-6에서 같은 방법으로 다시 검사해 `main` 23개, `test` 5개를 찾았다. 아래 6개에 Z1-2~Z1-4에서 옮긴 클래스의 옛 결과 22개가 더해졌다. 기본 폴더를 2026-12-25 이후 다시 컴파일하지 않아 소스와의 차이가 커진 것이다. 전체 목록은 `build/phase06-z1-6/leftover-classes.txt`에 있다. `DestinationBookmarkController`, `DestinationCommentController`, `CourseTravelPlanController`처럼 새 위치와 이름이 같은 Bean이 있으므로, Gradle이 정리하지 않은 채 로컬에서 앱을 실행하면 Bean 이름이 충돌할 수 있다. 실제로 실행해 확인하지는 않았다. Docker 빌드는 `.dockerignore`가 `build`를 제외하므로 영향이 없다.
+* *Z1-0 탐지 확인.* 2026-12-27 기본 `build/classes/java`를 읽기 전용으로 검사해 아래 6개를 찾았다. I4-1과 T1에서 옮긴 클래스의 옛 결과이며 검사 뒤에도 파일은 그대로다.
 ** `main`의 `com/tripbora/controller/course/api`: `CourseTravelPlanController.class`, `CourseTravelPlanController$Created.class`
 ** `main`의 `com/tripbora/web`: `CoursePlanSubmission.class`, `CoursePlanSubmission$Submission.class`
 ** `test`의 `com/tripbora/service/destinationimport`: `DestinationFieldProtectionServiceTest.class`, `DestinationUpdateStoreTest.class`
 * *탐지의 한계.* 소스 파일은 남아 있고 그 안의 중첩 클래스나 함께 선언한 클래스만 지운 경우는 찾지 못한다. 테스트로 실행되므로 `bootRun`이나 `bootJar`만 실행하면 검사하지 않는다. 클래스가 아닌 리소스의 잔존 파일도 대상이 아니다.
-* *남은 일.* 기본 폴더로 테스트할 때 Gradle이 위 6개를 정리하지 않으면 이 검사가 실패한다. 그때 삭제할 절대 경로를 확인하고 사용자 승인을 받는다. P5가 아닌 단계의 번들을 다시 만들 때는 실행 이력이 섞이지 않게 `--project-cache-dir`을 따로 지정해야 하며, P5처럼 강제하지는 않는다. 검증 기록을 `build` 밖에 두는 방법은 아직 정하지 않았다.
+* *남은 일.* 기본 폴더로 테스트할 때 Gradle이 잔존 클래스를 정리하지 않으면 이 검사가 실패한다. 삭제할 절대 경로를 확인하고 사용자 승인을 받는다. P5가 아닌 단계의 번들을 다시 만들 때는 실행 이력이 섞이지 않게 `--project-cache-dir`을 따로 지정해야 하며, P5처럼 강제하지는 않는다. 검증 기록을 `build` 밖에 두는 방법은 아직 정하지 않았다.
 
 [[phase06-z1-log-level-order]]
 === Z1 검토 항목 · 로그 수준에 따른 테스트 순서 의존
@@ -2321,13 +2322,13 @@ I4 사전 분석에서 커밋 `b94a8ccc`의 코드로 확인했다. 모두 I4 �
 [[phase06-z1-p5-runner]]
 === Z1 검토 항목 · 수정한 P5 검증 도구의 재검증
 
-* *상태.* **MySQL 재검증 미완료.** link:#phase06-z1-0[Z1-0]에서 출력 폴더를 나누고 번들의 오프라인 검사까지 마쳤다. 수정한 P5 러너는 MySQL에서 실행하지 않았다.
-* *변경.* I3-2에서 `FestivalAdminService`가 사진 파일의 삭제를 `FestivalImageFiles` 계약으로 받게 되어, `P5Verification.java`가 이 계약을 기존 `KtoFestivalImageDownloadService`로 조립하도록 고쳤다. 시나리오와 판정 조건은 바꾸지 않았다.
-* *확인한 범위.* 별도 폴더에 컴파일해 I3 적용본의 오프라인 `--check-bundle`을 통과했다. 조립만 확인하며 시나리오는 실행하지 않는다.
+* *상태.* **완료.** 2026-12-27 Z1-4까지 반영한 소스 `605416b4`로 적용본을 다시 만들고 격리 MySQL에서 통과했다. 아래 link:#phase06-z1-5-result[재검증 결과]에 근거가 있다.
+* *변경.* I3-2에서 `FestivalAdminService`가 사진 파일의 삭제를 `FestivalImageFiles` 계약으로 받게 되어, `P5Verification.java`가 이 계약을 기존 `KtoFestivalImageDownloadService`로 조립하도록 고쳤다. Z1-2에서는 본문 이미지 검사에 넘기던 인자 하나를 뺐다. 시나리오와 판정 조건은 바꾸지 않았다.
+* *I3에서 확인한 범위.* 별도 폴더에 컴파일해 I3 적용본의 오프라인 `--check-bundle`을 통과했다. 조립만 확인하며 시나리오는 실행하지 않는다.
 * *기존 결과.* link:#phase06-p5-result[P5 실행 `447ba92129ed`]은 수정 전 러너와 당시 소스의 결과다. 그 판정은 유지하지만 현재 소스와 수정한 러너의 검증으로 보지 않는다. 축제 삭제와 파일 정리는 link:#phase06-i3-result[I3의 `edit-delete`]에서 확인했으나 북마크가 있는 축제의 삭제와 경합은 포함하지 않는다.
 * *출력 경로.* 새 번들은 `build/phase06-p5-z1/bundles/{baseline,candidate}/bundle`, 결과는 `build/phase06-p5-z1/results/<실행 ID>`에 둔다. 기존 `build/phase06-p5`에서는 기준본 소스(`baseline-source`)만 읽는다. 단계별 전용 캐시 폴더를 지정하지 않으면 빌드를 거부한다.
-* *오프라인 검사.* 두 번들 모두 `--check-bundle`을 통과했고, 단계를 바꿔 실행하면 양쪽 모두 거부했다. 러너, Mapper XML 5개, 라이브러리가 서로 같고 새 기준본의 앱 클래스는 기존 기준본과 같다. 번들 생성 전후로 `build/phase06-p5`의 파일 28,781개 해시가 모두 같았다.
-* *남은 일.* 적용본은 재검증 직전의 소스로 다시 만든다. Z1의 이후 작업이 운영 코드를 바꾸므로 Z1-0에서 만든 적용본으로 판정하지 않는다. 마지막 명령은 임시 MySQL 컨테이너를 만들고 지우므로 사용자가 실행하고, `P5_COMPARE MATCH 12`, `P5_VERDICT PASS`, `P5_CLEANUP containers=0 networks=0`을 대조한다.
+* *Z1-0 오프라인 검사.* 두 번들 모두 `--check-bundle`을 통과했고, 단계를 바꿔 실행하면 양쪽 모두 거부했다. 러너, Mapper XML 5개, 라이브러리가 서로 같고 새 기준본의 앱 클래스는 기존 기준본과 같다. 번들 생성 전후로 `build/phase06-p5`의 파일 28,781개 해시가 모두 같았다.
+* *실행 방법.* 적용본은 재검증 직전의 소스로 다시 만든다. 마지막 명령은 임시 MySQL 컨테이너를 만들고 지우므로 사용자가 실행하고, `P5_COMPARE MATCH 12`, `P5_VERDICT PASS`, `P5_CLEANUP containers=0 networks=0`을 대조한다.
 
 [source,powershell]
 ----
@@ -2335,6 +2336,247 @@ I4 사전 분석에서 커밋 `b94a8ccc`의 코드로 확인했다. 모두 I4 �
 .\gradlew.bat --offline --no-daemon --project-cache-dir build/phase06-p5-z1/cache-candidate -I dev/refactor/p5-verification.init.gradle prepareP5Verification
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/x1/run.ps1 -Phase P5
 ----
+
+[[phase06-z1-5-result]]
+==== Z1-5 재검증 결과
+
+* *판정.* 사용자가 실행한 `4dec450b246e`에서 `P5_COMPARE MATCH 12`, `P5_VERDICT PASS`, `P5_CLEANUP containers=0 networks=0`을 원본 로그와 대조했다. 로그는 `build/phase06-p5-z1/results/4dec450b246e/`에 있다.
+* *결과 비교.* 기준본과 적용본의 12개 결과 줄이 모두 같다. 결과, SQL 호출 순서, 쓰기 행 수, SQL·데이터 해시를 포함한다. 2026-12-25 실행 `447ba92129ed`의 결과 줄과도 모두 같다.
+* *소스 일치.* 기준본의 앱 파일은 `447ba92129ed`에 쓴 기준본과 같다. 적용본의 앱 클래스는 Z1-4 전체 회귀에 쓴 클래스와, Mapper XML 5개는 `605416b4`의 소스와 같다.
+* *도구 일치.* 러너와 라이브러리 166개가 두 번들에서 같다. Mapper XML은 내용이 같고 줄바꿈만 기준본이 CRLF, 적용본이 LF다. 러너는 SQL의 공백을 정리한 뒤 해시를 만들므로 판정에 영향이 없다. 비교기와 합성 데이터는 P5 완료 뒤 바뀌지 않았다.
+* *기록 보존.* `build/phase06-p5`의 파일 28,781개는 번들을 다시 만들기 전후로 해시가 같다. Z1-0에서 만든 번들은 `build/phase06-p5-z1/bundles-z1-0`에 따로 두었다.
+* *미검증 범위.* 합성 데이터와 서비스 직접 호출에 한정한다. 실제 브라우저, HTTP 필터, 운영 파일 저장소, 실제 데이터는 확인하지 않았다.
+
+[[phase06-z1-1]]
+=== Z1-1~Z1-4 기존 실패 정비와 모듈 경계 정리
+
+2026-12-27에 구현하고 각각 커밋했다. 모든 실행은 DB·Flyway·외부 HTTP를 막은 상태에서 했다.
+
+[cols="1,1,5,3",options="header"]
+|===
+| 단위 | 커밋 | 내용 | 검증
+
+| Z1-1
+| `6da9fa15` `8ba794c2` `d0c0a7c7` `5f068872`
+| 기존 실패 133건을 link:#phase06-z1-6-failures[원인별로 정비]했다. 그중 1건은 운영 결함이었다. 일반 웹페이지의 403에도 v1 API의 JSON이 나가던 문제이며, v1 API만 JSON으로 답하고 나머지는 기존 403 화면을 쓰도록 `SecurityConfig`를 고쳤다. 접근 권한과 CSRF 규칙은 그대로다.
+| 관련 4,488건 중 실패 0건, 건너뜀 5건. 403 회귀 테스트 9건 추가
+
+| Z1-2
+| `37599713`
+| 공통 타입이 웹을 참조하던 부분을 `ApiRejectionRoutes`로 분리했다. 지역 매칭은 `service.category`의 `KoreanRegionMatchService`로, 본문 이미지 규칙과 공개 이미지 경로는 `service.file`로 옮겼다. `IpAddresses`, `TrustedProxies`, `SeoSiteUrl`은 코드를 옮기지 않고 공통 타입으로 재분류했다.
+| 전체 9,650건 실패 0건. 경계 예외 157건에서 83건. 코드 이동으로 35건, 재분류로 39건이 줄었다
+
+| Z1-3
+| `8defbd3a`
+| 북마크·댓글 Controller, 관리자 예외 처리, `TravelInfoApiErrors`, `CourseUrls`, 일기 PIN 예외 처리를 소유 모듈로 옮겼다. 예외 처리 관계 212줄을 이동 전에 기록해 비교했다.
+| 전체 9,655건 실패 0건. 예외 처리 관계는 나눈 Controller의 3줄만 늘어 215줄. 경계 예외 83건에서 37건
+
+| Z1-4
+| `605416b4`
+| 계정 남용 방지 타입 2개를 `identity.contract`로 옮기고, 소셜 가입 뒤의 로그인 처리를 `LoginCompletion` 계약으로 받게 했다. 횟수·시간·저장 키·오류 응답은 그대로다.
+| 전체 9,656건 실패 0건. 경계 예외 37건에서 24건. **실제 소셜 가입 후 로그인은 미검증**
+|===
+
+[[phase06-z1-6]]
+=== Z1-6 최종 정리와 Phase 06 완료 판정
+
+* *상태.* 2026-12-27 전체 회귀, 원장과 문서 갱신을 마쳤다. 운영 코드와 테스트는 바꾸지 않았다. 기준 소스는 `605416b4`다.
+* *Java.* 9,656건 중 9,651건 통과, 실패·오류 0건, 건너뜀 5건이다. Z1-4의 실행과 테스트 목록이 같다. 이름에 실행 시각이 들어가는 `SocialSignupServiceTest` 16건만 표시가 다르다. 갱신한 원장으로 `compare-phase06-tests.ps1`을 실행해 통과했다.
+* *JavaScript.* `*.test.cjs`와 `*.test.js` 60개 파일의 409건이 모두 통과했다. 별도 화면 fixture가 필요한 `*.browser.cjs`는 실행하지 않았다.
+* *실행 조건.* DB 주소는 존재하지 않는 `jdbc:tripbora-offline:`, Flyway와 스케줄은 끔, 외부 HTTP는 닫힌 로컬 포트로 막았다. 결과 XML은 `build/phase06-z1-6/ledger-check`에 있다.
+
+[[phase06-z1-6-boundaries]]
+==== 남은 모듈 경계 예외 24건
+
+link:../../src/test/resources/phase06/module-boundaries.tsv[예외 목록]은 B2의 323건에서 24건으로 줄었다. 다른 모듈의 Mapper 직접 접근과 내부 구현 접근은 0건이다. 남은 순환은 `identity`와 `web`, `identity`와 `community`의 두 쌍이며 각각 양방향 2행이다.
+
+[cols="3,1,5,2",options="header"]
+|===
+| 예외 | 행 | 유지 근거 | 담당 단계
+
+| 로그인 화면의 `LoginThrottle`·`LoginThrottleStatus`·`LoginFormState` 참조, 계정 화면·API의 `AccountSessionTermination`·`ExpiredWithdrawalResponse` 참조
+| 방향 6
+| 로그인 제한과 세션 종료는 Security 필터·핸들러와 같은 구현을 써야 정책이 갈라지지 않는다. `LoginFormState`는 세션 키가 클래스 이름에서 나와 옮기면 키가 바뀐다.
+| 의도적으로 유지. Phase 09 종합 보안 점검에서 재확인
+
+| `identity` ↔ `web`
+| 순환 2
+| 위 6행이 만드는 순환이다. 웹에서 회원 서비스로 가는 방향은 정상이다.
+| 위와 같음
+
+| 마이페이지·공개 프로필의 게시글·북마크·댓글 조회(`MyPageController` 4, `PublicProfileController` 1, `MemberProfileApiController` 2)
+| 방향 7
+| 한 화면과 응답에 회원과 커뮤니티 정보를 함께 담는다. 지금 나누면 기존 화면과 v1 응답의 조합 위치를 바꿔야 한다.
+| Phase 08에서 화면 이전과 함께 조합 위치를 정함
+
+| `community` ↔ `identity`
+| 순환 2
+| 위 7행이 만드는 순환이다. 커뮤니티에서 회원으로 가는 방향은 허용된 의존이다.
+| 위와 같음
+
+| `MyPageBookmarkService`의 `CountryCategoryService`·`ReferenceNameLocalizationService` 참조
+| 방향 2
+| 북마크한 여행지의 지역 이름을 소유 서비스로 읽는 정상 조회다. 순환을 만들지 않는다. 허용 규칙에 `community → reference`를 넣으면 앞으로의 모든 참조가 허용되므로 지금은 두 행으로 좁게 둔다.
+| Phase 07에서 허용 규칙 전환 여부 결정
+
+| `DiscoveryApiView`의 응답 5종이 쓰는 `TravelInfoApiView.image`
+| 웹 어댑터 5
+| 다섯 응답이 이미지 주소 검사 메서드 하나를 함께 쓴다. 여러 응답 변환기에 비슷한 검사가 있어 따로 옮기면 중복이 는다.
+| Phase 07의 이미지 주소 검사 통합에서 해소
+|===
+
+*검사의 한계.* 경계 검사는 컴파일된 클래스를 읽는다. 컴파일할 때 값으로 바뀌는 상수만 쓰는 참조는 클래스에 남지 않아 찾지 못한다. Controller가 다른 모듈의 `*ApiSecurity` 경로 상수를 쓰는 경우가 여기에 해당한다.
+
+[[phase06-z1-6-failures]]
+==== 기존 실패 133건의 해소와 원장 갱신
+
+link:phase06-java-failures.tsv[원장]에서 실패 133행을 없애고 건너뜀 5행만 남겼다. 132건은 통과했고 1건은 건너뜀으로 바뀌었으므로 **통과로 세지 않는다.** 이전 원장은 커밋 `605416b4`에, 처음 실패의 이름은 link:phase05-baseline-failures.adoc[Phase 05 기준선]에 남아 있다.
+
+[cols="3,1,5",options="header"]
+|===
+| 원인 | 건수 | 해소
+
+| Windows 작업 사본의 CRLF 줄바꿈
+| 61
+| 3건은 스키마 문서를 읽는 테스트 도우미로, 58건은 `.gitattributes`의 `* text=auto eol=lf`로 해소했다. 저장소에 커밋된 내용은 원래 LF다.
+
+| 해시가 붙은 CSS·JS·이미지 주소
+| 36
+| `HashedAssets`가 해시를 실제 파일 내용과 대조한 뒤 논리 주소로 바꿔 비교한다.
+
+| 스키마 문서의 표기와 빠진 설명
+| 15
+| 13건은 `SchemaReference`로 뜻이 같은 표기를 통일하고 실제 정의에 맞췄다. 2건은 문서에서 빠진 노트 색상·종류 설명을 복원했다. 테이블 정의는 바꾸지 않았다.
+
+| 의도적으로 바뀐 화면과 설정
+| 9
+| 커밋 이력으로 의도한 변경임을 확인하고 기대값을 맞췄다. 요청 한도 55MB, 헤더 메뉴 구조, 댓글 정렬 버튼 등이다.
+
+| Windows 심볼릭 링크 권한
+| 8
+| 링크가 필요 없는 7건은 통과한다. `DiaryCoverLibraryPhotoStorageTest`의 1건은 링크를 만들 수 없어 건너뛴다.
+
+| 저장소에 없는 과거 SQL
+| 2
+| Git 이력의 원본을 실행하지 않는 테스트 자료로 `src/test/resources/db`에 두었다. Flyway 경로 밖이고 배포 jar에 들어가지 않는다.
+
+| Windows 경로 구분자
+| 1
+| 비교 전에 `/`로 맞춘다.
+
+| 웹페이지 403 응답
+| 1
+| 운영 결함이다. link:#phase06-z1-1[Z1-1]에서 `SecurityConfig`를 고쳤다.
+|===
+
+* *건너뜀 5건.* 모두 이 Windows에서 심볼릭 링크를 만들 수 없어 실행되지 않는다. 기존 3건에 위 1건과, 공용 준비 단계에서 나눈 `DestinationThumbnailCacheCleanupServiceTest`의 링크 확인 1건이 더해졌다. 현재 소스의 5건을 Phase 09에서 링크를 만들 수 있는 격리 Linux로 확인한다.
+* *간헐 실패 2건.* link:#phase06-r5[닉네임 추천]은 무작위 400회 안에 특정 조합이 나와야 통과하고, link:#phase06-destination-export-time-flake[여행지 내보내기]는 생성 시각의 초가 55일 때 실패한다. 이번에는 둘 다 통과했으나 **원인은 그대로다.** 운영 결함이 아닌 테스트의 문제이며 Phase 07에서 무작위 값과 시각을 고정한다.
+
+[[phase06-z1-6-phase05]]
+==== Phase 05 잔여 검증의 현재 상태
+
+Phase 06의 격리 MySQL 실행은 합성 데이터와 서비스 직접 호출로 트랜잭션·잠금·롤백의 일부 근거를 더했다. 대표 실데이터, HTTP, 브라우저의 검증을 대신하지 않는다. 항목별 상태는 link:phase05-completion.adoc#phase05-residual-status[Phase 05 완료 보고서]에 기록했다.
+
+[[phase06-z1-6-follow-ups]]
+==== 후속 과제와 담당 단계
+
+지금까지 담당 단계가 없던 항목은 이번에 정했다. 실제 착수와 정책 결정은 각 단계에서 승인을 받는다.
+
+[cols="1,6",options="header"]
+|===
+| 단계 | 과제
+
+| 사용자 승인 대기
+| 기본 출력 폴더의 link:#phase06-z1-stale-classes[잔존 클래스 28개] 정리
+
+| Phase 07
+a|
+* 응답 변환기의 비슷한 이미지 주소 검사 통합과 `DiscoveryApiView` 예외 5건 해소
+* `community → reference` 조회의 허용 규칙 전환 여부
+* 간헐 실패 2건의 무작위 값·시각 고정
+* 미사용 후보 확인: 호출되지 않는 동의 메서드, `DestinationSaveOrchestrationService.updateDestination`, `MyPageAccountService`의 `AccountAnonymizationService` 필드
+* 긴 메서드와 중복 분기 정리
+
+| Phase 08
+a|
+* 마이페이지·프로필의 화면 조합 위치와 예외 7건, `identity`와 `community`의 순환
+* **실제 소셜 가입 후 로그인**(`LoginCompletion`), 로그인·로그아웃·복구와 세션 전환의 브라우저 검증
+* 403 화면과 v1 API의 403 JSON, 일기 표지·PIN·비공개 사진, 관리자 가져오기 화면, 홈 축제
+* 다중 탭 STOMP·초대, 한글 입력기(IME)의 자동 저장, 다국어·SEO·모바일·PDF
+
+| Phase 09 · 우선
+a|
+* link:#phase06-t1-existing-issues[내보낸 참여자의 일정 저장]
+* link:#phase06-p2-direct-url[리뷰 사진 직접 URL 노출]
+* link:#phase06-p4-follow-ups[비공개·삭제·숨김 댓글의 좋아요 쓰기 권한 3건]
+* link:#phase06-d1-restricted-admin[이용제한 관리자의 접근 정책]
+
+| Phase 09 · 배포 전 필수
+a|
+* link:#phase06-x4-0[비공개 저장소 부재와 마운트 누락의 구분]
+* link:#phase06-x4-0-leftover[완료로 기록된 파기 작업의 잔존 파일 점검]
+
+| Phase 09 · 나머지
+a|
+* link:#phase06-t1-existing-issues[여행계획 동시성 4건], link:#phase06-i2-existing-issues[여행지 등록 5건], link:#phase06-i3-existing-issues[축제 등록 4건], link:#phase06-i4-existing-issues[JSON 보강 3건]
+* link:#phase06-i1-kto-duplicate[관광공사 사진의 동시 중복 등록], 화면이 보낸 사진 제목·촬영자를 그대로 저장하는 문제
+* link:#phase06-x3-existing-issues[계정 파기의 닉네임 잔존·교착·고아 파일], link:#phase06-p5-potential-issues[북마크와 여행정보 삭제의 잠재 문제 3건]
+* link:#phase06-p4-follow-ups[동시 좋아요 추가의 HTTP 500과 기존 좋아요 수 감사], link:#phase06-f2[기존 MVC 썸네일 정리 폼의 확인 방식]
+* link:#phase06-t1-hidden-destination[비공개 여행지 정보의 복사 정책]
+* 심볼릭 링크 테스트 5건의 Linux 실행, 로그인 제한·세션 종료 예외 6건의 재확인
+* 성능 측정과 종합 보안 점검
+
+| Phase 10
+a|
+* 실제 데이터 복제본의 전체 사용자 흐름, DB·파일 복구와 롤백 리허설
+* 운영 저장소의 소유자·권한·마운트, 운영 라우팅·캐시와 배포
+|===
+
+[[phase06-z1-6-verdict]]
+==== Phase 06 완료 조건 대조
+
+[cols="3,1,5",options="header"]
+|===
+| 조건 | 판정 | 근거
+
+| API·HTTP·STOMP 계약 유지
+| 충족
+| REST 233개, HTTP 735개, STOMP 9개 매핑 기준이 통과했다. OpenAPI 파일은 Phase 06 시작 뒤 바뀌지 않았다.
+
+| 비즈니스 동작 유지
+| 충족
+| 전체 회귀의 실패가 0건이고 단위별 격리 MySQL 전후 비교를 통과했다. 승인받은 변경만 다르다. 결함 수정 4건은 link:#phase06-p4-same-remove-fix[동시 좋아요 취소], link:#phase06-x4-0[일기 사진 파기], link:#phase06-i4-2[JSON 보강의 결과 안내], link:#phase06-z1-1[웹페이지 403 화면]이다. link:#phase06-i3-2[축제 사진 다운로드]는 저장 트랜잭션 밖으로 옮겼다.
+
+| 화면·DB 스키마 유지
+| 충족
+| 템플릿, CSS·JS, Flyway migration은 Phase 06 시작 뒤 바뀌지 않았다. 실제 브라우저는 확인하지 않았다.
+
+| 다른 모듈의 Mapper와 내부 구현 접근 제거
+| 충족
+| 예외 0건이며 새 위반은 `ModuleBoundaryTest`가 거절한다.
+
+| 허용되지 않은 접근과 순환 의존성 개선
+| 충족
+| 예외 323건에서 24건, 순환 행 93건에서 4건으로 줄었다. **순환이 모두 없어진 것은 아니다.** 남은 예외마다 근거와 담당 단계가 있다.
+
+| Spring DI·MyBatis·트랜잭션·Security
+| 충족
+| 전체 컨텍스트, Mapper XML, 보안 테스트가 통과했다. 앱을 실제로 기동해 확인하지는 않았다.
+
+| 단일 애플리케이션 유지
+| 충족
+| Gradle 프로젝트와 배포 단위는 하나다.
+
+| 수정한 P5 도구의 재검증
+| 충족
+| link:#phase06-z1-5-result[실행 `4dec450b246e`]
+
+| Phase 05 잔여 검증의 상태 갱신
+| 충족
+| 상태와 담당 단계를 기록했다. 검증 자체가 끝났다는 뜻은 아니다.
+|===
+
+**Phase 06의 완료 기준을 충족해 2026-12-27 완료로 판정한다.** 위 후속 과제와 미검증 항목은 완료로 해소된 것으로 보지 않는다. 운영 배포 승인은 Phase 10에서 따로 다룬다. Phase 07은 시작하지 않았다.
 
 == 1. 고정 조건과 작업 방식
 
@@ -2360,11 +2602,11 @@ $env:DB_URL = 'jdbc:tripbora-offline:'
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/compare-phase06-tests.ps1
 ----
 
-기준선 실패가 있으면 Gradle은 종료 코드 1을 반환한다. XML이 생성된 전체 테스트 실행에 비교 스크립트를 사용한다. 출력 위치를 바꿨다면 `-ResultsDirectory`에 해당 XML 디렉터리를 지정한다.
+기준선 실패가 있으면 Gradle은 종료 코드 1을 반환한다. link:#phase06-z1-6-failures[Z1에서 고정 실패를 모두 정비]한 뒤로는 실패가 하나라도 있으면 새 회귀로 보고 조사한다. XML이 생성된 전체 테스트 실행에 비교 스크립트를 사용한다. 출력 위치를 바꿨다면 `-ResultsDirectory`에 해당 XML 디렉터리를 지정한다.
 
 === B0 고정 실패 135건의 조사 단위
 
-아래는 B0 당시 원장 기준 상호 배타적인 배정이다. 증상별 교차 집계는 AssertionError 118, AssertionFailedError 5, ArgumentsAreDifferent 1, StringIndexOutOfBoundsException 1, NoSuchFileException 2, FileSystemException 8이다. 예외명만으로 제품 결함 여부를 판정하지 않는다. 현재 원장은 link:#phase06-s6-ledger-update[S6 갱신]을 반영해 고정 실패 133건을 관리한다.
+아래는 B0 당시 원장 기준 상호 배타적인 배정이다. 증상별 교차 집계는 AssertionError 118, AssertionFailedError 5, ArgumentsAreDifferent 1, StringIndexOutOfBoundsException 1, NoSuchFileException 2, FileSystemException 8이다. 예외명만으로 제품 결함 여부를 판정하지 않는다. link:#phase06-s6-ledger-update[S6 갱신]으로 133건이 됐고, link:#phase06-z1-6-failures[Z1에서 모두 정비]해 현재 원장에는 실패 없이 건너뜀 5건만 있다. 아래 표는 당시의 조사 기록이다.
 
 [cols="2,4,5",options="header"]
 |===
@@ -2685,7 +2927,7 @@ B0에서는 같은 메서드의 다른 단언에서 Retry-After 기대값 20초�
 | 모든 적용 단위
 | 높음
 | 모듈별 예외 원장 재대조와 전체 회귀, Phase 05 잔여 검증 상태 갱신, link:#phase06-z1-stale-classes[잔존 클래스 문제]와 link:#phase06-z1-home-festival-region[홈 축제의 지역 매칭 방향], link:#phase06-z1-log-level-order[로그 수준에 따른 테스트 순서 의존] 검토, link:#phase06-z1-p5-runner[수정한 P5 검증 도구]의 재검증
-| §4 통과 및 미검증 목록·담당 단계·근거 명시. 남은 금지 접근은 완료로 표시하지 않는다.
+| §4 통과 및 미검증 목록·담당 단계·근거 명시. 남은 금지 접근은 완료로 표시하지 않는다. link:#phase06-z1-6-verdict[완료 조건 대조]
 |===
 
 === 교차 Mapper 필드 49개의 작업 배정
@@ -2719,7 +2961,7 @@ B2는 기존 Mockito가 사용하는 Byte Buddy의 ASM과 JUnit을 재사용한�
 * 기존 계층 패키지는 분석 문서의 소유권표로 분류한다. 파일·달력·번역의 공통 기능과 언어·principal 등 코드에 명시된 공유 타입을 허용한다. 같은 도메인의 서비스와 Mapper, 허용 방향의 업무 조회와 상위 조율의 업무 호출도 허용한다.
 * 금지 방향, 외부 영속성 접근, 업무 코드의 웹 어댑터 의존을 검사한다. 옮긴 업무 패키지의 외부 공개 타입은 `<도메인>.contract`에 둔다. 신규 패키지의 내부 구현과 타입은 인자·반환·제네릭·annotation·메서드 본문의 참조에도 같은 규칙을 적용한다.
 * 예외 키는 규칙·출발 타입·대상 타입이며 순환은 모듈 방향으로 기록한다. 기존 순환에 새 방향이 생기면 실패한다. 사라진 예외도 검사하므로 제거와 목록 축소를 함께 검토한다. 기존 결합을 옮길 때 이전·이후 타입과 해소 작업 ID를 근거로 남긴다. 출력으로 목록 전체를 교체하면 신규 위반도 허용되므로 개별 diff로 검토한다.
-* 기존 평면 `model`, `dto`의 선언 소유권, XML·템플릿·문자열 기반 DI·리플렉션·런타임 이벤트 연결은 정적 스캔의 한계다. 해당 이동에서 계약 테스트와 XML·Spring DI를 함께 대조한다.
+* 기존 평면 `model`, `dto`의 선언 소유권, XML·템플릿·문자열 기반 DI·리플렉션·런타임 이벤트 연결은 정적 스캔의 한계다. 컴파일할 때 값으로 바뀌는 상수만 쓰는 참조도 찾지 못한다. 해당 이동에서 계약 테스트와 XML·Spring DI를 함께 대조한다.
 * link:../../src/main/java/com/tripbora/config/MyBatisConfig.java[MyBatisConfig] 14행의 `com.tripbora.repository` scan과 수동 SqlSessionFactory, `application.yml` 149행의 `com.tripbora.model` alias·`classpath:mapper/*.xml`을 함께 확인한다. C2는 이동한 persistence 패키지만 scan에 추가한다. XML namespace·include·resultMap·typeHandler·FQCN·enum·camelCase·테스트 경로를 동시 대조한다. XML 파일 위치는 유지한다.
 * Spring 빈·한정자·주입 목록·AOP proxy·자가 호출·전파·격리·rollback·이벤트 시점을 확인한다. 예컨대 `CourseThemeService.replaceThemes`는 MANDATORY다. ControllerAdvice의 assignableTypes, Security matcher 상수, 테스트의 `Path.of`, 별도 backfill 설정도 추적한다. 빈/Mapper 검증은 DB 연결과 seed·Flyway·스케줄 실행이 없는 기존 테스트 구성에서 수행한다.
 
@@ -2732,5 +2974,7 @@ B2는 기존 Mockito가 사용하는 Byte Buddy의 ASM과 JUnit을 재사용한�
 . `git diff --check`, `git status --short`와 범위별 diff, 계약 차이·경계 위반 전후·통과/실패/skip·미검증을 기록한다. 신규 회귀, DI/Mapper 누락, 응답·보안·파일 차이가 있으면 다음 의존 작업을 중지한다. 해당 단위의 호출자·설정·XML·테스트를 함께 수정하거나 사용자가 직전 검증본으로 복귀한다. 데이터 변경이 발생한 격리 검증은 복제본과 임시 파일을 한 쌍으로 복원한다.
 
 === 후속 단계
+
+확정한 과제와 담당 단계는 link:#phase06-z1-6-follow-ups[Z1-6의 후속 과제 표]를 따른다. 아래는 최초 계획의 구분이다.
 
 Phase 06에서 변경한 경계의 필수 증거와 완료 범위는 해당 작업에 남긴다. Phase 05의 8181 공개 코스 표본은 과거 증거다. 남은 실제 OAuth·이메일·공급자 장애·파일/DB rollback은 별도 승인 전 미검증이다. Phase 07은 긴 메서드·중복·미사용 후보, 08은 전체 브라우저·모바일·다국어·SEO·STOMP·편집기/PDF 연동, 09는 실데이터 성능·종합 보안·링크와 저장소 동시성, 10은 전체 사용자 흐름·복구·운영 배포 및 롤백 리허설을 담당한다.

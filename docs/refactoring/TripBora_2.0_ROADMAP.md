@@ -349,7 +349,7 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 #### Phase 05 전체 점검
 
 - [x] 승인된 REST 구현 범위 전체의 Spring 매핑·OpenAPI, 기존 JSON 재사용, MVC·리다이렉트·STOMP 유지 근거와 기준선 실패 목록을 대조했다. [종합 완료 보고서](phase05-completion.adoc) · [기준선 실패 목록](phase05-baseline-failures.adoc)
-- [ ] 대표 실데이터 CRUD·DB와 파일 롤백·실제 공급자 및 브라우저 통합의 잔여 검증을 수행한다. [완료 조건과 이관](phase05-completion.adoc#phase05-gates)
+- [ ] 대표 실데이터 CRUD·DB와 파일 롤백·실제 공급자 및 브라우저 통합의 잔여 검증을 수행한다. Phase 06의 격리 MySQL 실행으로 트랜잭션·잠금·롤백의 일부만 합성 데이터로 확인했다. 대표 실데이터, 실제 공급자, 브라우저는 미검증이다. [완료 조건과 이관](phase05-completion.adoc#phase05-gates) · [2026-12-27 현재 상태](phase05-completion.adoc#phase05-residual-status)
 
 ### Phase 06 — 모듈러 모놀리스 전환 (API 계약 유지)
 - [x] B0에서 기준 커밋 전체 Java 8,772건과 고정 실패 135건, skip 3건을 대조했다. 같은 Wikimedia 테스트의 Retry-After 간헐 증상은 별도로 기록했다. [B0–B2 검증 결과](phase06-plan.adoc#phase06-b0-b2)
@@ -369,13 +369,13 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] R7에서 고객지원·탐색의 웹 타입 의존을 정리하고 대시보드 집계 서비스를 운영 모듈에 귀속했다. 기존 경계 예외 18건을 제거했으며 집중 198건과 계약·모듈 경계 검증을 통과했다. [R7 검증 결과](phase06-plan.adoc#phase06-r7)
 - [x] R8에서 원문 reader·언어 backfill 5종을 콘텐츠 소유자에 귀속해 도메인 외부 직접 Mapper 참조 10개를 내부화했다. 집중 132건과 계약·모듈 경계 검증을 통과했고 R6–R8 신규 경계 위반은 0건이다. [R8 의존성 및 검증 결과](phase06-plan.adoc#phase06-r8)
 - [x] R6–R8 누적 Java 8,803건에서 고정 실패 135건, 건너뜀 3건이 원장과 일치했다. 신규 회귀는 0건이다. REST 233개, HTTP 735개, STOMP 9개와 기존 모듈 경계 예외 273건을 확인했다. R6–R8은 커밋 가능하다. [누적 검증 결과](phase06-plan.adoc#phase06-r6-r8-cumulative)
-- [ ] R5 전체 회귀에서 발견되고 R4에서도 재현된 닉네임 추천 간헐 실패를 미해결 검증 항목으로 유지한다. 이번 누적 실행에서는 닉네임 추천과 Wikimedia 간헐 실패가 모두 재현되지 않았다. [누적 검증의 간헐 실패 추적](phase06-plan.adoc#phase06-r6-r8-cumulative)
+- [ ] **Phase 07로 이관.** R5 전체 회귀에서 발견되고 R4에서도 재현된 닉네임 추천 간헐 실패를 미해결 검증 항목으로 유지한다. 당시 누적 실행에서는 닉네임 추천과 Wikimedia 간헐 실패가 모두 재현되지 않았다. [누적 검증의 간헐 실패 추적](phase06-plan.adoc#phase06-r6-r8-cumulative)
 - [x] R9 착수 전 S6의 여행지 MVC 필터·페이지 링크 검증을 보완했다. 기존 실패 2건이 통과했고 집중 Java 100건과 관련 JavaScript 14건을 확인했다. [S6 보완](phase06-plan.adoc#phase06-r9-s6)
 - [x] R9에서 여행지 목록의 북마크·댓글 수와 갤러리 조회를 웹 조합으로 옮겼다. 집중 Java 296건 중 294건 통과, 기존 건너뜀 2건이며 REST·HTTP·STOMP 계약을 확인했다. 모듈 경계 예외 7건을 제거했고 신규 위반은 0건이다. 전체 Java 회귀는 R10 완료 후 누적 검증에서 수행한다. [R9 호출 흐름과 검증 결과](phase06-plan.adoc#phase06-r9)
 - [x] R10에서 댓글·리뷰·콘텐츠 조치의 행위자 조회 5곳을 identity 계약에 연결했다. 집중 Java 441건 중 439건 통과, 원장과 일치하는 기존 실패 1건과 건너뜀 1건을 확인했다. REST·HTTP·STOMP 계약이 일치했고 모듈 경계 예외 5건을 제거했다. 전체 Java 회귀는 R9–R10 누적 검증에서 수행한다. [R10 호출 흐름과 검증 결과](phase06-plan.adoc#phase06-r10)
 - [x] R9–R10 누적 Java 8,812건에서 8,675건 통과, 기존 실패 133건, 시각 의존 단언 실패 1건, 기존 건너뜀 3건을 확인했다. 신규 테스트 9건은 모두 통과했다. 테스트 누락과 구현 회귀는 0건이다. REST 233개, HTTP 735개, STOMP 9개와 모듈 경계 예외 261건을 대조했다. R9–R10은 자동 검증 기준으로 커밋 가능하다. [누적 검증 결과](phase06-plan.adoc#phase06-r9-r10-cumulative)
 - [x] 전체 회귀에서 통과한 S6 두 행을 제거해 고정 실패 원장을 135건에서 133건으로 갱신했다. 기존 XML을 재대조한 결과 고정 실패 133건과 건너뜀 3건이 원장과 일치했다. [원장 갱신 및 재대조](phase06-plan.adoc#phase06-s6-ledger-update)
-- [ ] 여행지 내보내기 테스트에서 `generatedAt`의 초가 `:55`일 때 발생하는 시각 의존 단언 실패를 별도로 추적한다. [간헐 실패 근거](phase06-plan.adoc#phase06-destination-export-time-flake)
+- [ ] **Phase 07로 이관.** 여행지 내보내기 테스트에서 `generatedAt`의 초가 `:55`일 때 발생하는 시각 의존 단언 실패를 별도로 추적한다. [간헐 실패 근거](phase06-plan.adoc#phase06-destination-export-time-flake)
 - [x] P3에서 게시글·코스·여행정보 북마크 대상 잠금 조회를 각 소유 서비스에 위임했다. 변경 후 집중 Java 199건 중 197건 통과, 원장과 일치하는 기존 실패 2건, 신규 실패 0건이다. REST·HTTP·STOMP 계약을 확인했고 모듈 경계 예외는 261건에서 259건으로 줄었다. [P3 구현 및 자동 검증](phase06-plan.adoc#phase06-p3)
 - [x] P3 격리 DEV에서 동시 북마크 요청, 삭제·숨김 경합, 실제 롤백을 변경 전후 각각 32건 통과했다. 저장 로그의 비교 결과가 일치하고 임시 컨테이너와 네트워크도 정리됐다. P3 완료 기준을 충족해 커밋 가능하다. [P3 통합 검증 결과](phase06-plan.adoc#phase06-p3-dev)
 - [x] P4에서 여행지 접근 판정을 카탈로그 서비스에, 여행지 댓글의 좋아요 카운터 갱신을 댓글 서비스에 위임했다. 집중 Java 221건 중 220건 통과와 기존 건너뜀 1건을 확인했다. SQL과 REST·HTTP·STOMP 계약은 일치했고 모듈 경계 예외는 259건에서 257건으로 줄었다. [P4 구현 및 자동 검증](phase06-plan.adoc#phase06-p4)
@@ -383,11 +383,11 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] P4 격리 MySQL 실행 `23d5f82c9387`에서 변경 전후 20건의 결과가 일치했다. 신규 회귀는 0건이고 동일 회원 동시 취소의 기존 카운터 결함 1건이 재현됐다. 임시 컨테이너와 네트워크 정리를 확인했다. [P4 통합 검증 결과](phase06-plan.adoc#phase06-p4-dev)
 - [x] P4 동일 회원 동시 취소의 후행 0행 삭제에서 카운터 갱신을 건너뛰도록 수정했다. 집중 Java 223건 중 222건 통과와 기존 건너뜀 1건을 확인했다. 계약과 모듈 경계 검사를 통과했고 사용자 실행 번들을 준비했다. [P4 취소 수정과 실행 명령](phase06-plan.adoc#phase06-p4-same-remove-fix)
 - [x] P4 후속 격리 MySQL 실행 `fcf023f20552`에서 `same-remove`의 후행 카운터 갱신이 생략돼 실제 좋아요 0행·카운터 0을 확인했다. 나머지 19건이 일치했고 `P4_VERDICT PASS`와 임시 Docker 자원 정리를 확인했다. P4 구조 변경과 동시 취소 수정은 완료 기준을 충족해 커밋 가능하다. [P4 완료 판정](phase06-plan.adoc#phase06-p4-result)
-- [ ] 동일 회원의 동시 좋아요 추가에서 중복 키 예외로 반환되는 HTTP 500의 응답 정책을 확정하고 검증한다. [P4 후속 추적](phase06-plan.adoc#phase06-p4-follow-ups)
-- [ ] 비공개 여행지 댓글, 소프트 삭제 댓글, 관리자 숨김 댓글의 좋아요 쓰기 권한 검사 공백 3건을 별도로 다룬다. [P4 후속 추적](phase06-plan.adoc#phase06-p4-follow-ups)
-- [ ] 기존 `destination_comments.likes`의 음수·실제 좋아요 행 수 불일치를 별도 승인된 복제본에서 감사한다. 발생 범위와 보정 필요 여부를 확인한다. [P4 후속 추적](phase06-plan.adoc#phase06-p4-follow-ups)
+- [ ] **Phase 09로 이관.** 동일 회원의 동시 좋아요 추가에서 중복 키 예외로 반환되는 HTTP 500의 응답 정책을 확정하고 검증한다. [P4 후속 추적](phase06-plan.adoc#phase06-p4-follow-ups)
+- [ ] **Phase 09로 이관.** 비공개 여행지 댓글, 소프트 삭제 댓글, 관리자 숨김 댓글의 좋아요 쓰기 권한 검사 공백 3건을 별도로 다룬다. [P4 후속 추적](phase06-plan.adoc#phase06-p4-follow-ups)
+- [ ] **Phase 09로 이관.** 기존 `destination_comments.likes`의 음수·실제 좋아요 행 수 불일치를 별도 승인된 복제본에서 감사한다. 발생 범위와 보정 필요 여부를 확인한다. [P4 후속 추적](phase06-plan.adoc#phase06-p4-follow-ups)
 - [x] F2에서 여행지 썸네일의 변경금지 판정을 카탈로그에, 캐시 정리 계획과 실행을 운영 서비스에 귀속했다. 변경 전후 집중 Java 각각 121건과 격리 Linux 파일 검증 각각 10건이 통과했다. Linux 실행에서 Windows 링크 생성 문제로 실패하던 S1 테스트 7건을 확인했다. REST·HTTP·STOMP 계약은 일치했고 모듈 경계 예외는 257건에서 253건으로 줄었다. [F2 구현 및 검증](phase06-plan.adoc#phase06-f2)
-- [ ] F1의 MVC 확인은 파일 수와 총량만 비교하고 REST는 fingerprint도 비교한다. 같은 크기의 경로 교체에서 두 동작을 재현했다. MVC 폼과 확인 정책은 별도 유지보수 항목이다. [F1 확인 절차 재현](phase06-plan.adoc#phase06-f2)
+- [ ] **Phase 09로 이관.** F1의 MVC 확인은 파일 수와 총량만 비교하고 REST는 fingerprint도 비교한다. 같은 크기의 경로 교체에서 두 동작을 재현했다. MVC 폼과 확인 정책은 별도 유지보수 항목이다. [F1 확인 절차 재현](phase06-plan.adoc#phase06-f2)
 - [x] X1의 R9·P3·P4·F2 완료 근거를 대조하고 여행지·댓글 사진 조회와 영향 코스 조회·STOP 복구를 소유 서비스에 위임했다. 변경 전 184건과 REST 회귀 2건을 포함한 변경 후 186건이 통과했다. REST·HTTP·STOMP 계약은 일치했고 모듈 경계 예외는 253건을 유지했다. [X1 구현 및 자동 검증](phase06-plan.adoc#phase06-x1)
 - [x] X1의 합성 MySQL·임시 파일 검증 7개 시나리오와 전후 비교기를 준비했다. 두 번들의 서비스·Mapper 로딩과 비교기의 합성 로그 처리를 확인했다. [격리 검증 준비](phase06-plan.adoc#phase06-x1-dev)
 - [x] X1 최종 완료. 격리 MySQL 실행 `adf6c0a4c415`에서 변경 전후 각각 7건의 정합성·트랜잭션 결과와 SQL 호출 순서·행 수가 일치했다. `X1_COMPARE MATCH 7`, `X1_VERDICT PASS`, `X1_CLEANUP containers=0 networks=0`을 대조했다. [통합 검증 결과](phase06-plan.adoc#phase06-x1-dev)
@@ -398,12 +398,12 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] P1 최종 완료. 격리 MySQL 실행 `f0e7895a9b20`에서 변경 전후 6개 시나리오의 결과와 SQL 호출 순서가 일치했다. 가입 롤백, 동의 증명 보존, 이메일 토큰의 재발급·만료·활성화를 확인했고 `P1_COMPARE MATCH 6`, `P1_VERDICT PASS`, `P1_CLEANUP containers=0 networks=0`을 대조했다. [P1 통합 검증 결과](phase06-plan.adoc#phase06-p1-dev)
 - [x] P2에서 정책·약관 조회와 철회 증명을 policy에, 회원 잠금·사진 권한·사진 철회를 community에 귀속했다. 같은 57개 클래스의 자동 검증에서 562건 중 561건 통과와 기존 건너뜀 1건을 확인했고 모듈 경계 예외는 244건에서 239건으로 줄었다. [P2 구현 및 자동 검증](phase06-plan.adoc#phase06-p2)
 - [x] P2 최종 완료. 격리 MySQL 실행 `c7295d8cd405`에서 변경 전후 7개 시나리오의 결과, SQL 호출 순서, 쓰기 행 수, SQL 해시가 일치했다. 철회 범위와 롤백, 승인·업로드 경합, 파일 정합성을 확인했고 `P2_COMPARE MATCH 7`, `P2_VERDICT PASS`, `P2_CLEANUP containers=0 networks=0`을 대조했다. [P2 통합 검증 결과](phase06-plan.adoc#phase06-p2-result)
-- [ ] 심사 대기·반려·철회·숨김 리뷰 사진과 탈퇴 회원의 사진이 직접 URL로 열리는 보안 문제를 별도로 다룬다. P2에서 해소되지 않았으며 Phase 09 보안 검토 항목으로 유지한다. 접근 정책 결정이 필요하다. [리뷰 사진 직접 URL 노출](phase06-plan.adoc#phase06-p2-direct-url)
+- [ ] **Phase 09로 이관.** 심사 대기·반려·철회·숨김 리뷰 사진과 탈퇴 회원의 사진이 직접 URL로 열리는 보안 문제를 별도로 다룬다. P2에서 해소되지 않았으며 Phase 09 보안 검토 항목으로 유지한다. 접근 정책 결정이 필요하다. [리뷰 사진 직접 URL 노출](phase06-plan.adoc#phase06-p2-direct-url)
 - [x] D1의 선행 조건 P2·S1·S2 충족을 확인하고 S5·S8의 기존 실패를 원인별로 분류했다. 일기 관련 테스트의 기존 실패 42건은 변경 전후가 같고 원장과 일치하며 신규 회귀는 0건이다. [S5·S8 분류](phase06-plan.adoc#phase06-d1-s5-s8)
 - [x] D1 최종 완료. 격리 MySQL 실행 `75f6df6551de`에서 변경 전후 10개 시나리오의 결과, SQL 호출 순서, 쓰기 행 수, SQL·데이터 해시가 일치했다. 등록·심사 실패 시 DB와 파일의 롤백, 관리자 동시 심사, 중복 신고를 확인했고 `D1_COMPARE MATCH 10`, `D1_VERDICT PASS`, `D1_CLEANUP containers=0 networks=0`을 대조했다. [D1 통합 검증 결과](phase06-plan.adoc#phase06-d1-result)
-- [ ] D1의 표지 등록·신고·심사 화면과 세션 만료, PIN 잠김, 비공개 사진 응답은 실제 브라우저에서 검증하지 않았다. Phase 08·10 통합 검증에서 확인한다. [D1 완료 근거와 이관](phase06-plan.adoc#phase06-d1-remaining)
-- [ ] 일기 관련 기존 실패 42건을 별도 테스트 정비 항목으로 다룬다. 자산 주소 해시, CRLF, 스키마 문서 문구 등 원인별로 정비하며 D1에서 기대값을 바꾸지 않았다. [테스트 정비 항목](phase06-plan.adoc#phase06-d1-s5-s8)
-- [ ] 이용제한(`RESTRICTED`) 관리자가 신고 심사와 복구를 계속할 수 있는 기존 접근 정책을 Phase 09 보안 검토 항목으로 유지한다. [이용제한 관리자의 접근 정책](phase06-plan.adoc#phase06-d1-restricted-admin)
+- [ ] **Phase 08·10으로 이관.** D1의 표지 등록·신고·심사 화면과 세션 만료, PIN 잠김, 비공개 사진 응답은 실제 브라우저에서 검증하지 않았다. Phase 08·10 통합 검증에서 확인한다. [D1 완료 근거와 이관](phase06-plan.adoc#phase06-d1-remaining)
+- [x] 일기 관련 기존 실패 42건을 Z1에서 원인별로 정비했다. 41건은 통과하고, 심볼릭 링크 테스트 1건은 이 PC에서 건너뛰므로 Phase 09에서 확인한다. [당시 분류](phase06-plan.adoc#phase06-d1-s5-s8) · [해소 결과](phase06-plan.adoc#phase06-z1-6-failures)
+- [ ] **Phase 09로 이관.** 이용제한(`RESTRICTED`) 관리자가 신고 심사와 복구를 계속할 수 있는 기존 접근 정책을 Phase 09 보안 검토 항목으로 유지한다. [이용제한 관리자의 접근 정책](phase06-plan.adoc#phase06-d1-restricted-admin)
 - [x] X3에서 계정 파기의 커뮤니티·일기·번역 데이터 정리를 각 소유 도메인에 위임했다. 파기 트랜잭션과 SQL 순서·본문은 유지했다. 공통 집중 테스트 2,301건의 결과가 전후 같고 추가 테스트 9건이 통과했으며 신규 회귀는 0건이다. 모듈 경계 예외는 239건에서 228건으로 줄었다. [X3 구현 및 자동 검증](phase06-plan.adoc#phase06-x3)
 - [x] X3 최종 완료. 격리 MySQL 실행 `87ec9bd3815a`에서 변경 전후 12개 시나리오의 결과, SQL 호출 순서, 쓰기 행 수, SQL·데이터 해시가 일치했다. 쓰기 단계 15곳과 최종 갱신 실패의 전체 롤백, 복구와 파기의 경합, 파일 정합성을 확인했다. 서로 다른 회원의 동시 파기에서는 기존 교착이 전후 모두 재현됐고 전체 롤백과 재시도가 성공했다. `X3_COMPARE MATCH 12`, `X3_VERDICT PASS`, `X3_CLEANUP containers=0 networks=0`을 대조했다. [X3 통합 검증 결과](phase06-plan.adoc#phase06-x3-result)
 - [x] X4 사전 분석을 마치고 결함 수정 분리, 파기 조율자만 이동, 비정상 대상의 실패 처리, 과거 잔존 파일의 Phase 09 점검을 결정했다. [X4 사전 분석 결과와 결정](phase06-plan.adoc#phase06-x4-preanalysis)
@@ -428,18 +428,22 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [x] I4 최종 완료. 격리 MySQL 실행 `6588098ea549`에서 변경 전후 12개 시나리오의 최종 데이터, SQL 호출 순서, 쓰기 행 수, 트랜잭션 결과가 일치했다. 관리자 안내는 연결 유실 3건에서만 승인된 대로 달라졌다. 저장 도중, 커밋 직전, 커밋 후 응답 전에 실제 연결을 끊어 안내와 저장된 데이터를 대조했다. 전체 롤백과 재시도, 충돌, 티켓의 1회 사용도 확인했다. `I4_COMPARE MATCH 12`, `I4_VERDICT PASS`, `I4_CLEANUP containers=0 networks=0`을 대조했다. 관리자 브라우저와 실제 데이터는 검증하지 않았다. [I4 통합 검증 결과](phase06-plan.adoc#phase06-i4-result)
 - [x] T1 완료. 코스를 여행계획으로 가져오는 Controller와 토큰 클래스를 여행계획 패키지로 옮기고, 코스 조회를 `CoursePlanTemplates` 계약으로 좁혔다. URL, 응답, 세션과 토큰 정책, 권한, STOMP 동작은 그대로다. 전체 Java 9,558건에서 신규 회귀는 0건이고, 모듈 경계 예외는 163건에서 157건으로 줄었다. S7 기존 실패 25건은 줄바꿈 20건과 오래된 문구 단언 5건으로 분류했다. 격리 MySQL 실행 `3789c509a767`에서 변경 전후 10개 시나리오의 응답, 데이터, SQL, 트랜잭션, 메시지가 일치했다. `T1_COMPARE MATCH 10`, `T1_VERDICT PASS`, `T1_CLEANUP containers=0 networks=0`을 대조했다. 이 실행에서 재현된 기존 동시성 결함 5건은 Phase 09에서 다룬다. IME, 로그인한 브라우저, 실제 WebSocket 구독, 실제 데이터는 검증하지 않았다. [T1 결과](phase06-plan.adoc#phase06-t1-result)
 - [x] Z1-0에서 테스트의 로그 순서 의존성을 없애고, 소스 없는 클래스의 탐지를 추가하고, P5 번들과 결과의 출력 폴더를 분리했다. 운영 코드는 바꾸지 않았다. 전체 Java 9,562건에서 신규 회귀는 0건이고 실패 133건과 건너뜀 3건은 원장과 일치한다. MySQL은 실행하지 않았다. [Z1-0 결과](phase06-plan.adoc#phase06-z1-0)
-- [ ] 관광공사 사진의 제목·촬영자로 화면이 보낸 값을 그대로 쓰는 문제는 별도 후속 과제로 둔다. 동시 중복 등록은 Phase 09에서 다룬다. [I1-1 결과](phase06-plan.adoc#phase06-i1-1)
-- [ ] 검증 번들 빌드로 Gradle 출력 경로가 바뀐 뒤 `build/classes`에 옛 클래스가 남아 경계 검사가 거짓으로 실패하는 문제를 해소한다. Z1-0에서 탐지를 추가했으나 자동으로 지우지 않으며, 확인된 6개 파일은 남아 있다. 소스 파일 안의 중첩 클래스만 지운 경우는 찾지 못한다. [현상과 탐지의 한계](phase06-plan.adoc#phase06-z1-stale-classes)
-- [ ] `operations → translation` 순환 행의 근본 원인인 `shared → web` 참조를 Z1에서 검토한다. [원인과 해소 방안](phase06-plan.adoc#phase06-x4-boundary)
-- [ ] `HomeFestivalRegionService`가 관광공사 지역 매칭을 직접 참조해 `travelinfo`와 `ingestion`의 순환이 남는 문제를 Z1에서 검토한다. I3 범위에서 제외했다. [근거와 검토 범위](phase06-plan.adoc#phase06-z1-home-festival-region)
+- [x] Z1-1에서 기존 실패 133건을 원인별로 정비했다. 그중 하나는 일반 웹페이지의 403에도 API용 JSON이 나가던 운영 결함이며, 기존 403 화면이 나오도록 고쳤다. 접근 권한과 CSRF 규칙은 그대로다. [Z1-1~Z1-4 결과](phase06-plan.adoc#phase06-z1-1) · [원인별 해소](phase06-plan.adoc#phase06-z1-6-failures)
+- [x] Z1-2~Z1-4에서 공통 타입, Controller와 예외 처리, 계정 남용 방지와 로그인 마무리의 소속을 정리했다. 모듈 경계 예외는 157건에서 24건으로 줄었다. 이 중 39건은 코드 이동이 아니라 공통 타입 재분류다. 전체 Java 회귀는 단위마다 실패 0건이다. 실제 소셜 가입 후 로그인은 검증하지 않았다. [Z1-1~Z1-4 결과](phase06-plan.adoc#phase06-z1-1)
+- [x] Z1-6 최종 정리. Java 9,656건 중 실패 0건과 건너뜀 5건, JavaScript 409건 통과를 확인했다. 고정 실패 원장의 실패는 133건에서 0건이 됐다. 132건은 통과하고 1건은 건너뜀으로 바뀌었다. 남은 경계 예외 24건은 유지 근거와 담당 단계를 정했다. [최종 정리와 완료 판정](phase06-plan.adoc#phase06-z1-6)
+- [ ] **Phase 09로 이관.** 관광공사 사진의 제목·촬영자로 화면이 보낸 값을 그대로 쓰는 문제를 동시 중복 등록과 함께 다룬다. [I1-1 결과](phase06-plan.adoc#phase06-i1-1)
+- [ ] **사용자 승인 대기.** 기본 `build/classes`에 남은 옛 클래스를 정리한다. 2026-12-27 최종 확인에서 28개이며 지우지 않았다. 남아 있으면 기본 폴더의 검사가 실패할 수 있다. 자동 탐지는 있으나 소스 파일 안의 중첩 클래스만 지운 경우는 찾지 못한다. [현상과 탐지의 한계](phase06-plan.adoc#phase06-z1-stale-classes)
+- [x] `operations → translation` 순환 행의 근본 원인인 `shared → web` 참조를 Z1-2에서 해소했다. [원인과 해소 방안](phase06-plan.adoc#phase06-x4-boundary)
+- [x] `HomeFestivalRegionService`의 지역 매칭 참조로 남아 있던 `travelinfo`와 `ingestion`의 순환을 Z1-2에서 해소했다. 매칭의 소유를 기준 데이터로 바꿨다. [근거와 결과](phase06-plan.adoc#phase06-z1-home-festival-region)
 - [x] 다른 테스트가 바꾼 로그 수준이 남아 축제 등록의 로그 테스트가 실행 순서에 따라 실패하는 문제를 Z1-0에서 해소했다. 앞뒤 순서를 바꿔 실행해도 결과가 같다. [원인과 해소](phase06-plan.adoc#phase06-z1-log-level-order)
-- [ ] I3-2에서 고친 P5 검증 도구를 Z1에서 격리 MySQL로 다시 검증한다. 지금은 오프라인 조립 검사만 통과했다. 새 번들과 결과는 `build/phase06-p5-z1`에 두고 기존 기록은 보존한다. [재검증 범위와 실행 명령](phase06-plan.adoc#phase06-z1-p5-runner)
-- [ ] 도메인별 패키지/공개 계약/내부 구현 경계 적용
-- [ ] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선
-- [ ] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인
-- [ ] 실제 도메인 이동마다 경계 검사와 예외 목록을 갱신하고 Spring DI·MyBatis XML을 함께 검증
-- [ ] 하나의 애플리케이션으로 운영; MSA로 분리하지 않음
+- [x] Z1-5 완료. 고친 P5 검증 도구를 격리 MySQL 실행 `4dec450b246e`로 다시 검증했다. 기준본과 Z1-4까지 반영한 적용본의 12개 시나리오가 일치했고 `P5_COMPARE MATCH 12`, `P5_VERDICT PASS`, `P5_CLEANUP containers=0 networks=0`을 대조했다. 기존 P5 기록은 보존했다. [재검증 결과](phase06-plan.adoc#phase06-z1-5-result)
+- [x] 도메인별 패키지/공개 계약/내부 구현 경계 적용. 경계는 자동 검사로 유지하며 남은 예외 24건은 근거와 함께 관리한다. [남은 예외](phase06-plan.adoc#phase06-z1-6-boundaries)
+- [x] 타 모듈 Mapper 직접 접근 및 순환 의존성 등 문제를 검증된 인터페이스로 개선. Mapper 직접 접근 예외는 0건이다. 순환 행은 93건에서 4건으로 줄었으며 `identity`와 `web`, `identity`와 `community` 사이에 남아 있다.
+- [x] Spring DI, Mapper scan/XML namespace, 트랜잭션, Security, 테스트 경로 영향 확인
+- [x] 실제 도메인 이동마다 경계 검사와 예외 목록을 갱신하고 Spring DI·MyBatis XML을 함께 검증
+- [x] 하나의 애플리케이션으로 운영; MSA로 분리하지 않음
 완료 기준: API 응답·비즈니스 동작 동일, 허용되지 않은 모듈 접근 및 순환 의존성 개선 확인.
+**2026-12-27 완료 기준을 충족했다.** 이관 항목과 실제 브라우저·공급자·실데이터 검증은 완료로 보지 않는다. [완료 조건 대조](phase06-plan.adoc#phase06-z1-6-verdict) · [후속 과제](phase06-plan.adoc#phase06-z1-6-follow-ups)
 
 ### Phase 07 — Clean Code / 디자인 패턴 / 기술 부채 정리
 - [ ] 중복 분기·중첩 if·긴 메서드 개선 (단순 if는 유지, 개수 자체 목표 금지)
@@ -447,6 +451,8 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [ ] 검증된 미사용·더미·임시 코드 제거, 중복 로직 통합, 의미 있는 이름/상수/예외 처리 정비
 - [ ] 주요 클래스·공개 계약·복잡한 로직에 한국어 Javadoc/주석(무엇보다 왜·제약·정책 설명)
 - [ ] 공통 코드 중 독립적인 기능만 재사용 가능하도록 경계 정리; 라이브러리 추출은 실제 필요성 확인 후 별도 작업
+- [ ] Phase 06에서 넘어온 경계 정리: 응답 변환기의 비슷한 이미지 주소 검사 통합과 `DiscoveryApiView` 예외 5건, `community → reference` 조회 예외 2건의 허용 규칙 전환 여부. [근거](phase06-plan.adoc#phase06-z1-6-boundaries)
+- [ ] 간헐 실패 테스트 2건의 원인 해소: 닉네임 추천의 무작위 값, 여행지 내보내기의 `generatedAt` 시각. [현재 상태](phase06-plan.adoc#phase06-z1-6-failures)
 완료 기준: 기존 동작 동일, 코드 품질 지표와 사례로 개선 증명. 불필요한 추상화 금지. REST 전환 중 필요한 최소 정리는 선행 가능하나 별도 diff로 관리.
 
 ### Phase 08 — 웹 프론트엔드 전환
@@ -457,6 +463,9 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [ ] 기존 URL, 200/301/404, canonical, sitemap, robots, 구조화 데이터, hreflang 검증
 - [ ] 기존/신규 화면 스크린샷 및 E2E 비교(모달·스와이프·지도·편집·PDF·실시간 기능 포함)
 - [ ] 대체 기능 검증 전 기존 Thymeleaf/JS/CSS 삭제 금지
+- [ ] 마이페이지·프로필의 화면 조합 위치를 정하고 경계 예외 7건과 `identity`·`community` 순환을 해소. [근거](phase06-plan.adoc#phase06-z1-6-boundaries)
+- [ ] **실제 소셜 가입 후 로그인 검증.** Z1-4에서 분리한 `LoginCompletion`을 승인된 격리 환경의 실제 공급자로 확인하고, 세션 전환과 로그인 복귀를 함께 본다. [Z1-4](phase06-plan.adoc#phase06-z1-1)
+- [ ] Phase 06에서 브라우저로 확인하지 못한 403 화면, 일기 표지·PIN·비공개 사진, 관리자 가져오기, 다중 탭 STOMP, 한글 입력기의 자동 저장 검증. [후속 과제](phase06-plan.adoc#phase06-z1-6-follow-ups)
 완료 기준: 모든 이전 화면의 시각·기능 동등성이 승인되고 운영 전환 가능. 원본과 차이는 명시적으로 승인된 것만 허용.
 
 ### Phase 09 — 성능·보안·운영 품질 개선
@@ -474,6 +483,9 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [ ] **우선 해결 · 권한.** 여행계획에서 내보낸 참여자의 일정 저장이 통과하는 결함을 고친다. 내보내기 전에 시작한 저장이 내보내기 커밋 뒤에도 반영되는 것을 격리 MySQL에서 재현했다. 내보낸 뒤 새로 보낸 요청은 거절된다. 같은 검사를 쓰는 다른 일정 쓰기와 스스로 나가는 경우도 함께 확인한다. T1 이전부터 있던 결함이다. [재현과 검토 범위](phase06-plan.adoc#phase06-t1-existing-issues)
 - [ ] **미해결.** 격리 MySQL에서 재현한 여행계획의 나머지 동시성 결함 4건을 고친다. 방금 끈 초대 링크로의 참여, 정원 8명 초과, 확정 직전 수정의 최종본 누락, 일정 순서 번호의 중복이다. T1 이전부터 있던 결함이다. [재현과 검토 범위](phase06-plan.adoc#phase06-t1-existing-issues)
 - [ ] **정책 검토.** 비공개로 돌린 여행지가 이미 공개 코스에 있으면 이름과 짧은 소개가 가져온 여행계획에 복사된다. 복사는 격리 MySQL에서 확인했지만 의도한 동작인지는 확인하지 못했다. 표시 정책을 먼저 정한다. [근거와 검토 범위](phase06-plan.adoc#phase06-t1-hidden-destination)
+- [ ] **우선 해결 · 접근 정책.** 리뷰 사진의 [직접 URL 노출](phase06-plan.adoc#phase06-p2-direct-url), 비공개·삭제·숨김 댓글의 [좋아요 쓰기 권한 3건](phase06-plan.adoc#phase06-p4-follow-ups), [이용제한 관리자의 접근 정책](phase06-plan.adoc#phase06-d1-restricted-admin)을 정하고 고친다.
+- [ ] 동시 좋아요 추가의 HTTP 500과 기존 좋아요 수 감사([P4](phase06-plan.adoc#phase06-p4-follow-ups)), 기존 MVC 썸네일 정리 폼의 확인 방식([F1](phase06-plan.adoc#phase06-f2)), 화면이 보낸 관광공사 사진의 제목·촬영자 검증([I1-1](phase06-plan.adoc#phase06-i1-1)).
+- [ ] Windows에서 건너뛰는 심볼릭 링크 테스트 5건을 격리 Linux에서 실행하고, 로그인 제한·세션 종료의 경계 예외 6건을 재확인. [건너뜀 목록](phase06-plan.adoc#phase06-z1-6-failures) · [예외 근거](phase06-plan.adoc#phase06-z1-6-boundaries)
 - [ ] API 및 웹 성능을 기준선과 동일 조건에서 비교, 개선되지 않은 항목도 기록
 - [ ] 건강 상태 점검, 로그·모니터링, CI 검증 및 롤백 절차 개선 검토
 - [ ] 운영 Docker 이미지 빌드 시 빌드 입력의 전체 Git SHA를 `org.opencontainers.image.revision`에 자동 기록하고, 실행 이미지 ID·JAR SHA-256·배포 시점과 함께 대조해 배포 이력에 남기는 절차 검증

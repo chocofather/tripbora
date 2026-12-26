@@ -1,12 +1,10 @@
-package com.tripbora.service.destinationimport;
+package com.tripbora.service.destination;
 
-import com.tripbora.dto.destinationimport.DestinationUpdateSnapshot;
 import com.tripbora.model.DestinationType;
 import com.tripbora.model.DestinationTranslationSource;
 import com.tripbora.repository.destination.DestinationJsonUpdateMapper;
 import com.tripbora.repository.destination.DestinationMapper;
 import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
-import com.tripbora.service.wikidata.WikidataRegistrationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -193,7 +191,7 @@ public class DestinationUpdateStore {
         if (translation == null) return;
         DestinationTranslationSource source = sources.findByTranslationId(translation.getId());
         if (source != null) sources.updateModified(translation.getId(), !Arrays.equals(
-                WikidataRegistrationService.sha256(description), source.getOriginalContentSha256()));
+                TranslationSourceHash.sha256(description), source.getOriginalContentSha256()));
     }
 
     private static void validate(DestinationType type, String path, Object value) {

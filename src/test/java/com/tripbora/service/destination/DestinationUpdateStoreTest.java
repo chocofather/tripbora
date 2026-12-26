@@ -1,4 +1,4 @@
-package com.tripbora.service.destinationimport;
+package com.tripbora.service.destination;
 
 import com.tripbora.model.DestinationType;
 import com.tripbora.model.DestinationTranslation;
@@ -103,6 +103,26 @@ class DestinationUpdateStoreTest {
         verify(mapper, never()).updateInfoField(anyLong(), any(), anyString(), any());
         verify(destinations, never()).deleteDestinationCategory(anyLong(), anyLong());
         verify(mapper, never()).deleteAmenity(anyLong(), any(), anyInt());
+    }
+
+    /** DB에 이미 저장된 원문 해시와 비교하므로 계산식이 아닌 고정 값으로 확인한다. */
+    @Test
+    void theStoredSourceHashDecidesTheModifiedFlagWithoutCountingLineBreaks() {
+        DestinationTranslation translation = new DestinationTranslation();
+        translation.setId(20L);
+        when(destinations.findTranslationByDestinationAndLanguage(4L, "en")).thenReturn(translation);
+        DestinationTranslationSource source = new DestinationTranslationSource();
+        source.setOriginalContentSha256(java.util.HexFormat.of()
+                .parseHex("57833f452d3a9817203859745794db6f836b6d08db241273ac81b4f35b10909c"));
+        when(sources.findByTranslationId(20L)).thenReturn(source);
+
+        String restored = "에펠탑은 파리에 있는 철탑이다.\r\n1889년에 세웠다.";
+        store.apply(4L, DestinationType.ATTRACTION, Map.of("translations.en.description", restored));
+        verify(mapper).updateTranslationField(4L, "en", "description", restored);
+        verify(sources).updateModified(20L, false);
+
+        store.apply(4L, DestinationType.ATTRACTION, Map.of("translations.en.description", restored + " 수정"));
+        verify(sources).updateModified(20L, true);
     }
 
     @Test

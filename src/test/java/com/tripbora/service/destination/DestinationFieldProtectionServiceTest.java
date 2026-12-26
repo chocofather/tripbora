@@ -1,4 +1,4 @@
-package com.tripbora.service.destinationimport;
+package com.tripbora.service.destination;
 
 import com.tripbora.repository.destination.DestinationFieldProtectionMapper;
 import org.junit.jupiter.api.Test;

@@ -2,7 +2,6 @@ package com.tripbora.service.destinationimport;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tripbora.dto.destinationimport.DestinationUpdatePreview;
-import com.tripbora.dto.destinationimport.DestinationUpdateSnapshot;
 import com.tripbora.model.CountryCategory;
 import com.tripbora.model.DestinationDuplicateIndexRow;
 import com.tripbora.model.DestinationType;
@@ -11,7 +10,10 @@ import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.destination.DestinationDuplicateService;
+import com.tripbora.service.destination.DestinationFieldProtectionService;
 import com.tripbora.service.destination.DestinationService;
+import com.tripbora.service.destination.DestinationUpdateSnapshot;
+import com.tripbora.service.destination.DestinationUpdateStore;
 import org.junit.jupiter.api.Test;
 import org.mockito.stubbing.Answer;
 import org.springframework.mock.web.MockHttpSession;

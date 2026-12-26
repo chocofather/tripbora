@@ -1,4 +1,4 @@
-package com.tripbora.dto.destinationimport;
+package com.tripbora.service.destination;
 
 import com.tripbora.model.DestinationType;
 import java.util.Collections;

@@ -2,8 +2,8 @@ package com.tripbora.service.destinationimport;
 
 import com.tripbora.dto.destinationimport.DestinationImportItem;
 import com.tripbora.dto.destinationimport.DestinationUpdatePreview;
-import com.tripbora.dto.destinationimport.DestinationUpdateSnapshot;
 import com.tripbora.model.DestinationType;
+import com.tripbora.service.destination.DestinationUpdateSnapshot;
 import org.junit.jupiter.api.Test;
 
 import java.util.*;

@@ -2,7 +2,7 @@ package com.tripbora.service.destinationimport;
 
 import com.tripbora.dto.destinationimport.DestinationImportItem;
 import com.tripbora.dto.destinationimport.DestinationUpdatePreview.Change;
-import com.tripbora.dto.destinationimport.DestinationUpdateSnapshot;
+import com.tripbora.service.destination.DestinationUpdateSnapshot;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;

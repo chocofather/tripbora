@@ -635,6 +635,15 @@ class DestinationImportUpdateServiceTest {
         verify(store, org.mockito.Mockito.times(1)).apply(eq(42L), any(), any());
     }
 
+    @Test
+    void aTransactionMarkedForRollbackIsReportedAsCancelled() {
+        var row = preview(JSON, null, false).rows().get(0);
+        org.mockito.Mockito.doThrow(new org.springframework.transaction.UnexpectedRollbackException("rolled back"))
+                .when(transactions).commit(transaction);
+        assertThat(apply(row.token(), 7L).status()).isEqualTo("FAILED");
+        assertThat(apply(row.token(), 7L).status()).isEqualTo("INVALID");
+    }
+
     private static DestinationUpdatePreview.Selection selection(int index, Long id, boolean confirmedMatch) {
         return new DestinationUpdatePreview.Selection(index, id, confirmedMatch, Set.of(FIELD), false);
     }

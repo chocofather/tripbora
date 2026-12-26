@@ -1,0 +1,444 @@
+-- Disposable I4 schema. Tables are copied from docs/db/tripbora_schema_reference.md, plus what V20261022_001,
+-- V20261023_001 and V20261024_001 added, so that every foreign key, CHECK, unique key and index is the real one.
+-- Other tables are left out. No application migration is run.
+-- The initialisation client may start in latin1; names below are Korean.
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+CREATE TABLE `accommodation_amenities` (
+  `accommodation_id` bigint NOT NULL,
+  `amenity_id` int NOT NULL,
+  PRIMARY KEY (`accommodation_id`,`amenity_id`),
+  KEY `amenity_id` (`amenity_id`),
+  CONSTRAINT `accommodation_amenities_ibfk_1` FOREIGN KEY (`accommodation_id`) REFERENCES `accommodation_info` (`destination_id`) ON DELETE CASCADE,
+  CONSTRAINT `accommodation_amenities_ibfk_2` FOREIGN KEY (`amenity_id`) REFERENCES `amenities` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `accommodation_info` (
+  `destination_id` bigint NOT NULL,
+  `checkin_time` varchar(10) DEFAULT NULL,
+  `checkout_time` varchar(10) DEFAULT NULL,
+  `room_count` int DEFAULT NULL,
+  `room_type` varchar(255) DEFAULT NULL,
+  `star_rating` decimal(2,1) DEFAULT NULL,
+  `breakfast_included` tinyint(1) DEFAULT NULL,
+  `parking_available` tinyint(1) DEFAULT NULL,
+  `pet_allowed` tinyint(1) DEFAULT NULL,
+  `contact_number` varchar(32) DEFAULT NULL,
+  `homepage_url` varchar(255) DEFAULT NULL,
+  `etc` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`destination_id`),
+  CONSTRAINT `fk_accommodation_dest_id` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `accommodation_info_translations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `destination_id` bigint NOT NULL,
+  `language_code` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `room_type` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `etc` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_accommodation_info_translation` (`destination_id`,`language_code`),
+  KEY `idx_accommodation_info_translation_lang` (`language_code`,`destination_id`),
+  CONSTRAINT `fk_accommodation_info_translation` FOREIGN KEY (`destination_id`) REFERENCES `accommodation_info` (`destination_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `activity_amenities` (
+  `activity_id` bigint NOT NULL,
+  `amenity_id` int NOT NULL,
+  PRIMARY KEY (`activity_id`,`amenity_id`),
+  KEY `amenity_id` (`amenity_id`),
+  CONSTRAINT `activity_amenities_ibfk_1` FOREIGN KEY (`activity_id`) REFERENCES `activity_info` (`destination_id`) ON DELETE CASCADE,
+  CONSTRAINT `activity_amenities_ibfk_2` FOREIGN KEY (`amenity_id`) REFERENCES `amenities` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `activity_info` (
+  `destination_id` bigint NOT NULL,
+  `opening_hours` varchar(1000) DEFAULT NULL,
+  `required_time` varchar(32) DEFAULT NULL,
+  `admission_fee` text,
+  `age_limit` varchar(32) DEFAULT NULL,
+  `reservation` tinyint(1) DEFAULT NULL,
+  `equipment_included` tinyint(1) DEFAULT NULL,
+  `parking_available` tinyint(1) DEFAULT NULL,
+  `contact_number` varchar(255) DEFAULT NULL,
+  `homepage_url` varchar(255) DEFAULT NULL,
+  `guide` text,
+  PRIMARY KEY (`destination_id`),
+  CONSTRAINT `fk_activity_dest_id` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `activity_info_translations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `destination_id` bigint NOT NULL,
+  `language_code` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `opening_hours` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `required_time` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `admission_fee` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `age_limit` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `guide` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_activity_info_translation` (`destination_id`,`language_code`),
+  KEY `idx_activity_info_translation_lang` (`language_code`,`destination_id`),
+  CONSTRAINT `fk_activity_info_translation` FOREIGN KEY (`destination_id`) REFERENCES `activity_info` (`destination_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `amenities` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `code` varchar(50) NOT NULL,
+  `icon_url` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `code_UNIQUE` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `amenity_destination_types` (
+  `amenity_id` int NOT NULL,
+  `destination_type` varchar(30) NOT NULL,
+  PRIMARY KEY (`amenity_id`,`destination_type`),
+  KEY `idx_amenity_destination_types_type` (`destination_type`,`amenity_id`),
+  CONSTRAINT `fk_amenity_destination_types_amenity` FOREIGN KEY (`amenity_id`) REFERENCES `amenities` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `amenity_translations` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `amenity_id` int NOT NULL,
+  `language_code` varchar(5) NOT NULL,
+  `name` varchar(100) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `amenity_id` (`amenity_id`,`language_code`),
+  CONSTRAINT `amenity_translations_ibfk_1` FOREIGN KEY (`amenity_id`) REFERENCES `amenities` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `attraction_amenities` (
+  `attraction_id` bigint NOT NULL,
+  `amenity_id` int NOT NULL,
+  PRIMARY KEY (`attraction_id`,`amenity_id`),
+  KEY `amenity_id` (`amenity_id`),
+  CONSTRAINT `attraction_amenities_ibfk_1` FOREIGN KEY (`attraction_id`) REFERENCES `attraction_info` (`destination_id`) ON DELETE CASCADE,
+  CONSTRAINT `attraction_amenities_ibfk_2` FOREIGN KEY (`amenity_id`) REFERENCES `amenities` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `attraction_info` (
+  `destination_id` bigint NOT NULL,
+  `closed_days` varchar(500) DEFAULT NULL,
+  `opening_hours` varchar(1000) DEFAULT NULL,
+  `admission_fee` text,
+  `parking_available` tinyint(1) DEFAULT NULL,
+  `contact_number` varchar(255) DEFAULT NULL,
+  `homepage_url` varchar(255) DEFAULT NULL,
+  `guide` text,
+  PRIMARY KEY (`destination_id`),
+  CONSTRAINT `fk_attraction_dest_id` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `attraction_info_translations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `destination_id` bigint NOT NULL,
+  `language_code` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `closed_days` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `opening_hours` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `admission_fee` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `guide` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_attraction_info_translation` (`destination_id`,`language_code`),
+  KEY `idx_attraction_info_translation_locale` (`language_code`,`destination_id`),
+  CONSTRAINT `fk_attraction_info_translation` FOREIGN KEY (`destination_id`) REFERENCES `attraction_info` (`destination_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `categories` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `name_UNIQUE` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `category_destination_types` (
+  `category_id` bigint NOT NULL,
+  `destination_type` varchar(30) NOT NULL,
+  PRIMARY KEY (`category_id`,`destination_type`),
+  KEY `idx_category_destination_types_type` (`destination_type`,`category_id`),
+  CONSTRAINT `fk_category_destination_types_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `country_categories` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `region_name` varchar(100) NOT NULL,
+  `name_en` varchar(100) DEFAULT NULL,
+  `icon_path` varchar(255) DEFAULT NULL,
+  `code` varchar(20) DEFAULT NULL,
+  `parent_id` bigint DEFAULT NULL,
+  `depth` int DEFAULT '0',
+  `subregion` varchar(50) DEFAULT NULL,
+  `is_visible` tinyint DEFAULT '1',
+  PRIMARY KEY (`id`),
+  KEY `idx_country_categories_parent` (`parent_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `destination_categories` (
+  `category_id` bigint NOT NULL,
+  `destination_id` bigint NOT NULL,
+  `is_main` tinyint(1) NOT NULL DEFAULT '0' COMMENT '여행지 대표 카테고리 여부',
+  `main_destination_id` bigint GENERATED ALWAYS AS ((case when (`is_main` = 1) then `destination_id` end)) VIRTUAL,
+  PRIMARY KEY (`category_id`,`destination_id`),
+  UNIQUE KEY `uq_destination_categories_main_destination` (`main_destination_id`),
+  KEY `fk_destination_category_category1_idx` (`category_id`),
+  KEY `fk_destination_category_destinations1_idx` (`destination_id`),
+  CONSTRAINT `fk_destinationcategories_categories` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_destinationcategories_destinations` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_destination_categories_is_main` CHECK ((`is_main` in (0,1)))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `destination_images` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `image_url` varchar(255) NOT NULL,
+  `source_type` varchar(30) NOT NULL DEFAULT 'ADMIN_UPLOAD',
+  `source_name` varchar(100) DEFAULT NULL,
+  `external_content_id` varchar(100) DEFAULT NULL,
+  `source_title` varchar(255) DEFAULT NULL,
+  `photographer` varchar(100) DEFAULT NULL,
+  `license_type` varchar(50) DEFAULT NULL,
+  `license_detail` varchar(255) DEFAULT NULL,
+  `source_url` varchar(1000) DEFAULT NULL,
+  `source_image_url` varchar(1000) DEFAULT NULL,
+  `license_checked_at` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `is_main` tinyint NOT NULL DEFAULT '0',
+  `is_slide` tinyint NOT NULL DEFAULT '0',
+  `order_index` int NOT NULL DEFAULT '1',
+  `destination_id` bigint DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_destinations_images_destinations1_idx` (`destination_id`),
+  CONSTRAINT `fk_destinationimages_destination` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `destination_translation_sources` (
+  `destination_translation_id` bigint NOT NULL,
+  `wikidata_qid` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `source_title` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `source_url` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `source_revision_id` bigint unsigned NOT NULL,
+  `source_language` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `source_variant` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `license_name` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `license_url` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `attribution_text` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `original_content_sha256` binary(32) NOT NULL,
+  `content_modified` tinyint(1) NOT NULL DEFAULT '0',
+  `source_checked_at` datetime NOT NULL,
+  PRIMARY KEY (`destination_translation_id`),
+  CONSTRAINT `fk_translation_sources_translation` FOREIGN KEY (`destination_translation_id`) REFERENCES `destination_translations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `destination_translations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `language_code` varchar(10) NOT NULL,
+  `name` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  `destination_id` bigint NOT NULL,
+  `short_description` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `unique_destination_language` (`language_code`,`destination_id`),
+  KEY `fk_destination_translations_destinations_idx` (`destination_id`),
+  CONSTRAINT `fk_destinationtranslations_destination` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `destinations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `latitude` decimal(10,8) DEFAULT NULL,
+  `longitude` decimal(11,8) DEFAULT NULL,
+  `google_place_id` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `views` int NOT NULL DEFAULT '0',
+  `season` enum('SPRING','SUMMER','FALL','WINTER','ALL_SEASONS') NOT NULL,
+  `user_id` bigint NOT NULL,
+  `region_id` bigint NOT NULL,
+  `type` varchar(32) NOT NULL DEFAULT 'ATTRACTION',
+  `source_type` varchar(30) NOT NULL DEFAULT 'ADMIN',
+  `external_content_id` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_destinations_source_content` (`source_type`,`external_content_id`),
+  KEY `fk_destinations_users1_idx` (`user_id`),
+  KEY `fk_destinations_country_category2_idx` (`region_id`),
+  CONSTRAINT `fk_destinations_region` FOREIGN KEY (`region_id`) REFERENCES `country_categories` (`id`),
+  CONSTRAINT `fk_destinations_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `restaurant_amenities` (
+  `restaurant_id` bigint NOT NULL,
+  `amenity_id` int NOT NULL,
+  PRIMARY KEY (`restaurant_id`,`amenity_id`),
+  KEY `amenity_id` (`amenity_id`),
+  CONSTRAINT `restaurant_amenities_ibfk_1` FOREIGN KEY (`restaurant_id`) REFERENCES `restaurant_info` (`destination_id`) ON DELETE CASCADE,
+  CONSTRAINT `restaurant_amenities_ibfk_2` FOREIGN KEY (`amenity_id`) REFERENCES `amenities` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `restaurant_info` (
+  `destination_id` bigint NOT NULL,
+  `main_menu` varchar(64) DEFAULT NULL,
+  `price_range` varchar(32) DEFAULT NULL,
+  `opening_hours` varchar(64) DEFAULT NULL,
+  `break_time` varchar(32) DEFAULT NULL,
+  `closed_days` varchar(32) DEFAULT NULL,
+  `parking_available` tinyint(1) DEFAULT NULL,
+  `pet_allowed` tinyint(1) DEFAULT NULL,
+  `seat_count` int DEFAULT NULL,
+  `takeout_available` tinyint(1) DEFAULT NULL,
+  `delivery_available` tinyint(1) DEFAULT NULL,
+  `reservation` tinyint(1) DEFAULT NULL,
+  `contact_number` varchar(32) DEFAULT NULL,
+  `homepage_url` varchar(255) DEFAULT NULL,
+  `etc` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`destination_id`),
+  CONSTRAINT `fk_restaurant_dest_id` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `restaurant_info_translations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `destination_id` bigint NOT NULL,
+  `language_code` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `main_menu` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `price_range` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `opening_hours` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `break_time` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `closed_days` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `etc` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_restaurant_info_translation` (`destination_id`,`language_code`),
+  KEY `idx_restaurant_info_translation_lang` (`language_code`,`destination_id`),
+  CONSTRAINT `fk_restaurant_info_translation` FOREIGN KEY (`destination_id`) REFERENCES `restaurant_info` (`destination_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `shop_amenities` (
+  `shop_id` bigint NOT NULL,
+  `amenity_id` int NOT NULL,
+  PRIMARY KEY (`shop_id`,`amenity_id`),
+  KEY `amenity_id` (`amenity_id`),
+  CONSTRAINT `shop_amenities_ibfk_1` FOREIGN KEY (`shop_id`) REFERENCES `shop_info` (`destination_id`) ON DELETE CASCADE,
+  CONSTRAINT `shop_amenities_ibfk_2` FOREIGN KEY (`amenity_id`) REFERENCES `amenities` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `shop_info` (
+  `destination_id` bigint NOT NULL,
+  `closed_days` varchar(500) DEFAULT NULL,
+  `opening_hours` varchar(1000) DEFAULT NULL,
+  `main_products` varchar(255) DEFAULT NULL,
+  `parking_available` tinyint(1) DEFAULT NULL,
+  `contact_number` varchar(255) DEFAULT NULL,
+  `homepage_url` varchar(255) DEFAULT NULL,
+  `guide` text,
+  PRIMARY KEY (`destination_id`),
+  CONSTRAINT `fk_shop_dest_id` FOREIGN KEY (`destination_id`) REFERENCES `destinations` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+CREATE TABLE `shop_info_translations` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `destination_id` bigint NOT NULL,
+  `language_code` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `closed_days` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `opening_hours` varchar(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `main_products` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `guide` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_shop_info_translation` (`destination_id`,`language_code`),
+  KEY `idx_shop_info_translation_lang` (`language_code`,`destination_id`),
+  CONSTRAINT `fk_shop_info_translation` FOREIGN KEY (`destination_id`) REFERENCES `shop_info` (`destination_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `users` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `full_name` varchar(50) DEFAULT NULL,
+  `user_phone` varchar(20) DEFAULT NULL,
+  `user_birth` date DEFAULT NULL,
+  `user_email` varchar(100) DEFAULT NULL,
+  `user_password` varchar(255) DEFAULT NULL,
+  `nickname` varchar(50) NOT NULL,
+  `user_role` varchar(50) NOT NULL,
+  `verification_token` varchar(255) DEFAULT NULL,
+  `verification_token_exp` datetime DEFAULT NULL,
+  `verification_requested_at` datetime DEFAULT NULL,
+  `email_verification_purpose` varchar(30) DEFAULT NULL,
+  `profile_image` varchar(255) DEFAULT NULL,
+  `status` enum('INACTIVE','ACTIVE','SUSPENDED','DEACTIVATED','RESTRICTED','WITHDRAWAL_PENDING') NOT NULL DEFAULT 'INACTIVE',
+  `last_login` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  `withdrawal_requested_at` datetime(6) DEFAULT NULL,
+  `purge_scheduled_at` datetime(6) DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `reset_token` varchar(255) DEFAULT NULL,
+  `reset_token_exp` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `nickname_UNIQUE` (`nickname`),
+  UNIQUE KEY `user_email_UNIQUE` (`user_email`),
+  UNIQUE KEY `verification_token_UNIQUE` (`verification_token`),
+  KEY `idx_users_withdrawal_purge` (`status`,`purge_scheduled_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+ALTER TABLE destinations
+    ADD COLUMN is_public TINYINT(1) NOT NULL DEFAULT 1,
+    ADD CONSTRAINT chk_destinations_is_public CHECK (is_public IN (0, 1));
+ALTER TABLE destination_images
+    ADD COLUMN card_position_x TINYINT UNSIGNED NOT NULL DEFAULT 50,
+    ADD COLUMN card_position_y TINYINT UNSIGNED NOT NULL DEFAULT 50,
+    ADD CONSTRAINT chk_destination_image_card_position
+        CHECK (card_position_x BETWEEN 0 AND 100 AND card_position_y BETWEEN 0 AND 100);
+CREATE TABLE destination_field_protections (
+    destination_id BIGINT NOT NULL,
+    field_path VARCHAR(180) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    protected_by BIGINT DEFAULT NULL,
+    protected_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (destination_id, field_path),
+    CONSTRAINT fk_destination_field_protection_destination
+        FOREIGN KEY (destination_id) REFERENCES destinations (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Single control row. NULL means no injected failure. The target is the destination that must fail.
+CREATE TABLE i4_fixture_fault (
+    id INT PRIMARY KEY,
+    fault VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin,
+    target BIGINT
+) ENGINE=InnoDB;
+INSERT INTO i4_fixture_fault (id) VALUES (1);
+
+INSERT INTO users (id, nickname, user_role, status) VALUES (1, 'FixtureAdmin', 'ADMIN', 'ACTIVE'), (2, 'OtherAdmin', 'ADMIN', 'ACTIVE');
+INSERT INTO categories (id, name) VALUES (1, 'FixtureMuseum'), (2, 'FixturePalace'), (3, 'FixtureGarden');
+INSERT INTO amenities (id, code) VALUES (1, 'WIFI'), (2, 'ELEVATOR');
+INSERT INTO amenity_translations (amenity_id, language_code, name) VALUES (1, 'ko', '무선 인터넷'), (2, 'ko', '승강기');
+INSERT INTO category_destination_types (category_id, destination_type)
+    SELECT c.id, t.type FROM categories c CROSS JOIN (SELECT 'ATTRACTION' AS type UNION ALL SELECT 'ACCOMMODATION'
+        UNION ALL SELECT 'RESTAURANTS' UNION ALL SELECT 'CAFE' UNION ALL SELECT 'ACTIVITY' UNION ALL SELECT 'SHOP') t;
+INSERT INTO amenity_destination_types (amenity_id, destination_type)
+    SELECT a.id, t.destination_type FROM amenities a CROSS JOIN (SELECT DISTINCT destination_type FROM category_destination_types) t;
+-- A root with coded children is domestic.
+INSERT INTO country_categories (id, region_name, name_en, code, parent_id, depth) VALUES
+    (1, '유럽', 'Europe', NULL, NULL, 1), (2, '프랑스', 'France', 'FR', 1, 2), (3, '파리', 'Paris', NULL, 2, 3),
+    (4, '대한민국', 'South Korea', 'KR', NULL, 1), (5, '서울', 'Seoul', 'KR-11', 4, 2), (6, '리옹', 'Lyon', NULL, 2, 3);
+
+-- One failure per kind of write, in the order in which one update writes them.
+DELIMITER $$
+CREATE PROCEDURE i4_fail(IN step VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin, IN destination BIGINT)
+BEGIN
+    IF EXISTS (SELECT 1 FROM i4_fixture_fault WHERE id = 1 AND fault = step AND target = destination) THEN
+        SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644, MESSAGE_TEXT = 'I4_FAULT';
+    END IF;
+END$$
+CREATE TRIGGER i4_text BEFORE UPDATE ON destination_translations FOR EACH ROW CALL i4_fail('TEXT', NEW.destination_id)$$
+CREATE TRIGGER i4_source BEFORE UPDATE ON destination_translation_sources FOR EACH ROW
+    CALL i4_fail('SOURCE', (SELECT destination_id FROM destination_translations WHERE id = NEW.destination_translation_id))$$
+CREATE TRIGGER i4_info BEFORE UPDATE ON attraction_info FOR EACH ROW CALL i4_fail('INFO', NEW.destination_id)$$
+CREATE TRIGGER i4_info_text BEFORE INSERT ON attraction_info_translations FOR EACH ROW CALL i4_fail('INFO_TEXT', NEW.destination_id)$$
+CREATE TRIGGER i4_base BEFORE UPDATE ON destinations FOR EACH ROW CALL i4_fail('BASE', NEW.id)$$
+CREATE TRIGGER i4_category BEFORE INSERT ON destination_categories FOR EACH ROW CALL i4_fail('CATEGORY', NEW.destination_id)$$
+CREATE TRIGGER i4_main BEFORE UPDATE ON destination_categories FOR EACH ROW
+BEGIN
+    IF NEW.is_main = 1 THEN CALL i4_fail('MAIN', NEW.destination_id); END IF;
+END$$
+CREATE TRIGGER i4_amenity BEFORE INSERT ON attraction_amenities FOR EACH ROW CALL i4_fail('AMENITY', NEW.attraction_id)$$
+CREATE TRIGGER i4_protection BEFORE INSERT ON destination_field_protections FOR EACH ROW CALL i4_fail('PROTECTION', NEW.destination_id)$$
+DELIMITER ;
+-- data_locks links a session to its transaction and names the index of an observed wait.
+GRANT SELECT ON performance_schema.data_lock_waits TO 'tripbora_i4_runner'@'%';
+GRANT SELECT ON performance_schema.data_locks TO 'tripbora_i4_runner'@'%';
+GRANT SELECT ON performance_schema.threads TO 'tripbora_i4_runner'@'%';

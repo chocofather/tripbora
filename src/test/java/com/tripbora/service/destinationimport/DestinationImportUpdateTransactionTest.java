@@ -14,8 +14,10 @@ import com.tripbora.service.destination.DestinationFieldProtectionService;
 import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destination.DestinationUpdateStore;
 import com.tripbora.service.destination.TranslationSourceHash;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.mockito.invocation.InvocationOnMock;
@@ -24,14 +26,17 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration;
 import org.springframework.boot.autoconfigure.transaction.TransactionAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -42,6 +47,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -64,6 +70,11 @@ class DestinationImportUpdateTransactionTest {
     private final Map<Long, String> storedDescriptions = new HashMap<>(Map.of(42L, "Old body", 43L, "Old body"));
     private final MockHttpSession session = new MockHttpSession();
     private String failingStatement;
+    private RuntimeException statementFailure = new DataIntegrityViolationException("simulated");
+    private boolean refuseBeforeCommit;
+    private SQLException commitFailure;
+    private SQLException rollbackFailure;
+    private boolean pooled;
     private DestinationImportUpdateService service;
     private DestinationUpdateStore store;
     private DestinationFieldProtectionService protections;
@@ -133,6 +144,77 @@ class DestinationImportUpdateTransactionTest {
         });
     }
 
+    /** 커밋을 보낸 뒤의 실패는 서버가 롤백했다고 답한 경우(SQLState 40, 40003 제외)만 취소로 안내한다. */
+    @ParameterizedTest
+    @CsvSource({"08S01,false,UNKNOWN", "08007,false,UNKNOWN", "08S01,true,UNKNOWN", "HY000,false,UNKNOWN", "40003,false,UNKNOWN",
+            "40000,false,FAILED", "40001,false,FAILED", "40001,true,UNKNOWN"})
+    void aFailedCommitIsReportedAsCancelledOnlyWhenTheServerRolledItBack(String state, boolean rollbackFails, String status) {
+        requireCommitOutcome(state, rollbackFails, status);
+    }
+
+    /** 운영과 같은 커넥션 풀은 끊긴 연결을 먼저 버리므로 이어지는 롤백이 SQLState 없는 다른 예외로 실패한다. */
+    @ParameterizedTest
+    @CsvSource({"08S01,UNKNOWN", "08007,UNKNOWN", "HY000,UNKNOWN", "40003,UNKNOWN", "40000,FAILED", "40001,FAILED"})
+    void aFailedCommitIsReportedTheSameWayThroughTheConnectionPool(String state, String status) {
+        pooled = true;
+        requireCommitOutcome(state, false, status);
+    }
+
+    private void requireCommitOutcome(String state, boolean rollbackFails, String status) {
+        run(() -> {
+            String token = preview().get(0).token();
+            commitFailure = new SQLException("commit failed", state);
+            // 연결이 끊기면 이어지는 롤백도 실패하고 그 예외가 커밋 예외를 덮는다.
+            if (rollbackFails) rollbackFailure = new SQLException("connection closed", "08003");
+
+            var result = apply(token);
+
+            assertThat(result.status()).isEqualTo(status);
+            assertThat(result.message().contains("모두 취소")).isEqualTo(status.equals("FAILED"));
+            assertThat(events).containsSequence("insert[42, " + FIELD + ", 7]", "commit")
+                    .filteredOn("commit"::equals).hasSize(1);
+            requireNoSecondAttempt(token, status);
+        });
+    }
+
+    @Test
+    void aFailureBeforeTheCommitIsSentIsReportedAsCancelled() {
+        run(() -> {
+            String token = preview().get(0).token();
+            refuseBeforeCommit = true;
+
+            assertThat(apply(token).status()).isEqualTo("FAILED");
+
+            assertThat(events).doesNotContain("commit").endsWith("insert[42, " + FIELD + ", 7]", "rollback");
+            requireNoSecondAttempt(token, "FAILED");
+        });
+    }
+
+    /** 두 번째 값은 커넥션 풀이 버린 연결에서 롤백할 때처럼 SQLState가 없는 경우다. */
+    @ParameterizedTest
+    @CsvSource({"08003", "''"})
+    void aConnectionLostWhileWritingIsReportedAsCancelledBecauseTheCommitWasNeverSent(String rollbackState) {
+        run(() -> {
+            String token = preview().get(0).token();
+            failingStatement = "updateModified[420";
+            statementFailure = new DataAccessResourceFailureException("lost", new SQLException("lost", "08S01"));
+            rollbackFailure = new SQLException("connection closed", rollbackState.isEmpty() ? null : rollbackState);
+
+            assertThat(apply(token).status()).isEqualTo("FAILED");
+
+            assertThat(events).doesNotContain("commit").endsWith("updateModified[420, true]", "rollback");
+            requireNoSecondAttempt(token, "FAILED");
+        });
+    }
+
+    /** 결과 확인은 기록된 상태를 그대로 돌려주고, 같은 티켓은 DB를 다시 건드리지 않는다. */
+    private void requireNoSecondAttempt(String token, String status) {
+        events.clear();
+        assertThat(service.applyStatus(token, session, 7L).status()).isEqualTo(status);
+        assertThat(apply(token).status()).isEqualTo("INVALID");
+        assertThat(events).isEmpty();
+    }
+
     @Test
     void lockedReadsAndProtectionRecordsAreRefusedOutsideTheCallersTransaction() {
         run(() -> {
@@ -195,12 +277,17 @@ class DestinationImportUpdateTransactionTest {
             Connection connection = mock(Connection.class);
             when(connection.getAutoCommit()).thenReturn(true);
             doAnswer(call -> record("begin")).when(connection).setAutoCommit(false);
-            doAnswer(call -> record("commit")).when(connection).commit();
-            doAnswer(call -> record("rollback")).when(connection).rollback();
+            doAnswer(call -> record("commit", commitFailure)).when(connection).commit();
+            doAnswer(call -> record("rollback", rollbackFailure)).when(connection).rollback();
             DataSource dataSource = mock(DataSource.class);
             when(dataSource.getConnection()).thenReturn(connection);
-            return dataSource;
-        } catch (java.sql.SQLException exception) {
+            if (!pooled) return dataSource;
+            when(connection.isValid(anyInt())).thenReturn(true);
+            HikariDataSource pool = new HikariDataSource();
+            pool.setDataSource(dataSource);
+            pool.setMaximumPoolSize(1);
+            return pool;
+        } catch (SQLException exception) {
             throw new IllegalStateException(exception);
         }
     }
@@ -210,13 +297,27 @@ class DestinationImportUpdateTransactionTest {
         return null;
     }
 
+    private Object record(String event, SQLException failure) throws SQLException {
+        events.add(event);
+        if (failure != null) throw failure;
+        return null;
+    }
+
     /** 트랜잭션 안의 SQL만 순서대로 남기고, 조회에는 여행지 두 건의 저장된 값을 돌려준다. */
     private Object statement(InvocationOnMock call) throws Throwable {
         if (call.getMethod().getDeclaringClass() == Object.class) return Mockito.RETURNS_DEFAULTS.answer(call);
         String event = call.getMethod().getName() + Arrays.toString(call.getArguments());
         if (TransactionSynchronizationManager.isActualTransactionActive()) events.add(event);
         if (failingStatement != null && event.startsWith(failingStatement)) {
-            throw new DataIntegrityViolationException("simulated");
+            throw statementFailure;
+        }
+        if (refuseBeforeCommit && event.startsWith("insert[")) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void beforeCommit(boolean readOnly) {
+                    throw new IllegalStateException("refused before commit");
+                }
+            });
         }
         return switch (call.getMethod().getName()) {
             case "findExternalTargets" -> List.of(Map.of("id", 42L, "external_content_id", "100042"),

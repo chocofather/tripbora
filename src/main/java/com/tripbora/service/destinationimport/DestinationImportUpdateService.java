@@ -19,9 +19,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.UnexpectedRollbackException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -462,17 +466,24 @@ public class DestinationImportUpdateService {
             session.removeAttribute(CACHE_KEY);
         }
         DestinationUpdatePreview.Result outcome;
+        CommitPhase commit = new CommitPhase();
         try {
-            outcome = new TransactionTemplate(transactionManager).execute(status -> applyTicket(ticket));
+            outcome = new TransactionTemplate(transactionManager).execute(status -> {
+                DestinationUpdatePreview.Result applied = applyTicket(ticket);
+                commit.watch();
+                return applied;
+            });
         } catch (UpdateConflict exception) {
             outcome = result("CONFLICT", exception.getMessage(), ticket.before().destinationId(), 0);
-        } catch (org.springframework.transaction.TransactionSystemException | org.springframework.transaction.HeuristicCompletionException exception) {
-            log.error("destination JSON transaction outcome unknown requestId={} exceptionType={}", MDC.get("destinationImportRequest"), exception.getClass().getSimpleName());
-            outcome = result("UNKNOWN", "트랜잭션 완료 결과를 확정하지 못했습니다. 자동 재시도하지 말고 실제 여행지의 반영 상태를 확인해 주세요.", ticket.before().destinationId(), 0);
         } catch (RuntimeException exception) {
-            log.error("destination JSON apply failed exceptionType={}", exception.getClass().getSimpleName());
-            outcome = result("FAILED", "보강 저장에 실패하여 해당 여행지의 변경을 모두 취소했습니다.",
-                    ticket.before().destinationId(), 0);
+            if (outcomeUnknown(commit, exception)) {
+                log.error("destination JSON transaction outcome unknown requestId={} exceptionType={}", MDC.get("destinationImportRequest"), exception.getClass().getSimpleName());
+                outcome = result("UNKNOWN", "트랜잭션 완료 결과를 확정하지 못했습니다. 자동 재시도하지 말고 실제 여행지의 반영 상태를 확인해 주세요.", ticket.before().destinationId(), 0);
+            } else {
+                log.error("destination JSON apply failed exceptionType={}", exception.getClass().getSimpleName());
+                outcome = result("FAILED", "보강 저장에 실패하여 해당 여행지의 변경을 모두 취소했습니다.",
+                        ticket.before().destinationId(), 0);
+            }
         }
         // TransactionTemplate has returned after commit/rollback. A lost HTTP response can be checked without another write.
         try {
@@ -483,6 +494,45 @@ public class DestinationImportUpdateService {
             log.warn("destination JSON apply completed after session invalidation");
         }
         return outcome;
+    }
+
+    /**
+     * 저장 여부를 확정할 수 없는 실패인지 판단한다.
+     *
+     * <p>커밋을 보내기 전의 실패는 연결이 끊겨 롤백까지 실패해도 저장되지 않는다. 커밋을 보낸 뒤에는 롤백이 확인된
+     * 경우만 취소로 본다. 예외 종류로는 판단하지 않는다. 커밋이 실패하면 Spring이 롤백을 시도하고, 그 롤백도 실패하면
+     * 롤백 예외가 커밋 예외를 덮기 때문이다.
+     */
+    private static boolean outcomeUnknown(CommitPhase commit, RuntimeException exception) {
+        return commit.started && !(exception instanceof UnexpectedRollbackException) && !rolledBackByServer(exception);
+    }
+
+    /** SQLState 40은 트랜잭션 롤백이다. 40003은 완료 여부를 모른다는 뜻이라 제외한다. */
+    private static boolean rolledBackByServer(Throwable exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql && sql.getSQLState() != null) {
+                return sql.getSQLState().startsWith("40") && !sql.getSQLState().equals("40003");
+            }
+        }
+        return false;
+    }
+
+    /** 커밋 직전 콜백까지 모두 통과했는지 기록한다. 가장 늦게 등록한 최하위 순서라 다른 콜백이 거절하면 불리지 않는다. */
+    private static final class CommitPhase implements TransactionSynchronization {
+        private boolean started;
+
+        void watch() {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(this);
+            } else {
+                started = true; // 커밋 단계를 관찰할 수 없으면 이미 시작한 것으로 본다.
+            }
+        }
+
+        @Override
+        public void beforeCommit(boolean readOnly) {
+            started = true;
+        }
     }
 
     public DestinationUpdatePreview.Result applyStatus(String token, HttpSession session, Long userId) {

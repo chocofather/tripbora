@@ -1,0 +1,35 @@
+gradle.beforeProject { project ->
+    if (project == project.rootProject) {
+        def stage = project.hasProperty('i4Baseline') ? 'baseline' : 'candidate'
+        project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/phase06-i4/bundles/${stage}"))
+    }
+}
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def main = project.sourceSets.main
+    if (project.hasProperty('i4Baseline')) {
+        // I3를 마친 커밋 b94a8ccc의 소스. I4-1과 I4-2를 함께 비교한다.
+        main.java.setSrcDirs(['build/phase06-i4/baseline-source/src/main/java'])
+        main.resources.setSrcDirs(['build/phase06-i4/baseline-source/src/main/resources'])
+    }
+    def compileRunner = project.tasks.register('compileI4Verification', JavaCompile) {
+        source 'dev/refactor/i4/I4Verification.java'
+        classpath = main.runtimeClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('runner'))
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        dependsOn project.tasks.named('classes')
+    }
+    project.tasks.register('prepareI4Verification', Sync) {
+        dependsOn compileRunner
+        from(compileRunner.flatMap { it.destinationDirectory }) { into 'runner' }
+        from(main.output.classesDirs) { into 'app' }
+        from(main.resources) {
+            include 'mapper/*.xml'
+            into 'app'
+        }
+        from(project.configurations.runtimeClasspath) { into 'lib' }
+        into project.layout.buildDirectory.dir('bundle')
+    }
+}

@@ -1,7 +1,6 @@
 package com.tripbora.controller.diary;
 
 import com.tripbora.config.CustomLoginSuccessHandler;
-import com.tripbora.config.DiaryPinLockedAdvice;
 import com.tripbora.config.CustomLogoutSuccessHandler;
 import com.tripbora.config.SecurityConfig;
 import com.tripbora.dto.DiaryCalendarDto;
@@ -2752,7 +2751,7 @@ class DiaryControllerTest {
         when(diaryService.getMyDiaryPage(7L, null, DiarySort.UPDATED_DESC, 1))
                 .thenReturn(listPage(List.of(item())));
         MockHttpSession session = new MockHttpSession();
-        session.setAttribute(DiaryPinLockedAdvice.PENDING_TARGET, "/diaries/10/edit");
+        session.setAttribute(DiaryPinReturnTarget.SESSION_KEY, "/diaries/10/edit");
 
         String body = mockMvc.perform(get("/diaries").param("locked", "10").session(session)
                         .with(authentication(new UsernamePasswordAuthenticationToken(
@@ -2764,7 +2763,7 @@ class DiaryControllerTest {
                 .contains("data-diary-id=\"10\"")
                 .contains("data-target=\"/diaries/10/edit\"");
         // 한 번 쓰고 지운다. 다음 요청에는 남지 않는다
-        assertThat(session.getAttribute(DiaryPinLockedAdvice.PENDING_TARGET)).isNull();
+        assertThat(session.getAttribute(DiaryPinReturnTarget.SESSION_KEY)).isNull();
     }
 
     /**

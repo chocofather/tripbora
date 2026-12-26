@@ -1,4 +1,4 @@
-package com.tripbora.controller.destination;
+package com.tripbora.controller.comment;
 
 import com.tripbora.config.CustomLoginSuccessHandler;
 import com.tripbora.config.CustomLogoutSuccessHandler;

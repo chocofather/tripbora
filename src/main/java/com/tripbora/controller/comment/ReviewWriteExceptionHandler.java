@@ -1,6 +1,5 @@
 package com.tripbora.controller.comment;
 
-import com.tripbora.controller.destination.DestinationCommentController;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;

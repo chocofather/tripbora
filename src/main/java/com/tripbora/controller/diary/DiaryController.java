@@ -21,7 +21,6 @@ import com.tripbora.service.diary.DiaryCoverService;
 import com.tripbora.service.diary.DiaryElementService;
 import com.tripbora.service.diary.DiaryLabelFontCatalog;
 import com.tripbora.service.diary.DiaryNoteCatalog;
-import com.tripbora.config.DiaryPinLockedAdvice;
 import com.tripbora.service.diary.DiaryPageGeometry;
 import com.tripbora.service.diary.DiaryPageService;
 import com.tripbora.service.diary.DiaryPinSession;
@@ -139,7 +138,7 @@ public class DiaryController {
         */
         model.addAttribute("lockedDiaryId", lockedDiaryId);
         model.addAttribute("pinPendingTarget",
-                DiaryPinLockedAdvice.takePendingTarget(session));
+                DiaryPinReturnTarget.take(session));
         model.addAttribute("pageTitle", "나의 여행일기");
         return "diary/list";
     }

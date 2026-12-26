@@ -1,9 +1,6 @@
-package com.tripbora.config;
+package com.tripbora.controller.travelinfo;
 
-import com.tripbora.controller.admin.AdminEventApiController;
-import com.tripbora.controller.admin.AdminTravelInfoApiController;
 import com.tripbora.controller.event.PublicEventApiController;
-import com.tripbora.controller.travelinfo.PublicTravelInfoApiController;
 import com.tripbora.service.category.DuplicateInfoCategoryNameException;
 import com.tripbora.service.category.InfoCategoryInUseException;
 import com.tripbora.service.event.EventValidationException;
@@ -22,9 +19,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
-@RestControllerAdvice(assignableTypes = { PublicTravelInfoApiController.class, PublicEventApiController.class,
-        AdminTravelInfoApiController.class, AdminEventApiController.class })
-class TravelInfoApiErrors {
+/** 여행정보·행사 API 의 오류. 관리자 API 는 하위 클래스가 같은 형식으로 응답한다. */
+@RestControllerAdvice(assignableTypes = {PublicTravelInfoApiController.class, PublicEventApiController.class})
+public class TravelInfoApiErrors {
     record Problem(String type, String title, int status, String code, List<Violation> violations) {}
     record Violation(String field, String code) {}
 

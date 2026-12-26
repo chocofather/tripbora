@@ -1,5 +1,7 @@
 package com.tripbora.web;
 
+import com.tripbora.course.contract.CourseUrls;
+
 /** 공통 헤더의 현재 메뉴. 상세 화면의 지역 분류는 컨트롤러가 확정한 type을 사용한다. */
 public final class HeaderNavigation {
     private final String path;

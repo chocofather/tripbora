@@ -1,6 +1,6 @@
 package com.tripbora.dto;
 
-import com.tripbora.web.CourseUrls;
+import com.tripbora.course.contract.CourseUrls;
 import lombok.Data;
 
 import java.util.List;

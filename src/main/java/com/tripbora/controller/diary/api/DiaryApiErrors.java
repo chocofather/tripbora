@@ -1,6 +1,5 @@
 package com.tripbora.controller.diary.api;
 
-import com.tripbora.controller.admin.api.AdminDiaryApiController;
 import com.tripbora.service.diary.*;
 import com.tripbora.service.file.UnsupportedImageFormatException;
 import org.springframework.core.Ordered;
@@ -18,9 +17,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import static com.tripbora.security.CourseMemberApiSecurity.CACHE_CONTROL;
 
+/** 일기 API 의 오류. 관리자 API 는 하위 클래스가 같은 형식으로 응답한다. */
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(assignableTypes = {DiaryApiController.class, DiaryCoverDesignApiController.class,
-        DiaryCoverLibraryApiController.class, AdminDiaryApiController.class})
+        DiaryCoverLibraryApiController.class})
 public class DiaryApiErrors {
     record Problem(String type, String title, int status, String code) {}
 

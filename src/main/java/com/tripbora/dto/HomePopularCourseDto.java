@@ -1,5 +1,6 @@
 package com.tripbora.dto;
 
+import com.tripbora.course.contract.CourseUrls;
 import lombok.Data;
 
 import java.util.ArrayList;
@@ -23,7 +24,7 @@ public class HomePopularCourseDto {
     private List<CourseThemeDto> themes = List.of();
 
     public String getDetailUrl() {
-        return com.tripbora.web.CourseUrls.detail(courseId);
+        return CourseUrls.detail(courseId);
     }
 
     public String getRoutePreview() {

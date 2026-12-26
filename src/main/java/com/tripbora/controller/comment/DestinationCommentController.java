@@ -1,4 +1,4 @@
-package com.tripbora.controller.destination;
+package com.tripbora.controller.comment;
 
 import com.tripbora.dto.CommentDto;
 import com.tripbora.dto.CommentLocationDto;

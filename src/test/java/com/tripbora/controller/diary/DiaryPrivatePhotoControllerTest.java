@@ -2,7 +2,6 @@ package com.tripbora.controller.diary;
 
 import com.tripbora.config.CustomLoginSuccessHandler;
 import com.tripbora.config.CustomLogoutSuccessHandler;
-import com.tripbora.config.DiaryPinLockedAdvice;
 import com.tripbora.config.SecurityConfig;
 import com.tripbora.config.WebConfig;
 import com.tripbora.repository.user.UserMapper;

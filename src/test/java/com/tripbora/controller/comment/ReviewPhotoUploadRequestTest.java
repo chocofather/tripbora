@@ -3,7 +3,6 @@ package com.tripbora.controller.comment;
 import com.tripbora.config.CustomLoginSuccessHandler;
 import com.tripbora.config.CustomLogoutSuccessHandler;
 import com.tripbora.config.SecurityConfig;
-import com.tripbora.controller.destination.DestinationCommentController;
 import com.tripbora.dto.CommentDto;
 import com.tripbora.model.User;
 import com.tripbora.model.UserRole;

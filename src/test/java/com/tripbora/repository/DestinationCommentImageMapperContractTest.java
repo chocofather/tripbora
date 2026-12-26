@@ -58,7 +58,7 @@ class DestinationCommentImageMapperContractTest {
     @Test
     void legacySingleImageEditPathIsGone() throws IOException {
         // 어디서도 호출되지 않던 image_url 단건 수정 경로(엔드포인트~쿼리)를 제거했다.
-        assertThat(readFile("src/main/java/com/tripbora/controller/destination/"
+        assertThat(readFile("src/main/java/com/tripbora/controller/comment/"
                 + "DestinationCommentController.java"))
                 .doesNotContain("edit-image")
                 .doesNotContain("updateCommentImage");

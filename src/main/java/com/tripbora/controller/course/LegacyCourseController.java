@@ -1,6 +1,6 @@
 package com.tripbora.controller.course;
 
-import com.tripbora.web.CourseUrls;
+import com.tripbora.course.contract.CourseUrls;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

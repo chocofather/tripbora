@@ -1,8 +1,8 @@
 package com.tripbora.seo;
 
+import com.tripbora.course.contract.CourseUrls;
 import com.tripbora.model.TravelInfoContentType;
 import com.tripbora.repository.seo.SitemapMapper;
-import com.tripbora.web.CourseUrls;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

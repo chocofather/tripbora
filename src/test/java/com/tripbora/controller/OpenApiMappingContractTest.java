@@ -148,7 +148,7 @@ class OpenApiMappingContractTest {
         return routes;
     }
 
-    private static List<Class<?>> controllers() throws ClassNotFoundException {
+    static List<Class<?>> controllers() throws ClassNotFoundException {
         var scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(Controller.class));
         var controllers = new ArrayList<Class<?>>();

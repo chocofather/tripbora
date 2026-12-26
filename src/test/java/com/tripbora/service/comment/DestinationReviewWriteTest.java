@@ -209,7 +209,7 @@ class DestinationReviewWriteTest {
         var owner = new User(); owner.setId(7L); owner.setUserRole(UserRole.USER);
         var principal = new com.tripbora.security.CustomUserDetails(owner);
         return org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(
-                new com.tripbora.controller.destination.DestinationCommentController(mock(CommentLikeService.class), service,
+                new com.tripbora.controller.comment.DestinationCommentController(mock(CommentLikeService.class), service,
                         mock(com.tripbora.service.translation.ContentTranslationService.class)),
                 new com.tripbora.controller.comment.CommentEditController(photoService))
                 .setControllerAdvice(new com.tripbora.controller.comment.ReviewWriteExceptionHandler())

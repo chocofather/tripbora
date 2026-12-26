@@ -10,11 +10,13 @@ import com.tripbora.config.SecurityConfig;
 import com.tripbora.config.WithdrawalPendingAccountFilterConfig;
 import com.tripbora.config.i18n.I18nConfig;
 import com.tripbora.config.i18n.SupportedLanguage;
+import com.tripbora.controller.community.MemberCourseActivityController;
 import com.tripbora.dto.BoardListDto;
 import com.tripbora.dto.CourseDayDto;
 import com.tripbora.dto.CourseDetailDto;
 import com.tripbora.dto.CourseEditDto;
 import com.tripbora.dto.CourseStopDto;
+import com.tripbora.dto.CourseThemeDto;
 import com.tripbora.dto.MyPageBookmarkPageDto;
 import com.tripbora.dto.MyPageCommentDto;
 import com.tripbora.dto.MyPageCommentPageDto;
@@ -63,6 +65,7 @@ import static com.tripbora.security.CourseMemberApiSecurity.VIEWER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -75,7 +78,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** 실제 보안 필터를 사용하면서 코스와 계정 서비스는 고립시킨다. */
-@WebMvcTest(controllers = MemberCourseController.class, properties = "seo.site-base-url=https://catalog.example.test")
+@WebMvcTest(controllers = {MemberCourseController.class, MemberCourseActivityController.class},
+        properties = "seo.site-base-url=https://catalog.example.test")
 @Import({SecurityConfig.class, I18nConfig.class, CustomUserDetailsService.class, RestrictedAccountFilterConfig.class,
         WithdrawalPendingAccountFilterConfig.class, MissingEmailAccountFilterConfig.class})
 class MemberCourseApiTest {
@@ -304,6 +308,57 @@ class MemberCourseApiTest {
         var result = mvc.perform(get(uri(VIEWER)).with(user(member(7L, UserRole.USER))))
                 .andExpect(status().isInternalServerError()).andReturn();
         assertThat(assertContract(result, VIEWER).toString()).doesNotContain("internal record detail");
+    }
+
+    @Test
+    void myCourseItemKeepsItsExactJson() throws Exception {
+        var theme = new CourseThemeDto();
+        theme.setId(3L);
+        theme.setCode("FOOD");
+        theme.setName("미식");
+        var row = new BoardListDto();
+        row.setId(COURSE_ID);
+        row.setTitle("내 코스");
+        row.setCreatedAt("2026-12-27");
+        row.setViews(5);
+        row.setCommentCount(2);
+        row.setThemes(List.of(theme));
+        when(board.getMyPostsPage(7L, "course", 1)).thenReturn(new BoardService.MyPostsPage(List.of(row), 1, 1, 1));
+        mvc.perform(get(MY_COURSES).with(user(member(7L, UserRole.USER))))
+                .andExpect(status().isOk())
+                .andExpect(content().string("""
+                        {"items":[{"id":"9007199254740993","title":"내 코스","createdAt":"2026-12-27","views":5,\
+                        "commentCount":2,"themes":[{"id":"3","code":"FOOD","name":"미식"}],\
+                        "detailUrl":"/courses/9007199254740993"}],\
+                        "paging":{"page":1,"pageSize":%d,"totalItems":1,"totalPages":1}}"""
+                        .formatted(BoardService.MY_POSTS_PAGE_SIZE)));
+    }
+
+    /** 활동 조회의 오류도 코스 조회와 같은 상태·본문·캐시 헤더로 나간다. */
+    @ParameterizedTest
+    @ValueSource(strings = {MY_COURSES, MY_BOOKMARKS, MY_COMMENTS})
+    void activityFailuresKeepTheCourseProblemContract(String endpoint) throws Exception {
+        assertActivityFailure(endpoint, new ResponseStatusException(HttpStatus.NOT_FOUND, "internal detail"),
+                404, "여행 코스를 찾을 수 없습니다.", "NOT_FOUND");
+        assertActivityFailure(endpoint, new ResponseStatusException(HttpStatus.FORBIDDEN, "internal detail"),
+                403, "접근 권한이 없습니다.", "FORBIDDEN");
+        assertActivityFailure(endpoint, new ResponseStatusException(HttpStatus.CONFLICT, "internal detail"),
+                500, "서버 오류", "INTERNAL_ERROR");
+        assertActivityFailure(endpoint, new IllegalStateException("internal detail"),
+                500, "서버 오류", "INTERNAL_ERROR");
+    }
+
+    private void assertActivityFailure(String endpoint, RuntimeException failure, int status, String title, String code)
+            throws Exception {
+        doThrow(failure).when(board).getMyPostsPage(7L, "course", 1);
+        doThrow(failure).when(bookmarks).getBookmarks(7L, "community", "all", "course", 1);
+        doThrow(failure).when(comments).getMyComments(7L, "course", 1);
+        mvc.perform(get(endpoint).with(user(member(7L, UserRole.USER))))
+                .andExpect(status().is(status))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, CACHE))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(content().json("""
+                        {"type":"about:blank","title":"%s","status":%d,"code":"%s"}""".formatted(title, status, code), true));
     }
 
     private void assertBlocked(String code) throws Exception {

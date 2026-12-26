@@ -1,6 +1,7 @@
 package com.tripbora.controller.course;
 
 import com.tripbora.config.i18n.SupportedLanguage;
+import com.tripbora.course.contract.CourseUrls;
 import com.tripbora.dto.CourseCreateRequest;
 import com.tripbora.dto.CourseDetailDto;
 import com.tripbora.dto.CourseUpdateRequest;
@@ -12,7 +13,6 @@ import com.tripbora.seo.SeoModel;
 import com.tripbora.seo.SeoStructuredData;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.course.CourseService;
-import com.tripbora.web.CourseUrls;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

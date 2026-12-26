@@ -3,7 +3,6 @@ package com.tripbora.controller.bookmark;
 import com.tripbora.config.CustomLoginSuccessHandler;
 import com.tripbora.config.CustomLogoutSuccessHandler;
 import com.tripbora.config.SecurityConfig;
-import com.tripbora.controller.destination.DestinationBookmarkController;
 import com.tripbora.repository.user.UserMapper;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.destination.DestinationBookmarkService;

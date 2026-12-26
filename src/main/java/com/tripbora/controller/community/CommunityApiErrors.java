@@ -1,7 +1,5 @@
 package com.tripbora.controller.community;
 
-import com.tripbora.controller.admin.api.AdminCommunityModerationController;
-import com.tripbora.controller.admin.api.AdminReviewImageApiController;
 import com.tripbora.service.file.UnsupportedImageFormatException;
 import com.tripbora.service.moderation.ModerationValidationException;
 import org.springframework.http.HttpStatus;
@@ -16,9 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import static com.tripbora.controller.community.CommunityView.PRIVATE;
 
-/** 사용자 본문, 관리자 메모, 파일 경로를 응답 오류에 포함하지 않는다. */
-@RestControllerAdvice(assignableTypes = {CommunityPostController.class, CommunityActivityController.class,
-        AdminCommunityModerationController.class, AdminReviewImageApiController.class})
+/** 사용자 본문, 관리자 메모, 파일 경로를 응답 오류에 포함하지 않는다. 관리자 API 는 하위 클래스가 같은 형식으로 응답한다. */
+@RestControllerAdvice(assignableTypes = {CommunityPostController.class, CommunityActivityController.class})
 public class CommunityApiErrors {
     record Problem(String type, String title, int status, String code) {}
 

@@ -1,4 +1,4 @@
-package com.tripbora.config;
+package com.tripbora.controller.diary;
 
 import com.tripbora.service.diary.DiaryPinLockedException;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +36,7 @@ class DiaryPinLockedAdviceTest {
 
         assertThat(view).isEqualTo("redirect:/diaries?locked=15");
         assertThat(request.getSession(false)
-                .getAttribute(DiaryPinLockedAdvice.PENDING_TARGET)).isEqualTo("/diaries/15/edit");
+                .getAttribute(DiaryPinReturnTarget.SESSION_KEY)).isEqualTo("/diaries/15/edit");
     }
 
     /** 물음표가 붙은 주소도 그대로 이어서 간다. */
@@ -46,7 +46,7 @@ class DiaryPinLockedAdviceTest {
 
         advice.locked(new DiaryPinLockedException(15L), request);
 
-        assertThat(request.getSession(false).getAttribute(DiaryPinLockedAdvice.PENDING_TARGET))
+        assertThat(request.getSession(false).getAttribute(DiaryPinReturnTarget.SESSION_KEY))
                 .isEqualTo("/diaries/15?edit=true&page=2");
     }
 
@@ -74,13 +74,13 @@ class DiaryPinLockedAdviceTest {
     /** 돌아갈 자리는 내부 다이어리 경로만 담는다. */
     @Test
     void onlyAnInternalDiaryPathIsKept() {
-        assertThat(DiaryPinLockedAdvice.takePendingTarget(session("/diaries/15/edit")))
+        assertThat(DiaryPinReturnTarget.take(session("/diaries/15/edit")))
                 .isEqualTo("/diaries/15/edit");
         // 바깥 주소나 다른 화면은 담기지 않는다
-        assertThat(DiaryPinLockedAdvice.takePendingTarget(session("https://evil.example/steal")))
+        assertThat(DiaryPinReturnTarget.take(session("https://evil.example/steal")))
                 .isNull();
-        assertThat(DiaryPinLockedAdvice.takePendingTarget(session("//evil.example"))).isNull();
-        assertThat(DiaryPinLockedAdvice.takePendingTarget(session("/mypage/profile"))).isNull();
+        assertThat(DiaryPinReturnTarget.take(session("//evil.example"))).isNull();
+        assertThat(DiaryPinReturnTarget.take(session("/mypage/profile"))).isNull();
     }
 
     /** 한 번 꺼내면 세션에서 사라진다. (다음 요청에 다시 튀어나오지 않는다) */
@@ -88,8 +88,8 @@ class DiaryPinLockedAdviceTest {
     void thePendingTargetIsReadOnlyOnce() {
         var session = session("/diaries/15/edit");
 
-        assertThat(DiaryPinLockedAdvice.takePendingTarget(session)).isNotNull();
-        assertThat(DiaryPinLockedAdvice.takePendingTarget(session)).isNull();
+        assertThat(DiaryPinReturnTarget.take(session)).isNotNull();
+        assertThat(DiaryPinReturnTarget.take(session)).isNull();
     }
 
     private void htmlGet(String uri, String query) {
@@ -101,7 +101,7 @@ class DiaryPinLockedAdviceTest {
 
     private org.springframework.mock.web.MockHttpSession session(String target) {
         var session = new org.springframework.mock.web.MockHttpSession();
-        session.setAttribute(DiaryPinLockedAdvice.PENDING_TARGET, target);
+        session.setAttribute(DiaryPinReturnTarget.SESSION_KEY, target);
         return session;
     }
 }

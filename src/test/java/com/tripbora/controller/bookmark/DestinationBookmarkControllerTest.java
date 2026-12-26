@@ -1,6 +1,5 @@
 package com.tripbora.controller.bookmark;
 
-import com.tripbora.controller.destination.DestinationBookmarkController;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.destination.DestinationBookmarkService;
 import org.junit.jupiter.api.Test;

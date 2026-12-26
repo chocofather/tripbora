@@ -2,7 +2,6 @@ package com.tripbora.controller.diary;
 
 import com.tripbora.config.CustomLoginSuccessHandler;
 import com.tripbora.config.CustomLogoutSuccessHandler;
-import com.tripbora.config.DiaryPinLockedAdvice;
 import com.tripbora.config.SecurityConfig;
 import com.tripbora.model.Diary;
 import com.tripbora.repository.diary.DiaryMapper;
@@ -149,7 +148,7 @@ class DiaryPinAccessTest {
                 .andExpect(redirectedUrl("/diaries?locked=10"));
 
         // 풀고 나서 돌아갈 자리는 세션에 담긴다
-        assertThat(session.getAttribute(DiaryPinLockedAdvice.PENDING_TARGET))
+        assertThat(session.getAttribute(DiaryPinReturnTarget.SESSION_KEY))
                 .isEqualTo("/diaries/10/edit");
     }
 

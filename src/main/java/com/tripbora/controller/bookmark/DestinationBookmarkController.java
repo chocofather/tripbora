@@ -1,5 +1,4 @@
-package com.tripbora.controller.destination;
-
+package com.tripbora.controller.bookmark;
 
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.service.destination.DestinationBookmarkService;

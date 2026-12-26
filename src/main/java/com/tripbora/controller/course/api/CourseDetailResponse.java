@@ -1,9 +1,9 @@
 package com.tripbora.controller.course.api;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.tripbora.course.contract.CourseUrls;
 import com.tripbora.dto.CourseDetailDto;
 import com.tripbora.dto.CourseStopDto;
-import com.tripbora.web.CourseUrls;
 
 import java.time.Instant;
 import java.util.List;

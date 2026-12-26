@@ -477,7 +477,7 @@ Phase 04는 별도 Windows 클론과 8181을 사용합니다. 복제본, 외부 
 
 - 프로젝트 규칙은 [AGENTS.md](AGENTS.md), 단계별 계획은 [TripBora 2.0 ROADMAP](docs/refactoring/TripBora_2.0_ROADMAP.md)을 따릅니다.
 - 여행지 JSON을 만들려면 [여행지 등록 계약](docs/destination-registration.md)에 따라 관리자에서 최신 마스터를 내보내 `docs/destination-import-master.json`에 두거나 별도 경로를 지정합니다. 마스터는 로컬 데이터로 관리합니다.
-- 스키마 계약 테스트는 Git의 [스키마 레퍼런스](docs/db/tripbora_schema_reference.md)를 읽습니다. `DiaryStickerCatalogTest`가 읽는 과거 SQL은 별도 로컬 입력입니다. 전체 테스트 전에 승인된 개발 환경의 사본을 `docs/db/diary_sticker_catalog_migration.sql`에 제공해야 합니다. 이 파일을 실행하거나 Git에 추가할 필요는 없습니다.
+- 스키마 계약 테스트는 Git의 [스키마 레퍼런스](docs/db/tripbora_schema_reference.md)를 읽습니다. `DiaryStickerCatalogTest`가 읽는 과거 SQL은 테스트 전용 자료로 `src/test/resources/db/diary_sticker_catalog_migration.sql`에 있습니다. 내용 비교에만 쓰므로 DB에 실행하거나 `src/main/resources/db/migration`으로 옮기지 않습니다.
 
 ---
 

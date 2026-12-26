@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 기존 static 카탈로그가 DB 초기 데이터로 손실 없이 옮겨지는지 확인한다. */
 class DiaryStickerCatalogTest {
     private static final Path MANIFEST = Path.of("src/main/resources/json/diary_stickers.json");
-    private static final Path MIGRATION = Path.of("docs/db/diary_sticker_catalog_migration.sql");
+    private static final Path MIGRATION = Path.of("src/test/resources/db/diary_sticker_catalog_migration.sql");
     private static final Path STATIC_ROOT = Path.of("src/main/resources/static");
 
     @Test

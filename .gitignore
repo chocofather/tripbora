@@ -87,6 +87,8 @@ settings.local.json
 !docs/db/wikimedia_destination_source_proposal.sql
 # Flyway migration 은 Git 으로 관리하는 배포 산출물이다.
 !src/main/resources/db/migration/*.sql
+# DiaryStickerCatalogTest 가 글자로만 읽는 과거 SQL 이다. 실행하지 않는다.
+!/src/test/resources/db/diary_sticker_catalog_migration.sql
 docs/course-comment-images-analysis.txt
 
 destination-import-master*.json

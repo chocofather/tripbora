@@ -36,6 +36,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -763,9 +764,9 @@ class TravelInfoStructuredDetailRenderingTest {
     private String renderHtml(TravelInfoDetailDto detail, String languageTag) throws Exception {
         when(festivalDetailService.isPublicFestival(10L)).thenReturn(false);
         when(travelInfoService.getPublicDetail(10L)).thenReturn(detail);
-        return mockMvc.perform(get("/travel-info/10")
+        return logicalAssets(mockMvc.perform(get("/travel-info/10")
                         .cookie(new Cookie(TripBoraLocaleResolver.COOKIE_NAME, languageTag)))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn().getResponse().getContentAsString());
     }
 }

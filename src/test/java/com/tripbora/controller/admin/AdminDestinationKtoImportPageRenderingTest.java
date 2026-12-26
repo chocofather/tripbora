@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -130,9 +131,9 @@ class AdminDestinationKtoImportPageRenderingTest {
     }
 
     private String render() throws Exception {
-        return mockMvc.perform(get("/admin/destinations/kto-import")
+        return logicalAssets(mockMvc.perform(get("/admin/destinations/kto-import")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn().getResponse().getContentAsString());
     }
 }

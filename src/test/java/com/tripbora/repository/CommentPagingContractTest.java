@@ -119,11 +119,19 @@ class CommentPagingContractTest {
             assertThat(html)
                     .contains("content-comment-toolbar")
                     .contains("data-comment-sort=\"latest\"")
-                    .contains("data-comment-sort=\"oldest\"")
                     .contains("data-comment-sort=\"likes\"")
                     .contains("aria-pressed=\"true\"")
                     .contains("content-comment-more");
+            // 여행지 후기만 날짜순 버튼 하나가 최신순과 오래된순을 오간다.
+            if (template.contains("/destination/")) {
+                assertThat(html).contains("data-date-sort", "data-oldest-label");
+            } else {
+                assertThat(html).contains("data-comment-sort=\"oldest\"");
+            }
         }
+        assertThat(read("src/main/resources/static/js/comment/init.js"))
+                .contains("dateSort = currentSort === sort ? (sort === 'latest' ? 'oldest' : 'latest') : dateSort;")
+                .contains("button.dataset.commentSort = dateSort;");
     }
 
     @Test

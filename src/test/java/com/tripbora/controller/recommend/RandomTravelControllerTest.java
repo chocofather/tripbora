@@ -17,6 +17,7 @@ import jakarta.servlet.http.Cookie;
 
 import java.util.List;
 
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
@@ -45,7 +46,7 @@ class RandomTravelControllerTest {
                 .andExpect(view().name("random-travel"))
                 .andExpect(model().attribute("pageTitle", "랜덤 여행"))
                 .andExpect(result -> {
-                    var document = Jsoup.parse(result.getResponse().getContentAsString());
+                    var document = Jsoup.parse(logicalAssets(result.getResponse().getContentAsString()));
                     assertThat(document.select("header .main-nav")).hasSize(1);
                     assertThat(document.select("footer .site-footer")).hasSize(1);
                     assertThat(document.select(".footer-operations .footer-operator-name").text())
@@ -75,14 +76,13 @@ class RandomTravelControllerTest {
                             .containsExactlyElementsOf(List.of(
                                     "국내", "해외", "여행코스", "여행 커뮤니티", "여행정보",
                                     "여행기록", "고객센터", "이벤트"));
-                    assertThat(document.select(".submenu-grid > .submenu-col")).hasSize(8);
+                    // 하위 메뉴는 각 1차 메뉴 안에 있고, 국내·해외·여행코스는 바로 이동한다.
+                    assertThat(document.select(".main-menu > .menu-item")).hasSize(8);
+                    assertThat(document.select(".main-menu > .menu-item > .submenu-col")).hasSize(5);
                     assertThat(document.select(
-                            ".submenu-grid > .submenu-col:nth-child(6) a[href='/random-travel']"))
+                            ".main-menu > .menu-item:nth-child(6) > .submenu-col a[href='/random-travel']"))
                             .hasSize(1);
-                    assertThat(document.select(
-                            ".submenu-grid > .submenu-col:nth-child(1) a[href='/random-travel'], "
-                                    + ".submenu-grid > .submenu-col:nth-child(2) a[href='/random-travel']"))
-                            .isEmpty();
+                    assertThat(document.select(".main-menu a[href='/random-travel']")).hasSize(1);
                 });
     }
 

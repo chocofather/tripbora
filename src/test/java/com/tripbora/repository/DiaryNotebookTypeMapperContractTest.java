@@ -1,6 +1,7 @@
 package com.tripbora.repository;
 
 import com.tripbora.model.DiaryNotebookType;
+import com.tripbora.testsupport.SchemaReference;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -74,7 +75,7 @@ class DiaryNotebookTypeMapperContractTest {
     void theSchemaDocumentDescribesTheColumnTheCodeUses() throws IOException {
         String schema = Files.readString(
                 Path.of("docs/db/tripbora_schema_reference.md"), StandardCharsets.UTF_8);
-        String table = between(schema, "CREATE TABLE `diaries`", "ENGINE=");
+        String table = SchemaReference.table("diaries");
 
         assertThat(table).contains("`notebook_type` varchar(20) NOT NULL DEFAULT 'CLASSIC'");
         // 표지 바로 다음 자리다 (한 권의 생김새를 이루는 두 축이 붙어 있다)

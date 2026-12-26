@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static com.tripbora.testsupport.HashedAssets.containsAsset;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -426,8 +427,7 @@ class MyPageControllerTest {
                         "2~16자의 한글, 영문, 일본어, 중국어, 숫자만 사용할 수 있습니다.")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "공백·특수문자 및 부적절한 표현은 사용할 수 없습니다.")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "src=\"/js/mypage-profile.js\"")))
+                .andExpect(content().string(containsAsset("src=\"/js/mypage-profile.js\"")))
                 .andExpect(result -> {
                     var document = Jsoup.parse(result.getResponse().getContentAsString());
                     assertThat(document.select(

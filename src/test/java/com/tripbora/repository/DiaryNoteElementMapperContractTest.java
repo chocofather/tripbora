@@ -1,5 +1,6 @@
 package com.tripbora.repository;
 
+import com.tripbora.testsupport.SchemaReference;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -199,9 +200,7 @@ class DiaryNoteElementMapperContractTest {
 
     /** 문서에 옮겨 적어 둔 실제 DB 구조. (스키마 기준은 언제나 이 파일이다) */
     private String diaryElementsTable() throws IOException {
-        String schema = Files.readString(
-                Path.of("docs/db/tripbora_schema_reference.md"), StandardCharsets.UTF_8);
-        return between(schema, "CREATE TABLE `diary_elements`", "ENGINE=");
+        return SchemaReference.table("diary_elements");
     }
 
     private String elementMapper() throws IOException {

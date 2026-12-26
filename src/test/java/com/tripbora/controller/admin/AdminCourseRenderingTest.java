@@ -34,6 +34,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.List;
 
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -185,8 +186,8 @@ class AdminCourseRenderingTest {
         var user = new User(); user.setId(ADMIN_ID); user.setUserRole(UserRole.ADMIN);
         var principal = new CustomUserDetails(user);
         var token = UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
-        return Jsoup.parse(mvc.perform(get(path).with(authentication(token))).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString());
+        return Jsoup.parse(logicalAssets(mvc.perform(get(path).with(authentication(token))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()));
     }
 
     private static CourseThemeDto theme(long id, String name) {

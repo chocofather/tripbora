@@ -3,11 +3,13 @@ package com.tripbora.service.file;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.abort;
 
 class DiaryCoverLibraryPhotoStorageTest {
 
@@ -112,7 +114,11 @@ class DiaryCoverLibraryPhotoStorageTest {
         String key = "photos/123e4567-e89b-12d3-a456-426614174000.jpg";
         Path linked = privateRoot.resolve(key);
         Files.createDirectories(linked.getParent());
-        Files.createSymbolicLink(linked, outside);
+        try {
+            Files.createSymbolicLink(linked, outside);
+        } catch (UnsupportedOperationException | IOException unavailable) {
+            abort("심볼릭 링크를 만들 수 없는 환경"); // 통과가 아니라 건너뜀으로 남긴다
+        }
         DiaryCoverLibraryPhotoStorage storage =
                 new DiaryCoverLibraryPhotoStorage(publicRoot.toString(), privateRoot.toString());
 

@@ -1,6 +1,7 @@
 package com.tripbora.repository;
 
 import com.tripbora.model.TravelInfoTranslation;
+import com.tripbora.testsupport.SchemaReference;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.ParameterMapping;
@@ -10,9 +11,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -159,9 +157,7 @@ class TravelInfoTranslationMapperContractTest {
 
     @Test
     void translationTableMatchesTheLiveDatabaseContract() throws IOException {
-        String translations = between(schema(),
-                "CREATE TABLE `travel_info_translations`",
-                "/*!40101 SET character_set_client = @saved_cs_client */;");
+        String translations = SchemaReference.table("travel_info_translations");
 
         assertThat(translations)
                 .contains("`id` bigint NOT NULL AUTO_INCREMENT")
@@ -189,19 +185,6 @@ class TravelInfoTranslationMapperContractTest {
                     configuration.getSqlFragments()).parse();
         }
         return configuration;
-    }
-
-    private String schema() throws IOException {
-        return Files.readString(
-                Path.of("docs/db/tripbora_schema_reference.md"), StandardCharsets.UTF_8);
-    }
-
-    private String between(String source, String start, String end) {
-        int startIndex = source.indexOf(start);
-        int endIndex = source.indexOf(end, startIndex + start.length());
-        assertThat(startIndex).isGreaterThanOrEqualTo(0);
-        assertThat(endIndex).isGreaterThan(startIndex);
-        return source.substring(startIndex, endIndex);
     }
 
     private String normalize(String sql) {

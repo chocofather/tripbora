@@ -49,7 +49,9 @@ class StaticResourceDeploymentTest {
             var html = mvc.perform(get("/inventory")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             var imports = new com.fasterxml.jackson.databind.ObjectMapper()
                     .readTree(Jsoup.parse(html).selectFirst("script[type=importmap]").data()).get("imports");
-            assertThat(imports.size()).isEqualTo(5);
+            assertThat(imports.fieldNames()).toIterable().containsExactlyInAnyOrder(
+                    "/js/comment/api.js", "/js/comment/events.js", "/js/comment/render.js",
+                    "/js/comment/commentsState.js", "/js/comment/messages.js", "/js/comment/uploadTerms.js");
             for (var target : imports) {
                 assertThat(target.asText()).matches("/js/comment/.+-[a-f0-9]{32}\\.js");
                 var response = mvc.perform(get(target.asText())).andExpect(status().isOk()).andReturn().getResponse();

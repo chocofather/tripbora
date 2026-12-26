@@ -1,5 +1,6 @@
 package com.tripbora.repository;
 
+import com.tripbora.testsupport.SchemaReference;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -71,12 +72,10 @@ class CourseCommentImageMapperContractTest {
     void schemaDocumentKeepsCommentImagesInTheirOwnTable() throws IOException {
         String schema = readFile("docs/db/tripbora_schema_reference.md");
 
-        assertThat(schema)
-                .contains("CREATE TABLE `course_comment_images`")
+        assertThat(SchemaReference.table("course_comment_images"))
                 .contains("UNIQUE KEY `uq_course_comment_images_order` (`comment_id`,`display_order`)")
                 .contains("REFERENCES `course_comments` (`id`) ON DELETE CASCADE")
-                .contains("`display_order` >= 1")
-                .contains("`display_order` <= 3");
+                .contains("CHECK ((`display_order` between 1 and 3))");
         // 코스 댓글 사진 저장소는 course_comment_images 하나뿐이다.
         // (레거시 단일 이미지 컬럼은 실제 DB 에서도 DROP 완료)
         String courseComments = between(schema, "CREATE TABLE `course_comments`", "ENGINE=InnoDB");

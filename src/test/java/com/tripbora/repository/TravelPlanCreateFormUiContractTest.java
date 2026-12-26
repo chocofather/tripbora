@@ -217,7 +217,8 @@ class TravelPlanCreateFormUiContractTest {
                 .contains("th:each=\"plan : ${travelPlans}\"")
                 .contains("th:text=\"${plan.title}\"")
                 .contains("${#temporals.format(plan.startDate, 'yyyy.MM.dd')}")
-                .contains("${#temporals.format(plan.endDate, 'yyyy.MM.dd')}")
+                // 카드에서는 종료일의 연도를 되풀이하지 않는다
+                .contains("${#temporals.format(plan.endDate, 'MM.dd')}")
                 .contains("${plan.dayCount}")
                 .contains("'참여 ' + ${plan.memberCount} + '/8명'")
                 .contains("plan.role.name() == 'OWNER'")
@@ -230,9 +231,7 @@ class TravelPlanCreateFormUiContractTest {
 
         // 빈 상태
         assertThat(list)
-                .contains("th:if=\"${#lists.isEmpty(travelPlans)}\"")
-                .contains("아직 함께 계획 중인 여행이 없어요.")
-                .contains("새로운 여행계획을 만들어 보세요.");
+                .contains("data-plan-empty th:if=\"${#lists.isEmpty(travelPlans)}\">진행 중인 여행이 없어요.</p>");
     }
 
     @Test

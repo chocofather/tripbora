@@ -55,6 +55,8 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 
+import static com.tripbora.testsupport.HashedAssets.containsAsset;
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
@@ -164,7 +166,7 @@ class DiaryControllerTest {
         // 결과만 갈아 끼울 수 있도록 조각 주소를 폼에 실어 둔다
         assertThat(body).contains("data-fragment-url=\"/diaries/fragment\"");
         assertThat(body).contains("id=\"diary-results\"");
-        assertThat(body).contains("/js/diary-search.js");
+        assertThat(logicalAssets(body)).contains("/js/diary-search.js");
         // 쪽 링크는 검색어를 계속 달고 다닌다
         // 기본 정렬이라 sort 는 빈 값으로만 붙는다 (서버는 빈 값을 기본 정렬로 본다)
         assertThat(body).contains("/diaries?q=%EC%A0%9C%EC%A3%BC&amp;sort=&amp;page=1");
@@ -204,7 +206,7 @@ class DiaryControllerTest {
         // 이번 달로 돌아오는 버튼은 month 없는 주소를 쓴다
         assertThat(body).contains("diary-calendar-today");
         assertThat(body).contains("href=\"/diaries/calendar\"");
-        assertThat(body).contains("/js/diary-calendar.js");
+        assertThat(logicalAssets(body)).contains("/js/diary-calendar.js");
         // 달만 갈아 끼울 수 있도록 조각 주소와 지금 보고 있는 달을 실어 둔다
         assertThat(body).contains("id=\"diary-calendar-board\"");
         assertThat(body).contains("data-fragment-url=\"/diaries/calendar/fragment\"");
@@ -1096,7 +1098,7 @@ class DiaryControllerTest {
                 .andExpect(content().string(containsString(
                         "data-layer-url=\"/diaries/10/pages/1/elements/100/layer\"")))
                 .andExpect(content().string(containsString("data-layer-direction=\"FORWARD\"")))
-                .andExpect(content().string(containsString("/js/diary-canvas-drag.js")));
+                .andExpect(content().string(containsAsset("/js/diary-canvas-drag.js")));
     }
 
     @Test
@@ -1282,7 +1284,7 @@ class DiaryControllerTest {
         assertThat(body).doesNotContain("편집하기");
         assertThat(body).doesNotContain("diary-page-picker");
         assertThat(body).doesNotContain("편집할 페이지를 선택해 주세요");
-        assertThat(body).doesNotContain("/js/diary-page-picker.js");
+        assertThat(logicalAssets(body)).doesNotContain("/js/diary-page-picker.js");
     }
 
     /** 오른쪽 장이 없는 펼침에서는 그 자리에 연필도 없다. */
@@ -1433,7 +1435,7 @@ class DiaryControllerTest {
         assertThat(body).contains("has-image");
         assertThat(body).contains("지금 표지를 사용 중");
         assertThat(body).contains("/uploads/diary-covers/old.jpg");
-        assertThat(body).contains("/js/diary-cover-picker.js");
+        assertThat(logicalAssets(body)).contains("/js/diary-cover-picker.js");
         assertThat(body).contains("수정 완료");
     }
 
@@ -1802,7 +1804,7 @@ class DiaryControllerTest {
         // 열림/닫힘은 hidden 속성으로 관리한다
         assertThat(body).containsPattern("id=\"diary-emoji-popover\"[^>]*hidden");
         assertThat(body).contains("id=\"diary-emoji-tabs\"");
-        assertThat(body).contains("/js/diary-emoji-data.js");
+        assertThat(logicalAssets(body)).contains("/js/diary-emoji-data.js");
     }
 
     @Test
@@ -1826,8 +1828,8 @@ class DiaryControllerTest {
         assertThat(body).contains("aria-controls=\"diary-font-list\"");
         assertThat(body).contains("role=\"listbox\"");
         // 목록을 채우는 스크립트가 함께 실려야 한다
-        assertThat(body).contains("/js/diary-editor.js");
-        assertThat(body).contains("/css/diary-fonts.css");
+        assertThat(logicalAssets(body)).contains("/js/diary-editor.js");
+        assertThat(logicalAssets(body)).contains("/css/diary-fonts.css");
         // 예전 글꼴 select 와 옵션은 더 이상 없다
         assertThat(body).doesNotContain("id=\"diary-font\"");
         assertThat(body).doesNotContain("Pretendard");
@@ -1969,7 +1971,7 @@ class DiaryControllerTest {
         assertThat(editBody).contains("diary-page-settings-toggle");
         assertThat(editBody).contains("diary-page-action-icon");
         assertThat(editBody).contains("diary-paper-color-picker");
-        assertThat(editBody).contains("/js/diary-paper-color.js");
+        assertThat(logicalAssets(editBody)).contains("/js/diary-paper-color.js");
         // 저장된 색은 변수만 덮어써서 무늬/질감 위에 얹는다
         assertThat(editBody).contains("--diary-paper-color:#FFF9E8");
 
@@ -2392,7 +2394,7 @@ class DiaryControllerTest {
             assertThat(sticker).contains(
                     "data-tape-right=\"/images/diary/stickers/masking-tape/repeat/tape-cat-cream-right.svg\"");
             // 조각을 이어 붙이는 일은 읽기 화면에서도 같은 스크립트가 맡는다
-            assertThat(body).contains("/js/diary-tape-repeat.js");
+            assertThat(logicalAssets(body)).contains("/js/diary-tape-repeat.js");
         }
     }
 
@@ -2506,7 +2508,7 @@ class DiaryControllerTest {
         assertThat(editBody).contains("/diaries/10/pages/1/elements/200/position");
         assertThat(editBody).contains("/diaries/10/pages/1/elements/200/layer");
         assertThat(editBody).contains("/diaries/10/pages/1/elements/200/sticker/delete");
-        assertThat(editBody).contains("/js/diary-sticker-picker.js");
+        assertThat(logicalAssets(editBody)).contains("/js/diary-sticker-picker.js");
         // 삭제/떼기는 이미지 위가 아니라 뒤로·앞으로와 같은 액션 줄 안에 있다
         String actions = editBody.substring(editBody.indexOf("diary-layer-actions"));
         actions = actions.substring(0, actions.indexOf("</div>", actions.indexOf("sticker/delete")));
@@ -2698,7 +2700,7 @@ class DiaryControllerTest {
         // 표지와 목록 정보는 그대로 보인다
         assertThat(body).contains("여름 제주 여행").contains("3장");
         // PIN 판은 책장에 함께 있다
-        assertThat(body).contains("id=\"diary-pin-backdrop\"").contains("/js/diary-pin.js");
+        assertThat(logicalAssets(body)).contains("id=\"diary-pin-backdrop\"").contains("/js/diary-pin.js");
     }
 
     /** 이 세션에서 이미 푼 책은 자물쇠만 남고 누르면 바로 열린다. */
@@ -3340,7 +3342,7 @@ class DiaryControllerTest {
         // 보기 전용이라 조작 UI 는 없다
         assertThat(item).doesNotContain("diary-resize-handle").doesNotContain("data-position-url");
         // 글꼴 정의는 편집 화면과 같은 파일에서 온다
-        assertThat(body).contains("/css/diary-fonts.css");
+        assertThat(logicalAssets(body)).contains("/css/diary-fonts.css");
     }
 
     /** 새 여행일기의 '내 디자인' 미리보기에서도 같은 조각이 글씨를 그린다. */
@@ -3370,7 +3372,7 @@ class DiaryControllerTest {
 
         String item = between(body, "class=\"diary-canvas-item diary-label\"", "</figure>");
         assertThat(item).contains("SUMMER TRIP").contains("diary-font-bookk-myeongjo");
-        assertThat(body).contains("/css/diary-fonts.css");
+        assertThat(logicalAssets(body)).contains("/css/diary-fonts.css");
     }
 
     private DiaryCoverDesign coverDesign(Long id, String name) {
@@ -3520,7 +3522,7 @@ class DiaryControllerTest {
         // 메뉴는 카드 링크(a) 바깥에 있어 표지 클릭을 가로채지 않는다
         assertThat(body.indexOf("diary-book-meta"))
                 .isLessThan(body.indexOf("diary-book-menu-button"));
-        assertThat(body).contains("/js/diary-book-menu.js");
+        assertThat(logicalAssets(body)).contains("/js/diary-book-menu.js");
     }
 
     @Test

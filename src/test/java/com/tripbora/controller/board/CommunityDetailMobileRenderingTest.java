@@ -28,6 +28,7 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
@@ -132,7 +133,7 @@ class CommunityDetailMobileRenderingTest {
     }
 
     private void verifyControls(String html, String role, String type) {
-        var document = Jsoup.parse(html);
+        var document = Jsoup.parse(logicalAssets(html));
         assertThat(document.select("link[href='/css/community-detail-mobile.css']")).hasSize(1);
         assertThat(document.select("dd[data-mobile-date]")).hasSize(2);
         assertThat(document.select("[data-guest-comment-redirect]")).hasSize(role.equals("guest") ? 1 : 0);

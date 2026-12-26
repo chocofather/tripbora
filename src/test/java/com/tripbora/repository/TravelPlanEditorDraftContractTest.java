@@ -143,10 +143,17 @@ class TravelPlanEditorDraftContractTest {
                 .doesNotContain("closeAlt()")
                 .doesNotContain("releaseLock()");
 
-        // focusout / 창 blur / 화면 전환은 편집기 수명에 아예 관여하지 않는다
+        // focusout 은 자동 저장을 앞당길 뿐이다. 창을 옮긴 때는 빼고, 편집기도 자리도 놓지 않는다
+        assertThat(countOf(scheduler, "focusout")).isEqualTo(1);
+        assertThat(between(scheduler, "form.addEventListener('focusout'", "});"))
+                .contains("if (activeLine === line && !form.contains(event.relatedTarget)"
+                        + " && document.hasFocus()) auto.changed(true);")
+                .doesNotContain("close", "finish", "releaseLock");
+        assertThat(realtime).doesNotContain("focusout");
+
+        // 창 blur / 화면 전환은 편집기 수명에 아예 관여하지 않는다
         for (String source : new String[]{scheduler, realtime}) {
             assertThat(source)
-                    .doesNotContain("focusout")
                     .doesNotContain("visibilitychange")
                     .doesNotContain("window.addEventListener(\"blur\"");
         }
@@ -495,10 +502,16 @@ class TravelPlanEditorDraftContractTest {
 
         // 한글 조합 처리가 두 벌 생기지 않게 공통 helper 하나만 둔다
         assertThat(countOf(scheduler, "function bindEditableField")).isEqualTo(1);
-        assertThat(countOf(scheduler, "compositionstart")).isEqualTo(1);
+        assertThat(countOf(scheduler, "field.addEventListener(\"compositionstart\"")).isEqualTo(1);
+        // 나머지 하나는 본 일정의 자동 저장이 조합 중인 글자를 저장하지 않으려고 듣는 것이다
+        assertThat(countOf(scheduler, "compositionstart")).isEqualTo(2);
+        assertThat(between(scheduler, "function bind(line)", "\n    }"))
+                .contains("field.addEventListener('compositionstart', () => { composing = true; });")
+                .contains("if (!composing && !event.isComposing) autosave?.changed();");
         String bindAlt = between(scheduler, "function bindAlternatives(root)",
                 "function blockWhileAlternativeEditing");
         assertThat(bindAlt)
+                .doesNotContain("compositionstart")
                 .contains("bindEditableField(field, {")
                 .contains("readDraft: () => altDraftOf(node)")
                 .contains("onEnter: () => saveAlt(node)")

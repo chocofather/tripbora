@@ -1,6 +1,7 @@
 package com.tripbora.repository;
 
 import com.tripbora.model.TravelInfoContentFormat;
+import com.tripbora.testsupport.SchemaReference;
 import org.apache.ibatis.type.EnumTypeHandler;
 import org.junit.jupiter.api.Test;
 
@@ -382,13 +383,9 @@ class TravelInfoMapperContractTest {
 
     @Test
     void schemaReferenceDocumentsThumbnailRoleAndInfoImageCascade() throws IOException {
-        String schema = Files.readString(
-                Path.of("docs/db/tripbora_schema_reference.md"), StandardCharsets.UTF_8);
-        String infoImages = between(schema, "CREATE TABLE `info_images`", ") ENGINE=InnoDB");
-
-        assertThat(infoImages)
-                .contains("`is_main` tinyint NOT NULL DEFAULT '0',\n"
-                        + "  `is_thumbnail` TINYINT(1) NOT NULL DEFAULT 0,\n"
+        assertThat(SchemaReference.table("info_images"))
+                .contains("`is_main` tinyint(1) NOT NULL DEFAULT '0',\n"
+                        + "  `is_thumbnail` tinyint(1) NOT NULL DEFAULT '0',\n"
                         + "  `order_index`")
                 .contains("FOREIGN KEY (`info_id`) REFERENCES `travel_info` (`id`) ON DELETE CASCADE");
     }

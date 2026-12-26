@@ -89,9 +89,9 @@ class ErrorPageRenderingTest {
     @Test
     void destinationFormWithMeasuredMultipartFieldCountIsAcceptedWithinABoundedLimit() throws Exception {
         assertThat(serverProperties.getTomcat().getMaxPartCount()).isEqualTo(600);
-        // 관리자 여행지 사진 한 장 20MB, 요청 전체 25MB (사진 한 장 + 출처 입력값)
+        // 관리자 여행지 사진 한 장 20MB, 요청 전체 55MB (여행계획 채팅 사진 5장 x 10MB + 입력값)
         assertThat(multipartProperties.getMaxFileSize().toBytes()).isEqualTo(20 * 1024 * 1024);
-        assertThat(multipartProperties.getMaxRequestSize().toBytes()).isEqualTo(25 * 1024 * 1024);
+        assertThat(multipartProperties.getMaxRequestSize().toBytes()).isEqualTo(55 * 1024 * 1024);
 
         HttpResponse<String> response = postMultipart(494);
 

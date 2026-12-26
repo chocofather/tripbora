@@ -33,6 +33,8 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.List;
 
+import static com.tripbora.testsupport.HashedAssets.containsAsset;
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -191,8 +193,7 @@ class AdminTravelInfoControllerTest {
                 .andExpect(model().attribute("formAction", "/admin/travel-info"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "data-kto-festival-autofill")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "/js/admin-travel-info-festival-autofill.js")))
+                .andExpect(content().string(containsAsset("/js/admin-travel-info-festival-autofill.js")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("계절여행")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("숨김 분류"))))
@@ -254,8 +255,7 @@ class AdminTravelInfoControllerTest {
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("data-kto-festival-autofill"))))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.containsString(
-                                "/js/admin-travel-info-festival-autofill.js"))))
+                        containsAsset("/js/admin-travel-info-festival-autofill.js"))))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("기존 숨김 분류 (숨김)")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("다른 숨김 분류"))));
@@ -564,7 +564,7 @@ class AdminTravelInfoControllerTest {
         String html = mockMvc.perform(get("/admin/travel-info/10").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(html);
+        org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(logicalAssets(html));
 
         assertThat(document.select(".admin-travel-info-content.travel-info-structured .structured-content"))
                 .hasSize(1);
@@ -597,7 +597,7 @@ class AdminTravelInfoControllerTest {
         String html = mockMvc.perform(get("/admin/travel-info/10").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(html);
+        org.jsoup.nodes.Document document = org.jsoup.Jsoup.parse(logicalAssets(html));
 
         // 관리자 미리보기도 공개 상세와 같은 fragment 라 같은 자리(사진 틀 안 오버레이)에 같은 출처가 나온다.
         assertThat(document.select(".structured-figure figcaption").eachText()).containsExactly("가을의 경복궁", "광화문");
@@ -606,7 +606,8 @@ class AdminTravelInfoControllerTest {
         assertThat(document.select(".structured-media-credit a").eachAttr("href"))
                 .containsExactly("https://commons.wikimedia.org/wiki/File:A.jpg");
         assertThat(document.select(".structured-media-credit a").attr("rel")).isEqualTo("noopener noreferrer nofollow");
-        assertThat(document.select("link[href='/css/travel-info-structured.css?v=20261014-rich-text-2']")).hasSize(1);
+        // 템플릿의 수동 ?v= 는 StaticResourceDialect 가 없애고, 바뀐 CSS 는 위에서 대조한 내용 해시로 새로 받는다.
+        assertThat(document.select("link[href='/css/travel-info-structured.css']")).hasSize(1);
         // 확대 모달은 공개 상세 전용이다. 관리자 미리보기에는 모달·스크립트를 두지 않는다.
         assertThat(document.select("[data-structured-gallery]")).isEmpty();
         assertThat(document.select("script[src^=/js/structured-gallery.js]")).isEmpty();
@@ -620,7 +621,8 @@ class AdminTravelInfoControllerTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(html).contains("class=\"admin-travel-info-content rich-text-content rich-text-image-layout\"")
+        assertThat(logicalAssets(html))
+                .contains("class=\"admin-travel-info-content rich-text-content rich-text-image-layout\"")
                 .doesNotContain("travel-info-structured", "structured-slider.js");
     }
 

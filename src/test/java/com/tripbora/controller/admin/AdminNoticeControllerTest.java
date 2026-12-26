@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.sql.Timestamp;
 import java.util.List;
 
+import static com.tripbora.testsupport.HashedAssets.containsAsset;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -69,8 +70,8 @@ class AdminNoticeControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/notices/form"))
                 .andExpect(model().attribute("formAction", "/admin/notices"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("/js/quill-editor-init.js")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("/js/admin-notice-form.js")))
+                .andExpect(content().string(containsAsset("/js/quill-editor-init.js")))
+                .andExpect(content().string(containsAsset("/js/admin-notice-form.js")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"_csrf\"")));
     }
 

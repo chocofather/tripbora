@@ -36,6 +36,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
@@ -143,7 +144,7 @@ class DiaryCoverDesignControllerTest {
                 .andExpect(view().name("diary/cover-library-share"))
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(body).contains("diary-cover-canvas")
+        assertThat(logicalAssets(body)).contains("diary-cover-canvas")
                 // 사진은 저장 키가 아니라 통제된 주소로만 그려진다
                 .contains(photoViewUrl(101L))
                 .doesNotContain("/uploads/diary-cover-designs/a.jpg")
@@ -437,9 +438,9 @@ class DiaryCoverDesignControllerTest {
         // 스티커 붙이기는 페이지 다꾸와 같은 picker/스크립트를 쓴다
         assertThat(body).contains("id=\"diary-sticker-button\"");
         assertThat(body).contains("data-create-url=\"/diaries/cover-designs/5/elements/sticker\"");
-        assertThat(body).contains("/js/diary-canvas-drag.js");
-        assertThat(body).contains("/js/diary-sticker-picker.js");
-        assertThat(body).contains("/js/diary-tape-repeat.js");
+        assertThat(logicalAssets(body)).contains("/js/diary-canvas-drag.js");
+        assertThat(logicalAssets(body)).contains("/js/diary-sticker-picker.js");
+        assertThat(logicalAssets(body)).contains("/js/diary-tape-repeat.js");
         // 표현 스타일(전체/기본/리얼)을 고르는 줄은 표지 picker 에도 없다
         assertThat(body).doesNotContain("data-sticker-collection=\"ALL\"");
         assertThat(body).doesNotContain("aria-label=\"스티커 스타일\"");
@@ -831,8 +832,8 @@ class DiaryCoverDesignControllerTest {
                 .contains("data-label-font=\"park-dahyun\"")
                 .contains("diary-font-park-dahyun");
         // 글꼴 정의는 페이지 다꾸와 같은 파일에서 온다 (옮겨 적지 않는다)
-        assertThat(body).contains("/css/diary-fonts.css");
-        assertThat(body).contains("/js/diary-label-picker.js");
+        assertThat(logicalAssets(body)).contains("/css/diary-fonts.css");
+        assertThat(logicalAssets(body)).contains("/js/diary-label-picker.js");
         // 고르는 판은 스티커와 같은 자리 규칙(도구 줄 위)을 쓴다
         assertThat(body).contains("class=\"diary-sticker-popover diary-label-popover\"");
     }

@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.sql.Timestamp;
 import java.util.List;
 
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -68,7 +69,7 @@ class NoticeControllerTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(">공지</span>")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("/support/notices/10")))
                 .andExpect(result -> {
-                    var document = Jsoup.parse(result.getResponse().getContentAsString());
+                    var document = Jsoup.parse(logicalAssets(result.getResponse().getContentAsString()));
                     var rows = document.select(".support-notice-item");
                     assertThat(rows).hasSize(2);
                     assertThat(rows.get(0).select(".support-notice-pin")).hasSize(1);

@@ -2,6 +2,7 @@ package com.tripbora.repository;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -198,7 +199,7 @@ class GuestDiaryImportContractTest {
             return files
                     .filter(path -> path.toString().endsWith(".java"))
                     .filter(path -> read(path).contains(typeName))
-                    .map(path -> root.relativize(path).toString())
+                    .map(path -> root.relativize(path).toString().replace(File.separatorChar, '/'))
                     .sorted()
                     .toList();
         }

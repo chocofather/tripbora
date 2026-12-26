@@ -766,6 +766,9 @@ CREATE TABLE `destinations` (
 
 --
 -- Table structure for table `diaries`
+-- 비고: 한 권의 생김새는 서로 다른 두 축으로 나눠 저장한다. cover_style 은 표지 디자인, notebook_type 은 속지(제본) 타입이다.
+--       CLASSIC = 일반 노트, SPIRAL = 스프링 노트. 기본값은 CLASSIC 이다.
+--       허용 값은 코드의 DiaryNotebookType 이 관리하며, 그 밖의 값은 저장되지 않는다.
 --
 
 CREATE TABLE `diaries` (
@@ -1097,6 +1100,10 @@ CREATE TABLE `diary_covers` (
 
 --
 -- Table structure for table `diary_elements`
+-- 비고: color_type 은 NOTE 전용 색상 코드다 (현재 IVORY / PINK / SAGE / SKY). style_type 은 모양, color_type 은 색으로 축을 나눈다.
+--       허용 목록은 둘 다 resources/json/diary_notes.json 이 관리하고, payload CHECK 는 color_type 을 보지 않는다.
+--       새로 붙이는 NOTE 의 기본 색상은 IVORY 다.
+--       이미 저장된 color_type = NULL 행은 하위 호환을 위해 IVORY 로 읽는다.
 --
 
 CREATE TABLE `diary_elements` (

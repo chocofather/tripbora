@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -65,10 +66,10 @@ class AdminDestinationTranslationTabsRenderingTest {
 
     @Test
     void wikidataPreviewIsOutsideTheDestinationSaveForm() throws Exception {
-        var document = Jsoup.parse(mockMvc.perform(get("/admin/destinations/create")
+        var document = Jsoup.parse(logicalAssets(mockMvc.perform(get("/admin/destinations/create")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString());
+                .andReturn().getResponse().getContentAsString()));
 
         var preview = document.selectFirst("[data-wikidata-preview]");
         assertThat(preview).isNotNull();
@@ -296,10 +297,10 @@ class AdminDestinationTranslationTabsRenderingTest {
     @Test
     void overseasBulkImportPageOffersTypeAndSeasonWithoutPreselectingThem() throws Exception {
         when(countryCategoryService.getKoreaRootId()).thenReturn(7L);
-        var document = Jsoup.parse(mockMvc.perform(get("/admin/destinations/wikidata-import")
+        var document = Jsoup.parse(logicalAssets(mockMvc.perform(get("/admin/destinations/wikidata-import")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString());
+                .andReturn().getResponse().getContentAsString()));
 
         assertThat(document.selectFirst("[data-wikidata-bulk]").attr("data-domestic-root-id")).isEqualTo("7");
         // 유형·시즌은 임의로 정하지 않는다: 첫 선택지는 빈 값이고 선택된 값이 없다.
@@ -379,10 +380,10 @@ class AdminDestinationTranslationTabsRenderingTest {
     /** 처음 등록 화면에서는 '다른 여행지 확인' 칸이 숨어 있고, 저장폼 안에 있어 체크 값이 함께 저장된다. */
     @Test
     void thePossibleDuplicateAcknowledgementStartsHiddenInsideTheSaveForm() throws Exception {
-        var document = Jsoup.parse(mockMvc.perform(get("/admin/destinations/create")
+        var document = Jsoup.parse(logicalAssets(mockMvc.perform(get("/admin/destinations/create")
                         .with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString());
+                .andReturn().getResponse().getContentAsString()));
 
         Element ack = document.selectFirst("[data-possible-duplicate-ack]");
         assertThat(ack).isNotNull();

@@ -15,6 +15,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -37,6 +39,7 @@ class DestinationThumbnailCacheCleanupServiceTest {
 
     private Path uploadRoot;
     private Path outside;
+    private boolean linked;
     private Set<String> type3Urls;
     private DestinationImageService licenses;
 
@@ -62,7 +65,29 @@ class DestinationThumbnailCacheCleanupServiceTest {
         write(uploadRoot.resolve("thumbnail-cache/destinations/v2/480/notes.txt"));
         write(uploadRoot.resolve("thumbnail-cache/other/kogl3a.jpg"));
         write(uploadRoot.resolve("travel-info/kogl3a.jpg"));
-        Files.createSymbolicLink(uploadRoot.resolve("thumbnail-cache/destinations/v2/960/link3.jpg"), outside);
+        try {
+            Files.createSymbolicLink(cachePath("v2/960", "link3.jpg"), outside);
+            linked = true;
+        } catch (UnsupportedOperationException | IOException unavailable) {
+            linked = false; // 권한이 없는 Windows. 링크와 무관한 검증은 그대로 하고 링크 테스트만 건너뛴다.
+        }
+    }
+
+    /** 캐시 안의 링크도, 링크가 가리키는 밖의 파일도 건드리지 않는다. */
+    @Test
+    void symbolicLinksInTheCacheAreNeverTargetsAndSurviveTheCleanup() {
+        assumeTrue(linked, "심볼릭 링크를 만들 수 없는 환경");
+        DestinationThumbnailCacheCleanupService service = service();
+        Path link = cachePath("v2/960", "link3.jpg");
+
+        assertThat(isSafeTarget(service, link, "v2", 960, "link3.jpg")).isFalse();
+        CleanupPlan plan = service.plan();
+        assertThat(plan.targets()).extracting(CleanupTarget::relativePath)
+                .hasSize(4).noneMatch(path -> path.contains("link3"));
+        service.execute(plan.fileCount(), plan.totalBytes());
+
+        assertThat(Files.isSymbolicLink(link)).isTrue();
+        assertThat(outside).exists();
     }
 
     @Test
@@ -72,7 +97,7 @@ class DestinationThumbnailCacheCleanupServiceTest {
         CleanupPlan plan = service().plan();
 
         assertThat(plan.noDerivativeOriginalCount()).isEqualTo(3);
-        assertThat(plan.targets()).extracting(CleanupTarget::relativePath).containsExactlyInAnyOrder(
+        assertThat(plan.targets()).extracting(target -> target.relativePath().replace(File.separatorChar, '/')).containsExactlyInAnyOrder(
                 "thumbnail-cache/destinations/v1/480/kogl3a.jpg",
                 "thumbnail-cache/destinations/v2/480/kogl3a.jpg",
                 "thumbnail-cache/destinations/v2/960/kogl3a.jpg",
@@ -107,8 +132,6 @@ class DestinationThumbnailCacheCleanupServiceTest {
         assertThat(uploadRoot.resolve("thumbnail-cache/destinations/v2/480/notes.txt")).exists();
         assertThat(uploadRoot.resolve("thumbnail-cache/other/kogl3a.jpg")).exists();
         assertThat(uploadRoot.resolve("travel-info/kogl3a.jpg")).exists();
-        // 캐시 안의 링크도, 링크가 가리키는 밖의 파일도 건드리지 않는다.
-        assertThat(Files.isSymbolicLink(cachePath("v2/960", "link3.jpg"))).isTrue();
         assertThat(outside).exists();
 
         // 다시 보면 정리할 파일 없음이다.
@@ -160,7 +183,7 @@ class DestinationThumbnailCacheCleanupServiceTest {
         Path cacheRoot = uploadRoot.resolve("thumbnail-cache/destinations");
 
         assertThat(isSafeTarget(service, cacheRoot.resolve("v2/480/kogl3a.jpg"), "v2", 480, "kogl3a.jpg")).isTrue();
-        // 원본·다른 폴더·경로 이동·다른 이름·모르는 버전과 폭·링크
+        // 원본·다른 폴더·경로 이동·다른 이름·모르는 버전과 폭
         assertThat(isSafeTarget(service, uploadRoot.resolve("destinations/kogl3a.jpg"), "v2", 480, "kogl3a.jpg")).isFalse();
         assertThat(isSafeTarget(service, cacheRoot.resolve("v2/480/../../../destinations/kogl3a.jpg"),
                 "v2", 480, "kogl3a.jpg")).isFalse();
@@ -168,8 +191,7 @@ class DestinationThumbnailCacheCleanupServiceTest {
         assertThat(isSafeTarget(service, cacheRoot.resolve("v2/480/kogl3a.jpg"), "v2", 480, "../kogl3a.jpg")).isFalse();
         assertThat(isSafeTarget(service, cacheRoot.resolve("v3/480/kogl3a.jpg"), "v3", 480, "kogl3a.jpg")).isFalse();
         assertThat(isSafeTarget(service, cacheRoot.resolve("v2/700/kogl3a.jpg"), "v2", 700, "kogl3a.jpg")).isFalse();
-        assertThat(isSafeTarget(service, cacheRoot.resolve("v2/960/link3.jpg"), "v2", 960, "link3.jpg")).isFalse();
-        assertThat(isSafeTarget(service, outside, "v2", 480, "outside.jpg")).isFalse();
+        assertThat(isSafeTarget(service, outside,"v2", 480, "outside.jpg")).isFalse();
     }
 
     private static Boolean isSafeTarget(DestinationThumbnailCacheCleanupService service,

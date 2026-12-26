@@ -1,5 +1,6 @@
 package com.tripbora.repository;
 
+import com.tripbora.testsupport.SchemaReference;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -67,12 +68,10 @@ class PostCommentImageMapperContractTest {
     void schemaDocumentKeepsCommentImagesInTheirOwnTable() throws IOException {
         String schema = readFile("docs/db/tripbora_schema_reference.md");
 
-        assertThat(schema)
-                .contains("CREATE TABLE `post_comment_images`")
+        assertThat(SchemaReference.table("post_comment_images"))
                 .contains("UNIQUE KEY `uq_post_comment_images_order` (`comment_id`,`display_order`)")
                 .contains("REFERENCES `post_comments` (`id`) ON DELETE CASCADE")
-                .contains("`display_order` >= 1")
-                .contains("`display_order` <= 3");
+                .contains("CHECK ((`display_order` between 1 and 3))");
         // post_comments 에는 사진 컬럼을 추가하지 않는다
         assertThat(between(schema, "CREATE TABLE `post_comments`", "ENGINE=InnoDB"))
                 .doesNotContain("image_url");

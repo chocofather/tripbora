@@ -32,6 +32,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
@@ -140,7 +141,8 @@ class CommunityWriteMobileRenderingTest {
         member.setUserRole(UserRole.USER);
         String html = mvc.perform(get(url).with(user(new CustomUserDetails(member))))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("/css/community-write-mobile.css", "name=\"_csrf\"", "id=\"content-input\"");
+        assertThat(logicalAssets(html))
+                .contains("/css/community-write-mobile.css", "name=\"_csrf\"", "id=\"content-input\"");
         String exportPath = System.getenv("COMMUNITY_WRITE_BROWSER_FIXTURES");
         if (exportPath != null) {
             Path directory = Path.of(exportPath);

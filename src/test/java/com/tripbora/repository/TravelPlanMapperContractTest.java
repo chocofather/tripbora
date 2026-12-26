@@ -3,6 +3,7 @@ package com.tripbora.repository;
 import com.tripbora.model.TravelPlanMemberStatus;
 import com.tripbora.model.TravelPlanRole;
 import com.tripbora.model.TravelPlanStatus;
+import com.tripbora.testsupport.SchemaReference;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -196,14 +197,10 @@ class TravelPlanMapperContractTest {
 
     @Test
     void enumsMatchTheDefaultsRecordedInTheSchema() throws IOException {
-        String schema = Files.readString(
-                Path.of("docs/db/tripbora_schema_reference.md"), StandardCharsets.UTF_8);
-
         // DB 는 varchar + enum 이름 저장 방식이므로 이름이 DEFAULT 와 맞아야 한다
-        assertThat(between(schema, "CREATE TABLE `travel_plans`", ") ENGINE=InnoDB"))
+        assertThat(SchemaReference.table("travel_plans"))
                 .contains("`status` varchar(20) NOT NULL DEFAULT '" + TravelPlanStatus.ACTIVE + "'");
-        String members = between(schema, "CREATE TABLE `travel_plan_members`", ") ENGINE=InnoDB");
-        assertThat(members)
+        assertThat(SchemaReference.table("travel_plan_members"))
                 .contains("`role` varchar(20) NOT NULL DEFAULT '" + TravelPlanRole.MEMBER + "'")
                 .contains("`status` varchar(20) NOT NULL DEFAULT '"
                         + TravelPlanMemberStatus.ACTIVE + "'");

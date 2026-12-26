@@ -247,9 +247,11 @@ class TravelPlanAlternativeUiContractTest {
     void theEditorDeleteIncludesAlternativesWhenTheyExist() throws IOException {
         String detail = detailHtml();
 
+        // 버튼 글자 앞에는 장식 아이콘만 온다
+        assertThat(between(detail, "data-item-editor-delete formnovalidate", "</button>"))
+                .contains("aria-hidden=\"true\"")
+                .endsWith("</svg><span>삭제</span>");
         assertThat(detail)
-                .contains("data-item-editor-delete formnovalidate")
-                .contains(">삭제</button>")
                 .contains("th:formaction=\"${altCount > 0}")
                 .contains("/items/${item.id}/delete|}")
                 .contains("/items/${item.id}/delete-group|}")

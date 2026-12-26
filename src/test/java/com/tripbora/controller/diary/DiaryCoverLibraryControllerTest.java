@@ -47,6 +47,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import static com.tripbora.testsupport.HashedAssets.logicalAssets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -676,7 +677,7 @@ class DiaryCoverLibraryControllerTest {
         // 표지 미리보기는 목록 카드와 같은 재질 클래스를 쓴다
         assertThat(body).contains("diary-cover-canvas").contains("diary-cover-leather-black")
                 .contains("diary-cover-surface");
-        assertThat(body).contains("diary-cover-design-gallery")
+        assertThat(logicalAssets(body)).contains("diary-cover-design-gallery")
                 .contains("href=\"/diaries/cover-designs/5/edit\"")
                 .contains("href=\"/diaries/cover-designs/5/library-share\"")
                 .contains("action=\"/diaries/cover-designs/5/delete\"")
@@ -727,7 +728,7 @@ class DiaryCoverLibraryControllerTest {
                 .doesNotContain("diary-layer-action")
                 .doesNotContain("data-position-url")
                 .doesNotContain("is-editable");
-        assertThat(body).contains("/js/diary-tape-repeat.js").contains("/css/diary-fonts.css")
+        assertThat(logicalAssets(body)).contains("/js/diary-tape-repeat.js").contains("/css/diary-fonts.css")
                 .doesNotContain("/js/diary-canvas-drag.js");
 
         verify(coverDesignElementService).getElementsByDesign(List.of(5L, 6L), 7L);

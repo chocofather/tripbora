@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
+import static com.tripbora.testsupport.HashedAssets.containsAsset;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -104,8 +105,7 @@ class AdminDiaryStickerControllerTest {
 
         mockMvc.perform(get("/admin/diary/stickers").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "/js/admin-diary-stickers.js")))
+                .andExpect(content().string(containsAsset("/js/admin-diary-stickers.js")))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString(">적용<"))));
     }

@@ -19,7 +19,8 @@ class DestinationImageAttributionUiContractTest {
 
         assertThat(page.select("[data-destination-image-attribution]")).hasSize(1);
         assertThat(source)
-                .contains("th:if=\"${hasImageAttribution}\"")
+                // 사진이 없으면 첫 사진을 읽지 않도록 빈 목록을 먼저 거른다.
+                .contains("th:if=\"${!galleryImages.isEmpty() and hasImageAttribution}\"")
                 .contains("data-source-name=${img.travelerPhoto ?")
                 .contains(": img.sourceName}")
                 .contains("data-license-label=${img.licenseDisplay}")

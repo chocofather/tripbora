@@ -1,5 +1,6 @@
 package com.tripbora.repository;
 
+import com.tripbora.testsupport.SchemaReference;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -54,25 +55,21 @@ class ReferenceTranslationMapperContractTest {
 
     @Test
     void schemaReferenceContainsBothTranslationTables() throws IOException {
-        String schema = read("docs/db/tripbora_schema_reference.md");
-
-        assertTranslationTable(schema, "country_category_translations", "country_category_id",
+        assertTranslationTable("country_category_translations", "country_category_id",
                 "country_categories");
-        assertTranslationTable(schema, "category_translations", "category_id", "categories");
+        assertTranslationTable("category_translations", "category_id", "categories");
     }
 
-    private void assertTranslationTable(String schema, String table, String foreignKey,
-                                        String parentTable) {
-        String ddl = between(schema, "CREATE TABLE `" + table + "`", ") ENGINE=InnoDB");
-        assertThat(ddl)
+    private void assertTranslationTable(String table, String foreignKey,
+                                        String parentTable) throws IOException {
+        assertThat(SchemaReference.table(table))
                 .contains("`id` bigint NOT NULL AUTO_INCREMENT")
                 .contains("`" + foreignKey + "` bigint NOT NULL")
                 .contains("`language_code` varchar(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL")
                 .contains("`name` varchar(100) NOT NULL")
                 .contains("(`" + foreignKey + "`,`language_code`)")
                 .contains("(`language_code`,`" + foreignKey + "`)")
-                .contains("REFERENCES `" + parentTable + "` (`id`) ON DELETE CASCADE");
-        assertThat(schema.substring(schema.indexOf(ddl), schema.indexOf(ddl) + ddl.length() + 100))
+                .contains("REFERENCES `" + parentTable + "` (`id`) ON DELETE CASCADE")
                 .contains("DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     }
 

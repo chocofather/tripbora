@@ -11,7 +11,6 @@ import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.destination.DestinationDuplicateService;
 import com.tripbora.service.destination.DestinationFieldProtectionService;
-import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destination.DestinationUpdateSnapshot;
 import com.tripbora.service.destination.DestinationUpdateStore;
 import org.junit.jupiter.api.Test;
@@ -95,7 +94,6 @@ class DestinationUpdatePerformanceTest {
         final AmenityService amenities = mock(AmenityService.class);
         final DestinationUpdateStore store = mock(DestinationUpdateStore.class);
         final DestinationFieldProtectionService protections = mock(DestinationFieldProtectionService.class);
-        final DestinationService destinations = mock(DestinationService.class);
         final DestinationImportMasterResolver resolver;
         final DestinationDuplicateService duplicates;
         final DestinationImportUpdateService service;
@@ -160,7 +158,7 @@ class DestinationUpdatePerformanceTest {
             doAnswer(timed("matchMs")).when(duplicates).openUpdateLookup();
             doAnswer(timed("diffMs")).when(merge).plan(any(), any(), any(), anySet(), anyBoolean());
             service = new DestinationImportUpdateService(parser, resolver, validator, merge, store, protections,
-                    duplicates, destinations, regions, mock(PlatformTransactionManager.class));
+                    duplicates, regions, mock(PlatformTransactionManager.class));
         }
 
         Answer<Object> timed(String key) {

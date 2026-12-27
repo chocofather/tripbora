@@ -1,6 +1,5 @@
 package com.tripbora.controller.course;
 
-import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.course.CourseService;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -15,7 +14,7 @@ class CourseNestedBindingTest {
     void bindsDirectFieldsAndItemCountryWhileRejectingEndTime() {
         var request = new com.tripbora.dto.CourseCreateRequest();
         var binder = new org.springframework.web.bind.WebDataBinder(request);
-        new CourseController(mock(CourseService.class), mock(CountryCategoryService.class))
+        new CourseController(mock(CourseService.class))
                 .configureCourseBinding(binder);
         var values = new org.springframework.beans.MutablePropertyValues();
         values.add("days[0].dayNumber", "1");
@@ -43,7 +42,7 @@ class CourseNestedBindingTest {
     @Test
     void hugeNestedIndexReturnsBadRequestWithoutWritingAnything() throws Exception {
         CourseService service = mock(CourseService.class);
-        var mvc = MockMvcBuilders.standaloneSetup(new CourseController(service, mock(CountryCategoryService.class)))
+        var mvc = MockMvcBuilders.standaloneSetup(new CourseController(service))
                 .setSingleView(new MappingJackson2JsonView()).build();
         mvc.perform(post("/courses/new").param("days[9999].dayNumber", "10000"))
                 .andExpect(status().isBadRequest());

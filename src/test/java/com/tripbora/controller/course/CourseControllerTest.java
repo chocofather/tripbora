@@ -8,7 +8,6 @@ import com.tripbora.dto.CourseStopDto;
 import com.tripbora.dto.CourseUpdateRequest;
 import com.tripbora.model.CountryCategory;
 import com.tripbora.security.CustomUserDetails;
-import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.course.CourseService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -36,7 +35,7 @@ class CourseControllerTest {
 
     @Test
     void themeIdsBindInSubmittedOrderAndRetryKeepsTheFinalSelection() {
-        CourseController controller = new CourseController(courseService, countryCategoryService);
+        CourseController controller = new CourseController(courseService);
         CourseCreateRequest request = new CourseCreateRequest();
         WebDataBinder binder = new WebDataBinder(request); controller.configureCourseBinding(binder);
         binder.bind(new MutablePropertyValues(java.util.Map.of("themeIds", new String[]{"7", "4", "8"})));
@@ -53,13 +52,11 @@ class CourseControllerTest {
     @Mock
     private CourseService courseService;
     @Mock
-    private CountryCategoryService countryCategoryService;
-    @Mock
     private CustomUserDetails userDetails;
 
     @Test
     void createUsesAuthenticatedUserAndRedirectsToNewDetail() {
-        CourseController controller = new CourseController(courseService, countryCategoryService);
+        CourseController controller = new CourseController(courseService);
         CourseCreateRequest request = new CourseCreateRequest();
         when(userDetails.getId()).thenReturn(5L);
         when(courseService.createCourse(request, 5L)).thenReturn(100L);
@@ -73,7 +70,7 @@ class CourseControllerTest {
 
     @Test
     void updateUsesAuthenticatedUserAndRedirectsToDetail() {
-        CourseController controller = new CourseController(courseService, countryCategoryService);
+        CourseController controller = new CourseController(courseService);
         CourseUpdateRequest request = new CourseUpdateRequest();
         when(userDetails.getId()).thenReturn(5L);
 
@@ -86,7 +83,7 @@ class CourseControllerTest {
 
     @Test
     void deleteUsesAuthenticatedUserAndRedirectsToUnifiedBoard() {
-        CourseController controller = new CourseController(courseService, countryCategoryService);
+        CourseController controller = new CourseController(courseService);
         when(userDetails.getId()).thenReturn(5L);
 
         String view = controller.deleteCourse(100L, userDetails);
@@ -97,7 +94,7 @@ class CourseControllerTest {
 
     @Test
     void writePageUsesLocalizedCourseCountryOptionsFromService() {
-        CourseController controller = new CourseController(courseService, countryCategoryService);
+        CourseController controller = new CourseController(courseService);
         CountryCategory korea = country(7L, "대한민국", null);
         CountryCategory japan = country(8L, "일본", 1L);
         when(courseService.getCourseCountries(SupportedLanguage.KOREAN)).thenReturn(List.of(korea, japan));
@@ -111,7 +108,7 @@ class CourseControllerTest {
 
     @Test
     void editPageLoadsExistingCourseAndTheSameCountryOptionsAsCreate() {
-        CourseController controller = new CourseController(courseService, countryCategoryService);
+        CourseController controller = new CourseController(courseService);
         CourseEditDto course = new CourseEditDto();
         course.setId(100L);
         course.setCountryId(8L);
@@ -140,7 +137,7 @@ class CourseControllerTest {
         when(courseService.getCourseDetail(eq(100L), eq(null), any())).thenReturn(course);
         ExtendedModelMap model = new ExtendedModelMap();
         model.addAttribute("seoSiteBaseUrl", "https://travel.example");
-        CourseController controller = new CourseController(courseService, countryCategoryService);
+        CourseController controller = new CourseController(courseService);
 
         controller.courseDetail(100L, null, model);
 
@@ -168,7 +165,7 @@ class CourseControllerTest {
 
     @Test
     void validationErrorRedisplaysTheSubmittedScheduleWithMessage() {
-        CourseController controller = new CourseController(courseService, countryCategoryService);
+        CourseController controller = new CourseController(courseService);
         CourseCreateRequest request = new CourseCreateRequest();
         request.setTitle("작성 중 제목");
         when(userDetails.getId()).thenReturn(5L);
@@ -188,7 +185,7 @@ class CourseControllerTest {
 
     @Test
     void nestedBindingKeepsLastAllowedDayAndRejectsProtectedFields() {
-        CourseController controller = new CourseController(courseService, countryCategoryService);
+        CourseController controller = new CourseController(courseService);
         CourseCreateRequest request = new CourseCreateRequest();
         WebDataBinder binder = new WebDataBinder(request);
         controller.configureCourseBinding(binder);

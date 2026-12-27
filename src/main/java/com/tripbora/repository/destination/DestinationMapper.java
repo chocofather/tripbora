@@ -4,7 +4,6 @@
     import com.tripbora.dto.AdminDestinationListItemDto;
     import com.tripbora.dto.CategoryDestinationCount;
     import com.tripbora.model.Destination;
-    import com.tripbora.model.DestinationCategory;
     import com.tripbora.model.DestinationDuplicateIndexRow;
     import com.tripbora.model.DestinationImage;
     import com.tripbora.model.DestinationImageCommonsSource;
@@ -32,8 +31,6 @@
         List<DestinationDuplicateIndexRow> findDuplicateIndex();
 
         void insertTranslation(DestinationTranslation translation);
-
-        void insertCategory(DestinationCategory category);
 
         void insertImage(DestinationImage image);
 
@@ -106,8 +103,6 @@
         List<String> findImageUrlsByLicenseType(@Param("imageUrls") Collection<String> imageUrls,
                                                 @Param("licenseType") String licenseType);
 
-        List<Destination> findAllWithRegion();
-
         DestinationImage findImageById(Long imageId);
         void deleteImageById(Long imageId);
         void clearMainImagesByDestinationId(Long destinationId);
@@ -125,8 +120,6 @@
                                  @Param("licenseType") String licenseType,
                                  @Param("licenseDetail") String licenseDetail,
                                  @Param("sourceUrl") String sourceUrl);
-
-        List<Destination> findByCountryCategoryId(@Param("cityId") Long cityId);
 
         /**
          * 관리자 여행지 목록 한 쪽. sort 는 latest / oldest / name, dataStatus 는 null 또는
@@ -227,9 +220,5 @@
                                             @Param("size") int size,
                                             @Param("sort") String sort);
         int countDomestic();
-
-
-        // 특정 루트 지역(대륙/국가/도시 등) 아래의 모든 하위 지역 id 목록 반환
-        List<Long> findAllRegionIdsUnder(@Param("rootRegionId") Long rootRegionId);
 
     }

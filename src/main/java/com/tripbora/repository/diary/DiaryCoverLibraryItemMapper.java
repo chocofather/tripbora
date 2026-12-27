@@ -15,9 +15,6 @@ public interface DiaryCoverLibraryItemMapper {
 
     DiaryCoverLibraryItem findById(@Param("itemId") Long itemId);
 
-    DiaryCoverLibraryItem findByIdAndCreatorUserId(@Param("itemId") Long itemId,
-                                                    @Param("creatorUserId") Long creatorUserId);
-
     int countPublished();
 
     List<DiaryCoverLibraryItem> findPublished(@Param("sort") String sort,

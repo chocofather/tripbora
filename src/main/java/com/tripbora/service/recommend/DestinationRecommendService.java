@@ -119,11 +119,6 @@ public class DestinationRecommendService {
                 requestedLanguage);
     }
 
-    // 카테고리 이름 조회
-    public String getCategoryName(Long categoryId) {
-        return recommendMapper.findCategoryNameById(categoryId);
-    }
-
     private List<SeasonDestinationDto> localize(
             List<SeasonDestinationDto> destinations,
             SupportedLanguage requestedLanguage) {

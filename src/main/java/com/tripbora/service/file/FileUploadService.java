@@ -148,13 +148,6 @@ public class FileUploadService {
     }
 
     /**
-     * 기본 저장 - 상위 upload 폴더에 저장
-     */
-    public String saveFile(MultipartFile file) {
-        return saveFile(file, "");
-    }
-
-    /**
      * 하위 디렉토리 포함 저장
      * @param file MultipartFile
      * @param subDir "events", "destinations" 등 하위 폴더 이름

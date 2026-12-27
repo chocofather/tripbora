@@ -56,9 +56,4 @@ public interface DestinationRecommendMapper {
                                                            @Param("fromDate") LocalDate fromDate,
                                                            @Param("toDate") LocalDate toDate,
                                                            @Param("limit") int limit);
-
-    /**
-     * 카테고리 PK로 카테고리명 조회 (뱃지 이름 등)
-     */
-    String findCategoryNameById(@Param("categoryId") Long categoryId);
 }

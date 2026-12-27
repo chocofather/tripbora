@@ -233,12 +233,6 @@ public class WikidataAutofillCache {
             }
         }
 
-        int size() {
-            synchronized (map) {
-                return map.size();
-            }
-        }
-
         private record Entry<V>(CompletableFuture<V> future, Instant createdAt) {
         }
     }

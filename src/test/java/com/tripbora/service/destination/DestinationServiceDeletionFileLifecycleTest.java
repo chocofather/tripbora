@@ -66,7 +66,6 @@ class DestinationServiceDeletionFileLifecycleTest {
         FileUploadService fileUploadService = new FileUploadService(uploadRoot.toString());
         DestinationImageService destinationImageService =
                 new DestinationImageService(destinationMapper, fileUploadService);
-        ReflectionTestUtils.setField(destinationImageService, "uploadDir", uploadRoot.toString());
         DestinationCommentService destinationCommentService = new DestinationCommentService(
                 new DestinationAccessService(destinationMapper),
                 destinationCommentMapper,

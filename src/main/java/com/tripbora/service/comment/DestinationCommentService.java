@@ -94,10 +94,6 @@ public class DestinationCommentService implements DestinationCommentFiles {
         destinationCommentMapper.decrementCommentLikeCount(commentId);
     }
 
-    public List<DestinationComment> getCommentsByDestination(Long destinationId) {
-        return destinationCommentMapper.findByDestinationId(destinationId);
-    }
-
     public int getCommentCountByDestinationId(Long destinationId) {
         return destinationCommentMapper.countByDestinationId(destinationId);
     }
@@ -107,23 +103,6 @@ public class DestinationCommentService implements DestinationCommentFiles {
             commentId = parentMap.get(commentId);
         }
         return commentId;
-    }
-
-    private List<DestinationComment> mergeParentAndReplies(List<DestinationComment> parents, List<DestinationComment> replies) {
-        Map<Long, List<DestinationComment>> groupedReplies = replies.stream()
-                .collect(Collectors.groupingBy(DestinationComment::getParentCommentId));
-
-        List<DestinationComment> result = new java.util.ArrayList<>();
-
-        for (DestinationComment parent : parents) {
-            result.add(parent); // 부모 먼저 추가
-            List<DestinationComment> children = groupedReplies.get(parent.getId());
-            if (children != null) {
-                result.addAll(children); // 대댓글 추가
-            }
-        }
-
-        return result;
     }
 
     @Transactional

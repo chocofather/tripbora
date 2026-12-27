@@ -77,13 +77,4 @@ final class DiaryCoverValues {
         }
         return color;
     }
-
-    /** 저장할 수 있는 요소 유형인지 확인한다. */
-    static String elementType(String value) {
-        String type = value == null ? "" : value.strip().toUpperCase();
-        if (!ALLOWED_ELEMENT_TYPES.contains(type)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "표지에 올릴 수 없는 요소입니다.");
-        }
-        return type;
-    }
 }

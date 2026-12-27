@@ -11,7 +11,6 @@ import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
 import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.destination.DestinationDuplicateService;
 import com.tripbora.service.destination.DestinationFieldProtectionService;
-import com.tripbora.service.destination.DestinationService;
 import com.tripbora.service.destination.DestinationUpdateStore;
 import com.tripbora.service.destination.TranslationSourceHash;
 import com.zaxxer.hikari.HikariDataSource;
@@ -266,7 +265,7 @@ class DestinationImportUpdateTransactionTest {
                             mock(DestinationTranslationSourceMapper.class, this::statement));
                     service = new DestinationImportUpdateService(new DestinationImportParser(), resolver(),
                             new DestinationImportValidator(), new DestinationUpdateMerge(), store, protections,
-                            mock(DestinationDuplicateService.class), mock(DestinationService.class), regions(),
+                            mock(DestinationDuplicateService.class), regions(),
                             context.getBean(PlatformTransactionManager.class));
                     scenario.run();
                 });

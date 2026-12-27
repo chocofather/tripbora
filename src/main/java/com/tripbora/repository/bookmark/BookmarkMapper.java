@@ -31,10 +31,6 @@ public interface BookmarkMapper {
     int countByTarget(@Param("targetType") String targetType,
                       @Param("targetId") Long targetId);
 
-    // 유저가 북마크한 특정 타입(예: 여행지) ID 목록 반환
-    Set<Long> findBookmarkedTargetIdsByUserId(@Param("userId") Long userId,
-                                              @Param("targetType") String targetType);
-
     Set<Long> findBookmarkedTargetIds(@Param("userId") Long userId,
                                       @Param("targetType") String targetType,
                                       @Param("targetIds") List<Long> targetIds);

@@ -148,11 +148,6 @@
           AND cover_id = #{coverId}
     </delete>
 
-    <delete id="deleteAllByCoverId">
-        DELETE FROM diary_cover_elements
-        WHERE cover_id = #{coverId}
-    </delete>
-
     <!--
       통제된 사진 응답 전용. 표지 행에는 소유자가 없으므로 다이어리까지 이어 user_id 로 본다.
       라이브러리 공유 사진은 자기 asset endpoint 가 따로 있으므로 여기서는 제외한다.

@@ -1,6 +1,5 @@
 package com.tripbora.repository.comment;
 
-import com.tripbora.dto.CommentDto;
 import com.tripbora.model.DestinationComment;
 import com.tripbora.model.translation.DestinationCommentTranslationSource;
 import com.tripbora.model.translation.DestinationCommentLanguageBackfillRow;
@@ -21,9 +20,6 @@ public interface DestinationCommentMapper {
 
     // 댓글 등록
     void insert(DestinationComment comment);
-
-    //특정 여행지의 댓글 목록 조회 (삭제되지 않은 것만)
-    List<DestinationComment> findByDestinationId(@Param("destinationId") Long destinationId);
 
     // 댓글 하나 조회
     DestinationComment findById(@Param("id") Long id);
@@ -79,34 +75,6 @@ public interface DestinationCommentMapper {
 
     // 좋아요순 정렬
     List<DestinationComment> findByDestinationIdOrderByLikesDesc(@Param("destinationId") Long destinationId);
-
-    List<CommentDto> findPagedComments(
-            @Param("destinationId") Long destinationId,
-            @Param("sort") String sort,
-            @Param("offset") int offset,
-            @Param("limit") int limit
-    );
-
-    int countComments(@Param("destinationId") Long destinationId);
-
-    List<DestinationComment> findPagedByCreatedAtAsc(
-            @Param("destinationId") Long destinationId,
-            @Param("offset") int offset,
-            @Param("limit") int limit
-    );
-
-    List<DestinationComment> findPagedByCreatedAtDesc(
-            @Param("destinationId") Long destinationId,
-            @Param("offset") int offset,
-            @Param("limit") int limit
-    );
-
-    List<DestinationComment> findPagedByLikesDesc(
-            @Param("destinationId") Long destinationId,
-            @Param("offset") int offset,
-            @Param("limit") int limit
-    );
-
 
     // 부모 댓글만 페이지네이션 조회
     List<DestinationComment> findPagedParentComments(

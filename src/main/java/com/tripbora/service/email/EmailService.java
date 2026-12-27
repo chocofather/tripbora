@@ -15,6 +15,4 @@ public interface EmailService {
     void sendAccountRecoveryEmail(String to, String recoveryUrl, long validMinutes,
                                   SupportedLanguage language);
 
-    void sendEmail(String to, String subject, String htmlContent);
-
 }

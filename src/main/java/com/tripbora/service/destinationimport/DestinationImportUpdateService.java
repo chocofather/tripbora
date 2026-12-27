@@ -60,7 +60,6 @@ public class DestinationImportUpdateService {
     private final DestinationUpdateStore store;
     private final DestinationFieldProtectionService protections;
     private final DestinationDuplicateService duplicateService;
-    private final DestinationService destinationService;
     private final CountryCategoryService countryCategoryService;
     private final PlatformTransactionManager transactionManager;
 

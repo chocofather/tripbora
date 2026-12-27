@@ -53,13 +53,6 @@
         WHERE id = #{itemId}
     </select>
 
-    <select id="findByIdAndCreatorUserId" resultMap="LibraryItemMap">
-        SELECT <include refid="LibraryItemColumns"/>
-        FROM diary_cover_library_items
-        WHERE id = #{itemId}
-          AND creator_user_id = #{creatorUserId}
-    </select>
-
     <select id="countPublished" resultType="int">
         SELECT COUNT(*)
         FROM diary_cover_library_items

@@ -220,11 +220,6 @@
         VALUES (#{destinationId}, #{languageCode}, #{name}, #{description}, #{shortDescription})
     </insert>
 
-    <insert id="insertCategory">
-        INSERT INTO destination_categories (category_id, destination_id)
-        VALUES (#{categoryId}, #{destinationId})
-    </insert>
-
     <insert id="insertImage" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO destination_images (
             image_url,
@@ -388,25 +383,6 @@
         ORDER BY di.order_index, di.id
     </select>
 
-    <select id="findAllWithRegion" resultType="com.tripbora.model.Destination">
-        SELECT d.*, c.region_name, t.name, t.description, t.short_description
-        FROM destinations d
-                 JOIN country_categories c ON d.region_id = c.id
-                 JOIN destination_translations t ON d.id = t.destination_id
-            AND t.language_code = 'ko'
-    </select>
-
-    <select id="findAll" resultMap="destinationWithThumbnail">
-        SELECT d.*, c.region_name, t.name, t.description, t.short_description
-               i.image_url AS thumbnail
-        FROM destinations d
-                 JOIN country_categories c ON d.region_id = c.id
-                 JOIN destination_translations t ON d.id = t.destination_id
-            AND t.language_code = 'ko'
-                 LEFT JOIN destination_images i ON d.id = i.destination_id
-            AND i.is_main = true
-    </select>
-
     <select id="findImageById" resultMap="imageMap">
         SELECT <include refid="imageSelectColumns"/>
         FROM destination_images di
@@ -504,33 +480,6 @@
             common_source_url = #{commonSourceUrl},
             work_page_url = #{workPageUrl}
     </insert>
-
-    <!--<select id="findByCountryCategoryId" resultType="com.tripbora.model.Destination">
-        SELECT
-            d.id,
-            dt.name AS name,
-            dt.description AS description,
-            d.latitude,
-            d.longitude,
-            d.season,
-            d.user_id AS userID,
-            d.region_id AS regionId,
-            (
-                SELECT image_url
-                FROM destination_images
-                WHERE destination_id = d.id AND is_main = 1
-                LIMIT 1
-            ) AS thumbnailPath,
-        cc.region_name AS regionName
-        FROM destinations d
-            JOIN destination_translations dt ON d.id = dt.destination_id AND dt.language_code = 'kr'
-            JOIN country_categories cc ON d.region_id = cc.id
-        WHERE d.region_id IN (
-            SELECT id FROM country_categories WHERE parent_id = #{cityId}
-            UNION
-            SELECT #{cityId}
-            )
-    </select>-->
 
     <!--
       관리자 여행지 목록 조건. 지역 범위 + 분류 + 여행지명 검색을 모두 DB 조회 단계에서 AND 로 건다.
@@ -1039,16 +988,6 @@
         SELECT COUNT(*) FROM destinations d
         WHERE d.region_id IN (SELECT id FROM region_tree)
           AND d.is_public = 1
-    </select>
-
-    <select id="findAllRegionIdsUnder" resultType="long" parameterType="long">
-        WITH RECURSIVE region_tree AS (
-            SELECT id FROM country_categories WHERE id = #{rootRegionId}
-            UNION ALL
-            SELECT cc.id FROM country_categories cc
-                                  JOIN region_tree rt ON cc.parent_id = rt.id
-        )
-        SELECT id FROM region_tree
     </select>
 
 

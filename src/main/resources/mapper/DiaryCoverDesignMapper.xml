@@ -32,13 +32,6 @@
         )
     </insert>
 
-    <!-- 소유권을 보지 않는 조회. 서비스가 소유권을 확인한 뒤에만 쓴다. -->
-    <select id="findById" resultMap="DiaryCoverDesignMap">
-        SELECT <include refid="DiaryCoverDesignColumns"/>
-        FROM diary_cover_designs
-        WHERE id = #{designId}
-    </select>
-
     <select id="findByIdAndUserId" resultMap="DiaryCoverDesignMap">
         SELECT <include refid="DiaryCoverDesignColumns"/>
         FROM diary_cover_designs

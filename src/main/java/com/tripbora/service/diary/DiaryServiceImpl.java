@@ -42,13 +42,6 @@ public class DiaryServiceImpl implements DiaryService {
     /** PIN 잠금 검사. 소유권을 확인한 뒤 한 번 더 본다. */
     private final DiaryPinGuard diaryPinGuard;
 
-    @Override
-    @Transactional(readOnly = true)
-    public List<Diary> getMyDiaries(Long userId) {
-        requireUser(userId);
-        return diaryMapper.findByUserId(userId);
-    }
-
     /**
      * 목록 한 쪽. 검색어가 있으면 제목/한 줄 메모/본문에서 찾는다.
      * 소유권은 SQL 의 user_id 조건이 함께 막는다.

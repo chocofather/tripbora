@@ -27,11 +27,6 @@ public class CountryCategoryService {
      */
     private final CountryCategoryCache cache;
 
-    // 1. depth1(최상위): 대륙 or 대한민국만
-    public List<CountryCategory> getRootRegions() {
-        return cache.readList(CountryCategoryCache.Key.of("depth1"), mapper::selectDepth1);
-    }
-
     // 2. 특정 부모의 하위 지역 리스트
     public List<CountryCategory> getRegionsByParentId(Long parentId) {
         return mapper.selectByParentId(parentId);
@@ -148,11 +143,6 @@ public class CountryCategoryService {
                 .map(CountryCategory::getId)
                 .findFirst()
                 .orElse(null);
-    }
-
-    // region_id로 code 반환
-    public String getCodeById(Long regionId) {
-        return mapper.getCodeById(regionId);
     }
 
     public List<CountryCategory> getOverseasContinentRegions() {

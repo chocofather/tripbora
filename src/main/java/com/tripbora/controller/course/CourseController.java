@@ -11,7 +11,6 @@ import com.tripbora.model.CountryCategory;
 import com.tripbora.security.CustomUserDetails;
 import com.tripbora.seo.SeoModel;
 import com.tripbora.seo.SeoStructuredData;
-import com.tripbora.service.category.CountryCategoryService;
 import com.tripbora.service.course.CourseService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -34,7 +33,6 @@ import java.util.List;
 public class CourseController {
 
     private final CourseService courseService;
-    private final CountryCategoryService countryCategoryService;
 
     @InitBinder
     public void configureCourseBinding(WebDataBinder binder) {

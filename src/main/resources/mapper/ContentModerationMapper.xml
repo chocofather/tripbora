@@ -75,14 +75,6 @@
         created_by, created_at, restored_at, restored_by, restore_reason
     </sql>
 
-    <select id="findActiveByTarget" resultMap="ContentModerationResultMap">
-        SELECT <include refid="ModerationColumns"/>
-        FROM content_moderations
-        WHERE target_type = #{targetType}
-          AND target_id = #{targetId}
-          AND status = 'ACTIVE'
-    </select>
-
     <select id="findActiveByTargetForUpdate" resultMap="ContentModerationResultMap">
         SELECT <include refid="ModerationColumns"/>
         FROM content_moderations
@@ -90,14 +82,6 @@
           AND target_id = #{targetId}
           AND status = 'ACTIVE'
         FOR UPDATE
-    </select>
-
-    <select id="findByTarget" resultMap="ContentModerationResultMap">
-        SELECT <include refid="ModerationColumns"/>
-        FROM content_moderations
-        WHERE target_type = #{targetType}
-          AND target_id = #{targetId}
-        ORDER BY created_at DESC, id DESC
     </select>
 
     <!-- 조치된 콘텐츠 관리 목록 -->

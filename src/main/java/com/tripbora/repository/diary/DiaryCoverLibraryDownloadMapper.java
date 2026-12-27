@@ -2,14 +2,9 @@ package com.tripbora.repository.diary;
 
 import com.tripbora.model.DiaryCoverLibraryDownload;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface DiaryCoverLibraryDownloadMapper {
 
     int insertIgnore(DiaryCoverLibraryDownload download);
-
-    DiaryCoverLibraryDownload findByLibraryItemIdAndDownloaderUserId(
-            @Param("libraryItemId") Long libraryItemId,
-            @Param("downloaderUserId") Long downloaderUserId);
 }

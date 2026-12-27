@@ -36,8 +36,6 @@ public interface AccountPurgeMapper {
 
     int insertTask(AccountPurgeTask task);
 
-    List<AccountPurgeTask> findTasksByJobId(@Param("purgeJobId") Long purgeJobId);
-
     AccountPurgeTask findTaskById(@Param("id") Long id);
 
     /**

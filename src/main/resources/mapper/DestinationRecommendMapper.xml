@@ -280,9 +280,4 @@
         LIMIT #{limit}
     </select>
 
-    <!-- 카테고리 ID → 카테고리명 -->
-    <select id="findCategoryNameById" resultType="string">
-        SELECT name FROM categories WHERE id = #{categoryId}
-    </select>
-
 </mapper>

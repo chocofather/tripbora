@@ -3,7 +3,6 @@ package com.tripbora.service.category;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Supplier;
@@ -86,10 +85,5 @@ public class CountryCategoryCache {
         static Key of(String lookup, Object first, Object second) {
             return new Key(lookup, first, second);
         }
-    }
-
-    /** 확인용. 지금 들고 있는 열쇠들. */
-    Map<Key, Object> snapshot() {
-        return Map.copyOf(entries);
     }
 }

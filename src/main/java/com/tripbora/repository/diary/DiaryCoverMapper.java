@@ -17,9 +17,6 @@ public interface DiaryCoverMapper {
     /** 표지 등록. 생성된 id 는 cover.id 에 채워진다. */
     int insert(DiaryCover cover);
 
-    /** 번호로 1건. (소유권은 확인하지 않는다 — 서비스가 확인한 뒤에만 쓴다) */
-    DiaryCover findById(@Param("coverId") Long coverId);
-
     /** 그 다이어리의 표지 1건. 없으면 기본 표지를 쓰는 다이어리다. */
     DiaryCover findByDiaryId(@Param("diaryId") Long diaryId);
 

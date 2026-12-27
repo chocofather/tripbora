@@ -155,11 +155,6 @@
           AND design_id = #{designId}
     </delete>
 
-    <delete id="deleteAllByDesignId">
-        DELETE FROM diary_cover_design_elements
-        WHERE design_id = #{designId}
-    </delete>
-
     <!--
       통제된 사진 응답 전용. 디자인은 다이어리에 속하지 않으므로 소유자만 보고 PIN 은 보지 않는다.
       라이브러리 공유 사진은 자기 asset endpoint 가 따로 있으므로 여기서는 제외한다.

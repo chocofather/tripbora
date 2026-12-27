@@ -90,29 +90,6 @@ public class DiaryCoverDesignServiceImpl implements DiaryCoverDesignService {
 
     @Override
     @Transactional
-    public DiaryCoverDesign changeBaseCoverStyle(Long designId, Long userId, String baseCoverStyle) {
-        DiaryCoverDesign existing = requireOwnedDesign(designId, userId);
-        existing.setBaseCoverStyle(DiaryCoverValues.baseCoverStyle(baseCoverStyle));
-        return save(existing, userId);
-    }
-
-    @Override
-    @Transactional
-    public DiaryCoverDesign changeBackgroundColor(Long designId, Long userId, String backgroundColor) {
-        DiaryCoverDesign existing = requireOwnedDesign(designId, userId);
-        existing.setBackgroundColor(DiaryCoverValues.backgroundColor(backgroundColor));
-        return save(existing, userId);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<DiaryCoverDesignElement> getElements(Long designId, Long userId) {
-        DiaryCoverDesign design = requireOwnedDesign(designId, userId);
-        return diaryCoverDesignElementMapper.findAllByDesignId(design.getId());
-    }
-
-    @Override
-    @Transactional
     public List<DiaryCoverDesignElement> delete(Long designId, Long userId) {
         DiaryCoverDesign existing = requireOwnedDesign(designId, userId);
         // 지우고 나면 못 읽으므로, 사진 파일 정리에 쓸 목록을 먼저 확보한다.

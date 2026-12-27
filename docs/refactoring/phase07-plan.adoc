@@ -4,7 +4,7 @@
 
 link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase06-plan.adoc#phase06-z1-6-follow-ups[Phase 06에서 넘어온 과제] · link:phase06-java-failures.tsv[건너뜀 원장] · link:../../src/test/resources/phase06/module-boundaries.tsv[모듈 경계 예외]
 
-사용자가 2026-12-27 아래 단계의 전체 방향과 07-0의 착수를 승인했다. 07-1부터는 단계마다 별도 승인을 받는다. 각 단계는 독립된 diff로 진행하고, 끝나면 보고한 뒤 멈춘다.
+사용자가 2026-12-27 아래 단계의 전체 방향과 07-0, 07-1의 착수를 승인했다. 07-2부터는 단계마다 별도 승인을 받는다. 각 단계는 독립된 diff로 진행하고, 끝나면 보고한 뒤 멈춘다.
 
 == 1. 원칙
 
@@ -51,9 +51,9 @@ link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase06-plan.adoc#phase06-z1-6-fol
 
 | 07-1
 | 미사용 코드 제거. 삭제 목록은 별도로 승인받는다.
-| 컴파일, Mapper 로딩, 계약 테스트
+| 컴파일, Mapper 로딩, 계약 테스트, 전체 회귀
 | 낮음
-| 승인 대기
+| link:#phase07-1[완료]
 
 | 07-2
 | 이미지 주소 검사 4벌의 통합, `DiscoveryApiView` 예외 5건 해소, `community → reference` 예외 2건의 규칙 정리
@@ -105,13 +105,7 @@ link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase06-plan.adoc#phase06-z1-6-fol
 [[phase07-1-scope]]
 === 07-1 미사용 코드
 
-Java, 테스트, Mapper XML, 템플릿, JavaScript에서 이름을 찾은 결과다. 이름이 겹치는 메서드는 빠졌을 수 있어 삭제 전에 다시 확인한다.
-
-* 참조가 없는 클래스 14개: 유형별 `*Amenity` 5개, `*CommentLike` 3개, `CourseImage`, `CourseListDto`, `PostListDto`, `AmenityTranslationForm`, `RegionTag`, `RegionTagMap`. 전체가 주석인 `EndpointPrinter`도 후보다.
-* 쓰이지 않는 필드 4개: `MyPageAccountService`, `DestinationImportUpdateService`, `CourseController`, `AmenityService`에 하나씩 있다.
-* 호출되지 않는 서비스 메서드 약 20개와 Mapper 메서드 28개. `DestinationCommentMapper.findPagedComments`는 SQL도 없어 호출하면 실패한다.
-* 테스트만 호출하는 경로: `DestinationSaveOrchestrationService.updateDestination`과 그 아래 `KtoPhotoImportPersistenceService.updateDestination`.
-* *남기는 것.* `PolicyConsentService`의 `authorizePhoto`와 `galleryUploadGrant`는 정책 의도가 적혀 있어 유지한다. `deactivateAccount`처럼 호출되지 않는 것을 테스트가 확인하는 Mapper 메서드도 제외한다.
+계획할 때는 이름 검색으로 클래스 14개, 필드 4개, 서비스 메서드 약 20개, Mapper 메서드 28개를 후보로 추정했다. 사전 분석에서 컴파일된 클래스의 호출 관계로 다시 확인해 삭제 가능, 추가 확인 필요, 유지 필요로 나눴고, 사용자는 삭제 가능 목록만 승인했다. 실제 삭제 목록과 남긴 항목은 link:#phase07-1[07-1 결과]에 있다.
 
 === 07-2 이미지 주소 검사
 
@@ -210,3 +204,93 @@ Java, 테스트, Mapper XML, 템플릿, JavaScript에서 이름을 찾은 결과
 07-0에서 발견했으나 고치지 않았다. 처리 여부는 이후 단계에서 승인을 받는다.
 
 * *단어장의 초기화 순서.* `NicknameVocabulary.Adjective`나 `Animal`을 바깥 클래스보다 먼저 쓰면 초기화가 서로 물려 `ExceptionInInitializerError`가 난다. 운영에서 쓰는 곳은 `UserApiController`뿐이고 항상 `ADJECTIVES` 목록부터 읽어 문제가 없다. 새 테스트도 같은 순서로 접근한다.
+
+[[phase07-1]]
+== 6. 07-1 미사용 코드 제거
+
+* *상태.* 2026-12-27 구현과 자동 검증을 마쳤다. 승인된 삭제 가능 목록만 클래스·필드, 서비스 메서드, Mapper·XML 순서로 지웠다.
+* *판단 기준.* 운영 코드, 테스트, `dev/refactor` 검증 도구, 템플릿, JavaScript, XML에서 쓰는 곳이 없고 문서에도 유지 이유가 없는 것만 지웠다. 오버로드는 매개변수 형식까지 대조했다.
+* *변경 성격.* 운영 코드는 삭제만 있고 추가된 줄이 없다. 파일 76개에서 908줄이 줄었다.
+
+=== 삭제한 것
+
+[cols="1,1,5",options="header"]
+|===
+| 구분 | 수 | 대상
+
+| 클래스
+| 15
+| 모델 `AccommodationAmenity`, `ActivityAmenity`, `AttractionAmenity`, `RestaurantAmenity`, `ShopAmenity`, `CommentLike`, `CourseCommentLike`, `PostCommentLike`, `CourseImage`, `RegionTag`, `RegionTagMap`. DTO `AmenityTranslationForm`, `CourseListDto`, `PostListDto`. 전체가 주석이던 `EndpointPrinter`
+
+| 필드
+| 5
+| `CourseController.countryCategoryService`, `DestinationImportUpdateService.destinationService`, `DestinationImageService.uploadDir`, `DestinationService.uploadPath`, `AmenityService.DEFAULT_LANG`
+
+| 서비스·기타 메서드
+| 41
+| `DestinationService` 8개, `DestinationImageService` 6개, `AmenityService` 5개, 지역·댓글 5개, 일기 7개, URL이 연결되지 않은 관리자 Controller 오버로드 2개, 기타 8개
+
+| Mapper 메서드
+| 31
+| `DestinationCommentMapper` 6개, `CountryCategoryMapper` 5개, `DestinationMapper` 4개, 일기 8개, 기타 8개. 지역 전체를 지우는 `CountryCategoryMapper.deleteAll`과 SQL이 없어 호출하면 실패하던 2개를 포함한다.
+
+| 짝이 없던 XML
+| 2
+| `DestinationMapper.xml`의 `findAll`, `DestinationCommentMapper.xml`의 `DestinationCommentMap`
+|===
+
+* *함께 정리한 것.* 삭제로 쓰이지 않게 된 `import`, `DiaryCoverLibraryDownloadMapper.xml`의 `LibraryDownloadMap`, 주석으로 막혀 있던 `findByCountryCategoryId`의 SQL을 지웠다.
+* *테스트.* 필드 삭제에 맞춰 테스트 9개 파일의 생성자 인자와 필드 설정만 고쳤다. 테스트 메서드와 단언은 그대로다.
+
+=== 남긴 것
+
+* *추가 확인 필요.* 소셜 연결 해제 묶음, `FullNamePolicy`, `MyPageAccountService`의 필드 2개, 동의·계정·PIN 메서드, 테스트만 쓰는 옛 기능과 그 Mapper 메서드 39개, `DestinationImportFields.COMMON_FACT_FIELDS`는 건드리지 않았다. 정책을 먼저 정하거나 테스트를 함께 바꿔야 한다.
+* *유지 필요.* 템플릿이 부르는 메서드, 문서에 유지 이유가 있는 동의·보호 필드 메서드, 호출되지 않는 것을 테스트가 확인하는 Mapper 메서드 4개를 그대로 뒀다.
+* *새로 생긴 후보.* `insertCategory`를 지우면서 모델 `DestinationCategory`를 쓰는 곳이 없어졌다. 승인 목록에 없어 남겼다.
+
+=== 검증 결과
+
+수정 전 기준은 `df44edcc`의 사본이고, 단계마다 작업 트리 사본을 새로 컴파일해 비교했다.
+
+[cols="2,4,3",options="header"]
+|===
+| 단계 | 확인한 범위 | 결과
+
+| 클래스·필드
+| 컴파일, Mapper 계약, 모듈 경계, REST·HTTP·STOMP 매핑, 예외 처리, 전체 Spring 컨텍스트와 관련 테스트
+| 2,878건, 실패 0건, 건너뜀 1건
+
+| 서비스 메서드
+| 위 공통 검사와 여행지·편의시설·댓글·일기·파일·회원 서비스 테스트
+| 5,014건, 실패 0건, 건너뜀 5건
+
+| Mapper·XML
+| 위 공통 검사와 Mapper를 쓰는 서비스 테스트
+| 3,360건, 실패 0건, 건너뜀 1건
+
+| 전체 Java
+| 수정 전 결과와 테스트 하나씩 비교
+| 9,656건, 실패 0건, 건너뜀 5건. 누락·추가·결과 변경 0건
+
+| JavaScript
+| 단위 테스트 전체
+| 409건 모두 통과
+|===
+
+* *Mapper 로딩.* DB 없이 XML 82개와 인터페이스 82개를 실제 MyBatis에 등록했다. 메서드는 990개에서 959개, SQL은 989개에서 959개로 줄었고, 사라진 항목은 삭제 목록과 일치한다. 짝이 맞지 않던 3건도 0건이 됐다.
+* *기준 파일.* 모듈 경계 예외, API 명세, 건너뜀 원장은 바꾸지 않았다. 건너뛴 5건은 원장에 있는 심볼릭 링크 테스트다.
+* *첫 전체 실행의 실패 4건.* 3건은 검증 사본 이름 `final-source`의 `\f`가 properties 이스케이프로 읽혀 `StaticResourceDeploymentTest`의 경로가 깨진 것이다. 나머지 1건은 아래 간헐 실패다. 같은 코드를 다른 이름의 사본에서 전부 다시 실행해 위 결과를 얻었다.
+* *검증하지 않은 범위.* 실제 DB에서의 SQL 실행, 앱 기동, 브라우저, 외부 서비스는 확인하지 않았다.
+* *근거.* 스크립트와 로그는 `build/phase07-1`에 있다(Git 제외).
+
+=== 후속 검토 항목
+
+* *썸네일 테스트의 간헐 실패.* `DestinationCardThumbnailServiceTest.aRequestDoesNotWaitForTheWholePrewarmQueue`는 미리 만들기 작업이 끝나기 전에 테스트가 임시 폴더를 지우면 `Failed to delete temp directory`로 실패한다. 단언은 통과한다. 같은 실패를 수정 전 코드에서 210회 중 2회, 수정 후 코드에서 38회 중 1회 재현해 이번 변경 전부터 있던 문제로 확인했다. 승인 범위 밖이라 고치지 않았다.
+
+[[phase07-1-blocked-email]]
+=== Phase 09 우선 검증: 영구제한 회원의 재가입 차단
+
+* *상태.* *코드로만 확인했으며 실제 결함은 아직 재현하지 않았다.* 가입을 실행하거나 DB를 조회하지 않았다. 관련 코드는 모두 보존했다.
+* *확인한 것.* 영구제한을 걸면 `UserSanctionService.blockRegistrationEmail`이 재가입을 막기 위해 이메일 해시를 `blocked_emails`에 저장한다. 이 기록을 조회하는 `BlockedEmailMapper.countActiveByEmailHash`는 2026-08-15 추가된 뒤 호출된 적이 없고, 가입 코드에서 다른 조회도 찾지 못했다.
+* *의심되는 상황.* 회원 행에 원래 이메일이 남아 있는 동안은 가입 시 이메일 중복 확인에 걸린다. 최종 탈퇴로 `MemberAccountPurge`가 이메일을 익명 값으로 바꾼 뒤에는 같은 이메일로 다시 가입될 수 있다.
+* *Phase 09에서 볼 것.* 일반 가입, 소셜 가입, 이메일 변경·보완 경로에서 재현 여부를 확인한다. 제한 해제와 3년 보관기간이 지난 뒤의 처리도 함께 본다. 재현되면 차단 시점과 안내 문구를 정책으로 정한 뒤 고친다.

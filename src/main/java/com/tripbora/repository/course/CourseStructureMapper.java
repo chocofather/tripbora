@@ -26,5 +26,4 @@ public interface CourseStructureMapper {
     List<com.tripbora.model.CountryCategory> findCountries(@Param("courseId") Long courseId);
     List<CourseDestinationSnapshotDto> findDestinationSnapshots(
             @Param("destinationIds") List<Long> destinationIds);
-    List<CourseStopDto> findDayOneStops(@Param("courseId") Long courseId);
 }

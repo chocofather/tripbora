@@ -58,7 +58,7 @@ class DestinationImportUpdateServiceTest {
     void setUp() {
         service = new DestinationImportUpdateService(new DestinationImportParser(), resolver,
                 new DestinationImportValidator(), new DestinationUpdateMerge(), store, protections,
-                duplicates, destinations, regions, transactions);
+                duplicates, regions, transactions);
         var master = mock(DestinationImportMasterResolver.MasterData.class);
         when(resolver.load()).thenReturn(master);
         when(resolver.resolve(any(), anyString(), any())).thenReturn(new DestinationImportMasterResolver.Resolution(

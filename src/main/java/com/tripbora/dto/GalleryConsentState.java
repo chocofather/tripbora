@@ -15,9 +15,4 @@ public record GalleryConsentState(boolean decided, boolean agreed, String versio
     public GalleryConsentState(boolean decided, boolean agreed, String version) {
         this(decided, agreed, version, null);
     }
-
-    public GalleryConsentState withPromptRequired(boolean required) {
-        return new GalleryConsentState(decided, agreed, version, policyText, policyVersionId, basisVersionId,
-                policyTitle, policyUrl, status, required, decisionVersion, decisionAction, decisionAt);
-    }
 }

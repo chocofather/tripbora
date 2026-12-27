@@ -148,9 +148,4 @@
         <include refid="structuredStops"/>
         ORDER BY day.day_number ASC, item.display_order ASC, item.id ASC
     </select>
-    <select id="findDayOneStops" resultType="com.tripbora.dto.CourseStopDto">
-        <include refid="structuredStops"/>
-          AND day.day_number = 1
-        ORDER BY item.display_order ASC, item.id ASC
-    </select>
 </mapper>

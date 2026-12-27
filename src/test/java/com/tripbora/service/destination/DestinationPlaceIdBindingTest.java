@@ -24,7 +24,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -64,13 +63,11 @@ class DestinationPlaceIdBindingTest {
     void setUp() {
         DestinationImageService destinationImageService = new DestinationImageService(
                 destinationMapper, new FileUploadService(uploadDir.toString()));
-        ReflectionTestUtils.setField(destinationImageService, "uploadDir", uploadDir.toString());
         service = new DestinationService(destinationMapper, destinationImageService,
                 amenityService,
                 accommodationInfoService, attractionInfoService,
                 restaurantInfoService, activityInfoService, shopInfoService,
                 new DestinationLocalizationService(destinationMapper));
-        ReflectionTestUtils.setField(service, "uploadPath", uploadDir.toString());
     }
 
     @Test

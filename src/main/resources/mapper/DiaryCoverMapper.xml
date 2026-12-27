@@ -28,13 +28,6 @@
         )
     </insert>
 
-    <!-- 소유권을 보지 않는 조회. 서비스가 소유권을 확인한 뒤에만 쓴다. -->
-    <select id="findById" resultMap="DiaryCoverMap">
-        SELECT <include refid="DiaryCoverColumns"/>
-        FROM diary_covers
-        WHERE id = #{coverId}
-    </select>
-
     <!-- 표지가 없으면 그 다이어리는 기본 표지(cover_style + cover_image_url)를 쓴다. -->
     <select id="findByDiaryId" resultMap="DiaryCoverMap">
         SELECT <include refid="DiaryCoverColumns"/>

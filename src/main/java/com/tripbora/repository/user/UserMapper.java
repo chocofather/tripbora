@@ -6,7 +6,6 @@ import com.tripbora.dto.AdminUserListItemDto;
 import com.tripbora.dto.MyPageProfileDto;
 import com.tripbora.dto.PublicUserProfileDto;
 import com.tripbora.model.User;
-import com.tripbora.model.UserRole;
 import com.tripbora.model.UserStatus;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -60,10 +59,6 @@ public interface UserMapper {
     int updateStatusForAdmin(@Param("id") Long id,
                              @Param("status") UserStatus status,
                              @Param("expectedStatus") UserStatus expectedStatus);
-
-    /* ---------- 관리자 역할 변경 ---------- */
-    void updateUserRole(@Param("id") Long id,      // ★ Integer → Long
-                        @Param("userRole") UserRole userRole);
 
     /* ---------- 비밀번호 변경 ---------- */
     void updateUserPassword(@Param("id") Long id,  // ★ Integer → Long

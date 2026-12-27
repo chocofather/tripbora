@@ -42,14 +42,6 @@
           AND target_id = #{targetId}
     </select>
 
-    <!-- 유저가 북마크한 특정 타입의 대상 ID 목록 반환 -->
-    <select id="findBookmarkedTargetIdsByUserId" resultType="long">
-        SELECT target_id
-        FROM bookmarks
-        WHERE user_id = #{userId}
-          AND target_type = #{targetType}
-    </select>
-
     <select id="findBookmarkedTargetIds" resultType="long">
         SELECT target_id
         FROM bookmarks

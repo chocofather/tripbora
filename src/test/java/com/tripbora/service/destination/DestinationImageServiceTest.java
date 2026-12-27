@@ -18,7 +18,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
@@ -58,7 +57,6 @@ class DestinationImageServiceTest {
     @BeforeEach
     void setUp() {
         service = new DestinationImageService(destinationMapper, fileUploadService);
-        ReflectionTestUtils.setField(service, "uploadDir", uploadDir.toString());
         AtomicLong nextImageId = new AtomicLong(100L);
         doAnswer(invocation -> {
             DestinationImage image = invocation.getArgument(0);

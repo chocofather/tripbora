@@ -8,7 +8,6 @@ import com.tripbora.service.file.FileUploadService;
 import com.tripbora.service.file.UnsupportedImageFormatException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -37,9 +36,6 @@ public class DestinationImageService {
     private final DestinationMapper destinationMapper;
     private final FileUploadService fileUploadService;
 
-    @Value("${custom.upload-path}")
-    private String uploadDir;
-
     @Transactional
     public void saveImages(Long destId,
                            MultipartFile[] files,
@@ -58,19 +54,6 @@ public class DestinationImageService {
                            String[] sourceUrls) {
         saveImages(destId, files, mainIdx, slideIdx,
                 sourceNames, null, licenseTypes, null, sourceUrls);
-    }
-
-    @Transactional
-    public void saveImages(Long destId,
-                           MultipartFile[] files,
-                           Integer mainIdx,
-                           Integer[] slideIdx,
-                           String[] sourceNames,
-                           String[] photographers,
-                           String[] licenseTypes,
-                           String[] sourceUrls) {
-        saveImages(destId, files, mainIdx, slideIdx,
-                sourceNames, photographers, licenseTypes, null, sourceUrls);
     }
 
     @Transactional
@@ -192,52 +175,6 @@ public class DestinationImageService {
     public void saveImages(Long destId,
                            MultipartFile[] files,
                            boolean main,
-                           boolean slide) {
-        saveImages(destId, files, main, slide, null, null, null);
-    }
-
-    @Transactional
-    public void saveImages(Long destId,
-                           MultipartFile[] files,
-                           boolean main,
-                           boolean slide,
-                           String[] sourceNames,
-                           String[] licenseTypes,
-                           String[] sourceUrls) {
-        saveImages(destId, files, main, slide, sourceNames, null, licenseTypes, null, sourceUrls);
-    }
-
-    @Transactional
-    public void saveImages(Long destId,
-                           MultipartFile[] files,
-                           boolean main,
-                           boolean slide,
-                           String[] sourceNames,
-                           String[] photographers,
-                           String[] licenseTypes,
-                           String[] sourceUrls) {
-        saveImages(destId, files, main, slide,
-                sourceNames, photographers, licenseTypes, null, sourceUrls);
-    }
-
-    @Transactional
-    public void saveImages(Long destId,
-                           MultipartFile[] files,
-                           boolean main,
-                           boolean slide,
-                           String[] sourceNames,
-                           String[] photographers,
-                           String[] licenseTypes,
-                           String[] licenseDetails,
-                           String[] sourceUrls) {
-        saveImages(destId, files, main, slide, sourceNames, photographers,
-                licenseTypes, licenseDetails, sourceUrls, null, null);
-    }
-
-    @Transactional
-    public void saveImages(Long destId,
-                           MultipartFile[] files,
-                           boolean main,
                            boolean slide,
                            String[] sourceNames,
                            String[] photographers,
@@ -301,17 +238,6 @@ public class DestinationImageService {
     public void toggleSlideImage(Long destinationId, Long imageId) {
         DestinationImage image = requireDestinationImage(destinationId, imageId);
         destinationMapper.updateImageSlide(imageId, !Boolean.TRUE.equals(image.getIsSlide()));
-    }
-
-    @Transactional
-    public void updateImageMetadata(Long destinationId,
-                                    Long imageId,
-                                    String sourceName,
-                                    String photographer,
-                                    String licenseType,
-                                    String sourceUrl) {
-        updateImageMetadata(destinationId, imageId, sourceName, photographer,
-                licenseType, null, sourceUrl);
     }
 
     @Transactional

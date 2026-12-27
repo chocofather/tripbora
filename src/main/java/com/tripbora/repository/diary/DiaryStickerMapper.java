@@ -25,6 +25,5 @@ public interface DiaryStickerMapper {
     int insertSticker(DiaryStickerCatalogItem sticker);
     int updateSticker(DiaryStickerCatalogItem sticker);
     int hideSticker(Long id);
-    int countStickersByCategoryId(Long categoryId);
     int countCategoryName(@Param("name") String name, @Param("excludeId") Long excludeId);
 }

@@ -109,11 +109,6 @@ public class EmailServiceImpl implements EmailService {
         sendMimeMessage(to, message(subjectCode, language), plainText, html);
     }
 
-    @Override
-    public void sendEmail(String to, String subject, String htmlContent) {
-        sendMimeMessage(to, subject, Jsoup.parse(htmlContent).text(), htmlContent);
-    }
-
     String buildVerificationUrl(String token) {
         return UriComponentsBuilder.fromUriString(serverUrl)
                 .path("/users/verify")

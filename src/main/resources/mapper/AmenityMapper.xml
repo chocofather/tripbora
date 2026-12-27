@@ -10,13 +10,6 @@
         SELECT * FROM amenities ORDER BY id ASC
     </select>
 
-    <!-- 타입별 편의시설 (코드 기준) 예시: type이 attraction이면 attraction_amenities 참조 -->
-    <select id="findByType" parameterType="string" resultType="com.tripbora.model.Amenity">
-        SELECT a.* FROM amenities a
-                            JOIN ${type}_amenities ta ON ta.amenity_id = a.id
-        -- 필요시 group by 또는 distinct
-    </select>
-
     <!-- 번역: 특정 amenity의 번역 전체 -->
     <select id="findTranslationsByAmenityId" resultType="com.tripbora.model.AmenityTranslation">
         SELECT * FROM amenity_translations WHERE amenity_id = #{amenityId} ORDER BY id ASC

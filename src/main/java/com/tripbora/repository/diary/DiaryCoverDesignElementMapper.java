@@ -77,7 +77,4 @@ public interface DiaryCoverDesignElementMapper {
     /** 요소 1건 삭제 */
     int deleteById(@Param("elementId") Long elementId,
                    @Param("designId") Long designId);
-
-    /** 한 디자인의 요소 전부 삭제 */
-    int deleteAllByDesignId(@Param("designId") Long designId);
 }

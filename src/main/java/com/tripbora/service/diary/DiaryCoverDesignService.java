@@ -30,15 +30,6 @@ public interface DiaryCoverDesignService {
     /** 이름만 바꾼다. */
     DiaryCoverDesign rename(Long designId, Long userId, String name);
 
-    /** 바탕으로 쓸 기본 표지 스타일만 바꾼다. */
-    DiaryCoverDesign changeBaseCoverStyle(Long designId, Long userId, String baseCoverStyle);
-
-    /** 표지 바탕색만 바꾼다. (null 이면 기본색으로 되돌린다) */
-    DiaryCoverDesign changeBackgroundColor(Long designId, Long userId, String backgroundColor);
-
-    /** 디자인에 올린 요소 전체 (겹침 순서 그대로) */
-    List<DiaryCoverDesignElement> getElements(Long designId, Long userId);
-
     /**
      * 디자인 삭제. 요소 행은 FK CASCADE 로 함께 지워진다.
      * 보관함 개인 사진 파일은 커밋 후 정리하며 지우기 전 요소 목록을 돌려준다.

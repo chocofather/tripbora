@@ -5,22 +5,6 @@
 
 <mapper namespace="com.tripbora.repository.comment.DestinationCommentMapper">
 
-    <resultMap id="DestinationCommentMap" type="com.tripbora.model.DestinationComment">
-        <id property="id" column="id"/>
-        <result property="parentCommentId" column="parent_comment_id"/>
-        <result property="rating" column="rating"/>
-        <result property="content" column="content"/>
-        <result property="sourceLanguage" column="source_language"/>
-        <result property="likes" column="likes"/>
-        <result property="deleted" column="deleted"/>
-        <result property="createdAt" column="created_at"/>
-        <result property="updatedAt" column="updated_at"/>
-        <result property="deletedAt" column="deleted_at"/>
-        <result property="userId" column="user_id"/>
-        <result property="destinationId" column="destination_id"/>
-    </resultMap>
-
-
     <resultMap id="commentWithWriterMap" type="com.tripbora.model.DestinationComment">
         <id     property="id"         column="c_id"/>
         <result property="content"    column="content"/>
@@ -105,15 +89,6 @@
                    #{createdAt}, #{updatedAt}, #{parentCommentId}, #{rating}
                )
     </insert>
-
-    <!-- 특정 여행지의 댓글 목록 조회 (삭제되지 않은 것만) -->
-    <select id="findByDestinationId" resultType="com.tripbora.model.DestinationComment">
-        SELECT *
-        FROM destination_comments
-        WHERE destination_id = #{destinationId}
-          AND deleted = false
-        ORDER BY created_at ASC
-    </select>
 
     <!-- 댓글 1개 조회 -->
     <select id="findById" resultType="com.tripbora.model.DestinationComment">
@@ -354,55 +329,6 @@
             SELECT 1 FROM comment_likes
             WHERE user_id = #{userId} AND comment_id = #{commentId}
         )
-    </select>
-
-    <select id="countComments" resultType="int">
-        SELECT COUNT(*)
-        FROM destination_comments
-        WHERE destination_id = #{destinationId}
-          AND deleted = 0
-    </select>
-
-    <!-- 오래된 순 -->
-    <select id="findPagedByCreatedAtAsc" resultMap="commentWithWriterMap">
-        SELECT
-            c.id as c_id, c.rating, c.content, c.source_language, c.created_at, c.updated_at, c.likes,
-            c.parent_comment_id, c.user_id,
-            u.id as u_id, u.nickname, u.profile_image, u.status AS u_status
-        FROM destination_comments c
-                 JOIN users u ON c.user_id = u.id
-        WHERE c.destination_id = #{destinationId}
-          AND c.deleted = 0
-        ORDER BY c.created_at ASC
-            LIMIT #{limit} OFFSET #{offset}
-    </select>
-
-    <!-- 최신순 -->
-    <select id="findPagedByCreatedAtDesc" resultMap="commentWithWriterMap">
-        SELECT
-            c.id as c_id, c.rating, c.content, c.source_language, c.created_at, c.updated_at, c.likes,
-            c.parent_comment_id, c.user_id,
-            u.id as u_id, u.nickname, u.profile_image, u.status AS u_status
-        FROM destination_comments c
-                 JOIN users u ON c.user_id = u.id
-        WHERE c.destination_id = #{destinationId}
-          AND c.deleted = 0
-        ORDER BY c.created_at DESC
-            LIMIT #{limit} OFFSET #{offset}
-    </select>
-
-    <!-- 좋아요순 -->
-    <select id="findPagedByLikesDesc" resultMap="commentWithWriterMap">
-        SELECT
-            c.id as c_id, c.rating, c.content, c.source_language, c.created_at, c.updated_at, c.likes,
-            c.parent_comment_id, c.user_id,
-            u.id as u_id, u.nickname, u.profile_image, u.status AS u_status
-        FROM destination_comments c
-                 JOIN users u ON c.user_id = u.id
-        WHERE c.destination_id = #{destinationId}
-          AND c.deleted = 0
-        ORDER BY c.likes DESC, c.created_at ASC
-            LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <!-- 1. 부모 댓글 페이징 조회 -->

@@ -34,17 +34,6 @@ public class ContentModerationService {
     private final ContentModerationMapper contentModerationMapper;
     private final CommunityActorLookup actors;
 
-    @Transactional(readOnly = true)
-    public ContentModeration getActiveModeration(ModerationTargetType targetType, Long targetId) {
-        return contentModerationMapper.findActiveByTarget(targetType, targetId);
-    }
-
-    @Transactional(readOnly = true)
-    public List<ContentModeration> getModerationHistory(ModerationTargetType targetType,
-                                                        Long targetId) {
-        return contentModerationMapper.findByTarget(targetType, targetId);
-    }
-
     /** 조치 중(ACTIVE)인 콘텐츠만 센다. 사용자 직접 삭제분은 포함되지 않는다. */
     @Transactional(readOnly = true)
     public long countModeratedContents(ModerationTargetType targetType, String keyword) {

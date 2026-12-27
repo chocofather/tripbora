@@ -6,12 +6,8 @@ import com.tripbora.dto.DiarySort;
 import com.tripbora.model.Diary;
 
 import java.time.YearMonth;
-import java.util.List;
 
 public interface DiaryService {
-
-    /** 현재 사용자의 다이어리 목록 */
-    List<Diary> getMyDiaries(Long userId);
 
     /**
      * 일기장형 목록 한 쪽 (표지 + 페이지 수).

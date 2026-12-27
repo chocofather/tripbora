@@ -37,9 +37,6 @@ public class AmenityService {
     /** 편의시설 이름도 지역·카테고리와 같은 언어 대체 규칙을 쓴다. */
     private final LocalizedReferenceNameResolver amenityNameResolver;
 
-    // --- 공통: lang 없으면 "ko" (한국어) 기본 ---
-    private static final String DEFAULT_LANG = "ko";
-
     /**
      * 관리자 입력 슬롯이 쓰는 언어 코드. 화면이 읽는 코드와 같아야 하므로
      * {@link SupportedLanguage} 의 canonical 값을 그대로 쓴다. (legacy 'zh' 는 쓰지 않는다)
@@ -69,36 +66,24 @@ public class AmenityService {
                 language);
     }
 
-    public List<AmenityDto> getAccommodationAmenities(Long destinationId) {
-        return getAccommodationAmenities(destinationId, SupportedLanguage.KOREAN);
-    }
     public List<AmenityDto> getAccommodationAmenities(Long destinationId, SupportedLanguage language) {
         return toLocalizedAmenities(
                 amenityMapper.findAccommodationAmenityTranslationsByDestinationId(destinationId),
                 language);
     }
 
-    public List<AmenityDto> getRestaurantAmenities(Long destinationId) {
-        return getRestaurantAmenities(destinationId, SupportedLanguage.KOREAN);
-    }
     public List<AmenityDto> getRestaurantAmenities(Long destinationId, SupportedLanguage language) {
         return toLocalizedAmenities(
                 amenityMapper.findRestaurantAmenityTranslationsByDestinationId(destinationId),
                 language);
     }
 
-    public List<AmenityDto> getActivityAmenities(Long destinationId) {
-        return getActivityAmenities(destinationId, SupportedLanguage.KOREAN);
-    }
     public List<AmenityDto> getActivityAmenities(Long destinationId, SupportedLanguage language) {
         return toLocalizedAmenities(
                 amenityMapper.findActivityAmenityTranslationsByDestinationId(destinationId),
                 language);
     }
 
-    public List<AmenityDto> getShopAmenities(Long destinationId) {
-        return getShopAmenities(destinationId, SupportedLanguage.KOREAN);
-    }
     public List<AmenityDto> getShopAmenities(Long destinationId, SupportedLanguage language) {
         return toLocalizedAmenities(
                 amenityMapper.findShopAmenityTranslationsByDestinationId(destinationId),
@@ -596,14 +581,6 @@ public class AmenityService {
                 }
             }
         });
-    }
-
-    // === 1. Amenity 등록 ===
-    @Transactional
-    public void registerAmenity(String code) {
-        Amenity amenity = new Amenity();
-        amenity.setCode(code);
-        amenityMapper.insertAmenity(amenity);
     }
 
     /** 관리자 목록용 한 줄 목록. ko 번역이 없는 편의시설도 그대로 포함된다. */

@@ -51,14 +51,6 @@
             (#{purgeJobId}, #{taskType}, #{provider}, #{targetValue}, #{status}, #{attempts})
     </insert>
 
-    <select id="findTasksByJobId" resultType="com.tripbora.model.AccountPurgeTask">
-        SELECT id, purge_job_id, task_type, provider, target_value, status, attempts,
-               next_retry_at, last_attempt_at, completed_at, last_error, created_at, updated_at
-        FROM account_purge_tasks
-        WHERE purge_job_id = #{purgeJobId}
-        ORDER BY id
-    </select>
-
     <sql id="taskColumns">
         id, purge_job_id, task_type, provider, target_value, status, attempts,
         next_retry_at, last_attempt_at, completed_at, last_error, created_at, updated_at

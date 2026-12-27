@@ -22,8 +22,4 @@ public record DiaryCoverLibraryPageDto(
     public List<DiaryCoverLibrarySort> sortOptions() {
         return DiaryCoverLibrarySort.options();
     }
-
-    public String sortParamFor(DiaryCoverLibrarySort option) {
-        return option == null || option == DiaryCoverLibrarySort.DEFAULT ? null : option.name();
-    }
 }

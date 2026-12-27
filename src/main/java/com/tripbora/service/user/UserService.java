@@ -181,14 +181,6 @@ public class UserService {
         return userMapper.findByEmail(EmailPolicy.normalizeAndValidate(email)) != null;
     }
 
-    // 프로필 이미지
-    public String getProfileImage(User user) {
-        if (user.getProfileImage() == null || user.getProfileImage().isEmpty()) {
-            return "/images/default.png";
-        }
-        return user.getProfileImage();
-    }
-
     /* =========== [ 비밀번호 재설정 링크 발송 ] =========== */
 
     /**

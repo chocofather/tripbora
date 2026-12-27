@@ -617,13 +617,6 @@ public class AdminDestinationController {
     /** 관리자 여행지 목록 주소. 기본값(전체·전체 분류·데이터 상태 전체·최신 등록순·1쪽)은 주소에 넣지 않는다. */
     static String adminListUrl(String scope, String destinationType, String dataStatus, Long continentId,
                                Long countryId, Long cityId, Long regionId, Long districtId, String keyword,
-                               String sort, Integer page) {
-        return adminListUrl(scope, destinationType, dataStatus, continentId, countryId, cityId, regionId,
-                districtId, keyword, sort, page, null);
-    }
-
-    static String adminListUrl(String scope, String destinationType, String dataStatus, Long continentId,
-                               Long countryId, Long cityId, Long regionId, Long districtId, String keyword,
                                String sort, Integer page, String visibility) {
         return org.springframework.web.util.UriComponentsBuilder.fromPath("/admin/destinations")
                 .queryParamIfPresent("visibility", Optional.ofNullable(visibility)

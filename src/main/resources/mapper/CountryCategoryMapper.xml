@@ -37,14 +37,6 @@
                )
     </insert>
 
-    <delete id="deleteAll">
-        DELETE FROM country_categories
-    </delete>
-
-    <select id="selectCountries" resultMap="CountryCategoryResultMap">
-        SELECT * FROM country_categories WHERE depth = 2
-    </select>
-
     <select id="selectCourseCountries" resultMap="CountryCategoryResultMap">
         SELECT country.*
         FROM country_categories country
@@ -100,13 +92,6 @@
         FROM region_tree
     </select>
 
-    <select id="selectDepth1" resultMap="CountryCategoryResultMap">
-        SELECT * FROM country_categories
-        WHERE depth = 1
-        AND is_visible = 1
-        ORDER BY id ASC
-    </select>
-
     <select id="selectAllIds" resultType="int">
         SELECT id FROM country_categories
     </select>
@@ -151,19 +136,6 @@
           AND depth = #{depth}
           AND is_visible = 1
         ORDER BY id ASC
-    </select>
-
-    <select id="selectByRegionNameAndDepth" resultType="com.tripbora.model.CountryCategory">
-        SELECT *
-        FROM country_categories
-        WHERE region_name = #{name}
-          AND depth = #{depth}
-            LIMIT 1
-
-    </select>
-
-    <select id="getCodeById" resultType="string">
-        SELECT code FROM country_categories WHERE id = #{id}
     </select>
 
     <select id="selectByIds" resultType="com.tripbora.model.CountryCategory">

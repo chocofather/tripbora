@@ -28,11 +28,6 @@
     </insert>
 
 
-    <!-- 사용자 역할 업데이트 -->
-    <update id="updateUserRole">
-        UPDATE users SET user_role = #{userRole} WHERE id = #{id}
-    </update>
-    
     <!-- 비밀번호 변경 -->
     <update id="updateUserPassword">
         UPDATE users SET user_password = #{userPassword} WHERE id = #{id}

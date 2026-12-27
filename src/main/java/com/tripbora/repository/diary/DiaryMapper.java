@@ -16,9 +16,6 @@ import java.util.List;
 @Mapper
 public interface DiaryMapper {
 
-    /** 회원이 가진 다이어리 목록 (최근 여행부터) */
-    List<Diary> findByUserId(@Param("userId") Long userId);
-
     /**
      * 통제된 대표 이미지 응답이 쓰는 한 줄. 소유권과 PIN 판단, 저장 키를 함께 읽는다.
      * 남의 다이어리이거나 대표 이미지가 없으면 결과가 없다.

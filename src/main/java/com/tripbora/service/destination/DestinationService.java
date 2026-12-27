@@ -7,7 +7,6 @@ import com.tripbora.dto.DestinationDetailDto;
 import com.tripbora.dto.DestinationForm;
 import com.tripbora.dto.DestinationTranslationForm;
 import com.tripbora.model.Destination;
-import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationSeason;
 import com.tripbora.model.DestinationTranslation;
 import com.tripbora.model.DestinationTranslationSource;
@@ -18,7 +17,6 @@ import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.info.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,7 +24,6 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -50,10 +47,6 @@ public class DestinationService {
     /** 상세 조회의 일별 집계(지금 뜨는 여행지). 날짜는 Asia/Seoul 기준이다. */
     @Autowired private DestinationViewDailyMapper viewDailyMapper;
     @Autowired private DestinationViewClock viewClock;
-
-    @Value("${custom.upload-path}")
-    private String uploadPath;
-
 
     /** 관리자가 화면에서 직접 입력한 여행지. 등록 출처는 ADMIN 이다. */
     public static final String ADMIN_SOURCE_TYPE = "ADMIN";
@@ -230,17 +223,6 @@ public class DestinationService {
         return destinationMapper.findDomestic();
     }
 
-    public List<Destination> getAllDestinationsWithRegion() {
-        return destinationMapper.findAllWithRegion();
-    }
-
-    public List<String> getImageUrlsByDestinationId(Long id) {
-        List<DestinationImage> images = destinationMapper.findImagesByDestinationId(id);
-        return images.stream()
-                .map(DestinationImage::getImageUrl)
-                .collect(Collectors.toList());
-    }
-
     public DestinationDetailDto getDestinationDetailWithInfo(Long id) {
         return getDestinationDetailWithInfo(id, SupportedLanguage.KOREAN, false);
     }
@@ -394,17 +376,6 @@ public class DestinationService {
         return destinationMapper.findSimilarDestinations(regionId, categoryIds, destinationId, limit);
     }
 
-
-
-
-    public List<Destination> findAll() {
-        return destinationMapper.findAllWithRegion();
-    }
-
-    public List<Destination> findAllWithRegion() {
-        return destinationMapper.findAllWithRegion();
-    }
-
     public Destination findById(Long id) {
         return destinationMapper.findById(id);
     }
@@ -419,15 +390,6 @@ public class DestinationService {
             if (destinationMapper.findById(id) == null) throw new DestinationNotFoundException();
         }
         return publicVisible;
-    }
-
-    // ✅ 추가: 이미지 리스트만 따로 불러올 수 있도록
-    public List<DestinationImage> getImagesByDestinationId(Long id) {
-        return destinationMapper.findImagesByDestinationId(id);
-    }
-
-    public List<Destination> getDestinationsByCityId(Long cityId) {
-        return destinationMapper.findByCountryCategoryId(cityId);
     }
 
     /** 관리자 여행지 목록 한 쪽. 지역·분류·데이터 상태·검색·정렬은 모두 DB 조회 단계에서 적용한다. */
@@ -745,23 +707,6 @@ public class DestinationService {
     public int countDomesticDestinations() {
         return destinationMapper.countDomestic();
     }
-
-    //  (공통) 특정 루트 지역(rootRegionId) 이하 전체(계층 포함) 페이징
-    public List<Destination> getDestinationsByRootRegionPaged(Long rootRegionId, int offset, int size, String sort) {
-        List<Long> regionIds = destinationMapper.findAllRegionIdsUnder(rootRegionId);
-        return regionIds.isEmpty()
-                ? Collections.emptyList()
-                : destinationMapper.findByRegionIdsPaged(regionIds, null, offset, size, sort);
-    }
-
-    //  (공통) 특정 루트 지역(rootRegionId) 이하 전체(계층 포함) 카운트
-    public int countDestinationsByRootRegion(Long rootRegionId) {
-        List<Long> regionIds = destinationMapper.findAllRegionIdsUnder(rootRegionId);
-        return regionIds.isEmpty()
-                ? 0
-                : destinationMapper.countByRegionIds(regionIds, null);
-    }
-
 
     // 지역별 여행지 페이징
     /**

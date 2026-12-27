@@ -28,9 +28,6 @@ public interface AmenityMapper {
     /** 아이콘 파일 저장 성공 후 실제 웹 경로를 기록한다. code 는 바꾸지 않는다. */
     int updateAmenityIconUrl(@Param("id") Integer id, @Param("iconUrl") String iconUrl);
 
-    // 타입별로 필요한 편의시설 목록 (ex: attraction/숙소/음식점 등등)
-    List<Amenity> findByType(@Param("type") String type);
-
     // 다국어 지원
     List<AmenityTranslation> findTranslationsByAmenityId(@Param("amenityId") int amenityId);
     List<AmenityTranslation> findTranslationsByLang(@Param("languageCode") String languageCode);

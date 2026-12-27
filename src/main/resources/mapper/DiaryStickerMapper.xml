@@ -151,10 +151,6 @@
         UPDATE diary_stickers SET is_visible = 0 WHERE id = #{id}
     </update>
 
-    <select id="countStickersByCategoryId" resultType="int">
-        SELECT COUNT(*) FROM diary_stickers WHERE category_id = #{categoryId}
-    </select>
-
     <select id="countCategoryName" resultType="int">
         SELECT COUNT(*) FROM diary_sticker_categories WHERE name = #{name}
         <if test="excludeId != null">

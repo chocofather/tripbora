@@ -39,15 +39,9 @@ public interface ContentModerationMapper {
 
     int insert(ContentModeration moderation);
 
-    ContentModeration findActiveByTarget(@Param("targetType") ModerationTargetType targetType,
-                                         @Param("targetId") Long targetId);
-
     ContentModeration findActiveByTargetForUpdate(
             @Param("targetType") ModerationTargetType targetType,
             @Param("targetId") Long targetId);
-
-    List<ContentModeration> findByTarget(@Param("targetType") ModerationTargetType targetType,
-                                         @Param("targetId") Long targetId);
 
     /* ---------- 조치된 콘텐츠 관리 목록 ---------- */
 

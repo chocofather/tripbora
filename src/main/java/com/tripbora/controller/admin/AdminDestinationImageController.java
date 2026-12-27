@@ -118,14 +118,6 @@ public class AdminDestinationImageController {
         return uploadImages(id, files, null, null, null, null, null, null, null, model, response);
     }
 
-    public String uploadImages(Long id, MultipartFile[] files, String[] sourceNames,
-                               String[] photographers, String[] licenseTypes,
-                               String[] licenseDetails, String[] sourceUrls,
-                               Model model, HttpServletResponse response) {
-        return uploadImages(id, files, sourceNames, photographers, licenseTypes,
-                licenseDetails, sourceUrls, null, null, model, response);
-    }
-
     @PostMapping("/{id}/images")
     public String uploadImages(@PathVariable Long id,
                                @RequestParam("files") MultipartFile[] files,

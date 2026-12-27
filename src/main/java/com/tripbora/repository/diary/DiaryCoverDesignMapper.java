@@ -16,9 +16,6 @@ public interface DiaryCoverDesignMapper {
     /** 디자인 등록. 생성된 id 는 design.id 에 채워진다. */
     int insert(DiaryCoverDesign design);
 
-    /** 번호로 1건. (소유권은 확인하지 않는다 — 서비스가 확인한 뒤에만 쓴다) */
-    DiaryCoverDesign findById(@Param("designId") Long designId);
-
     /** 본인 소유 디자인 1건 */
     DiaryCoverDesign findByIdAndUserId(@Param("designId") Long designId,
                                        @Param("userId") Long userId);

@@ -2,6 +2,7 @@ package com.tripbora.service.destinationimport;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.tripbora.model.Amenity;
 import com.tripbora.model.AmenityTranslation;
 import com.tripbora.model.Category;
@@ -13,6 +14,8 @@ import com.tripbora.service.category.CategoryService;
 import com.tripbora.service.category.CountryCategoryService;
 import org.junit.jupiter.api.Test;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -85,10 +88,16 @@ class DestinationImportMasterExportServiceTest {
         assertThat(openingHours.get("maxLength").asInt()).isEqualTo(64);
         assertThat(openingHours.get("fact").asBoolean()).isTrue();
         assertThat(exported.at("/contract/maxDestinations").asInt()).isEqualTo(30);
+        // 내보낸 시각은 한국 시간의 ISO 8601 문자열이다.
+        assertThat(OffsetDateTime.parse(exported.get("generatedAt").asText()).getOffset())
+                .isEqualTo(ZoneOffset.ofHours(9));
         // DB 번호는 계약값이 아니다.
         assertThat(exported.findValues("id")).isEmpty();
         assertThat(exported.findValues("regionId")).isEmpty();
-        assertThat(exported.toString()).doesNotContain("\"235\"", ":235", ":55");
+        // 분이나 초가 55인 시각은 지역 번호 55와 글자가 같다. 번호가 들어갈 수 없는 generatedAt 하나만 빼고 본다.
+        ObjectNode withoutGeneratedAt = exported.deepCopy();
+        withoutGeneratedAt.remove("generatedAt");
+        assertThat(withoutGeneratedAt.toString()).doesNotContain("\"235\"", ":235", ":55");
     }
 
     private void region(Long id, String name, String nameEn, Long parentId, int visible) {

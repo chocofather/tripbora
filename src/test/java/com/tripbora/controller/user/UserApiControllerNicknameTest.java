@@ -9,18 +9,23 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
+import java.util.stream.Stream;
 
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -147,59 +152,98 @@ class UserApiControllerNicknameTest {
     /**
      * 다른 언어 표기가 이미 쓰이고 있으면 그 조합은 통째로 폐기하고 다시 뽑는다.
      * (예: `귀여운토끼123` 이 있으면 en 에서 `CuteRabbit123` 을 돌려주지 않는다)
+     * 무작위로는 막아야 할 조합이 거의 뽑히지 않으므로, 그 조합이 먼저 나오고 `상냥한고양이` 가 뒤따르게 한다.
      */
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "en    | 귀여운토끼123      | CuteRabbit123",
-            "ja    | 귀여운토끼123      | かわいいうさぎ123",
-            "ko    | CuteRabbit456     | 귀여운토끼456",
-            "zh-CN | かわいいうさぎ789   | 可爱兔子789",
-            "ko    | 可爱兔子321        | 귀여운토끼321",
-            "zh-TW | CuteRabbit654     | 可愛兔子654"
+            "en    | 귀여운토끼123      | CuteRabbit123     | 123 | KindCat123",
+            "ja    | 귀여운토끼123      | かわいいうさぎ123   | 123 | やさしい猫123",
+            "ko    | CuteRabbit456     | 귀여운토끼456      | 456 | 상냥한고양이456",
+            "zh-CN | かわいいうさぎ789   | 可爱兔子789        | 789 | 温柔猫789",
+            "ko    | 可爱兔子321        | 귀여운토끼321      | 321 | 상냥한고양이321",
+            "zh-TW | CuteRabbit654     | 可愛兔子654        | 654 | 溫柔貓654"
     })
     void aCombinationTakenInAnotherLanguageIsNeverRecommended(String languageTag,
                                                               String takenVariant,
-                                                              String blockedResult) {
+                                                              String blockedResult,
+                                                              int number,
+                                                              String nextResult) {
         // 해당 조합의 표기 묶음에 이미 쓰인 값이 들어 있으면 사용 중으로 본다.
         when(userService.isAnyNicknameExists(anyCollection()))
                 .thenAnswer(invocation -> {
                     Collection<?> candidates = invocation.getArgument(0);
                     return candidates.contains(takenVariant);
                 });
+        NicknameVocabulary.Combination blocked = new NicknameVocabulary.Combination(
+                NicknameVocabulary.ADJECTIVES.get(0), NicknameVocabulary.ANIMALS.get(2), number);
+        NicknameVocabulary.Combination next = new NicknameVocabulary.Combination(
+                NicknameVocabulary.ADJECTIVES.get(1), NicknameVocabulary.ANIMALS.get(0), number);
+        // 먼저 뽑히는 조합이 정말 막아야 할 추천이고, 쓰인 표기는 다른 언어의 것이다.
+        assertThat(blocked.displayIn(SupportedLanguage.fromLocale(Locale.forLanguageTag(languageTag))
+                .orElseThrow())).isEqualTo(blockedResult).isNotEqualTo(takenVariant);
+        UserApiController drawingInOrder = new UserApiController(userService,
+                new InMemoryAccountAbuseGuard(), () -> drawing(blocked, next));
 
         LocaleContextHolder.setLocale(Locale.forLanguageTag(languageTag));
         try {
-            for (int attempt = 0; attempt < 200; attempt++) {
-                assertThat(controller.generateNickname())
-                        .as("attempt %s in %s", attempt, languageTag)
-                        .isNotEqualTo(blockedResult);
-            }
+            assertThat(drawingInOrder.generateNickname()).as("recommendation in %s", languageTag)
+                    .isNotEqualTo(blockedResult).isEqualTo(nextResult);
         } finally {
             LocaleContextHolder.resetLocaleContext();
         }
+        InOrder order = inOrder(userService);
+        order.verify(userService).isAnyNicknameExists(blocked.allDisplayNames());
+        order.verify(userService).isAnyNicknameExists(next.allDisplayNames());
+        order.verifyNoMoreInteractions();
     }
 
-    /** 같은 조합이라도 숫자가 다르면 정상 추천된다. */
+    /**
+     * 같은 조합이라도 숫자가 다르면 정상 추천된다.
+     * 무작위로는 같은 단어가 끝내 안 나올 수 있어, 쓰인 번호 다음에 다른 번호가 나오도록 순서를 정한다.
+     */
     @Test
     void anotherNumberOfTheSameWordsIsStillAllowed() {
         when(userService.isAnyNicknameExists(anyCollection()))
                 .thenAnswer(invocation ->
                         ((Collection<?>) invocation.getArgument(0)).contains("귀여운토끼123"));
+        // 운영과 같이 단어 목록에서 꺼낸다. Adjective 를 목록보다 먼저 쓰면 단어장 초기화가 서로 물려 실패한다.
+        NicknameVocabulary.Adjective cute = NicknameVocabulary.ADJECTIVES.get(0);
+        NicknameVocabulary.Animal rabbit = NicknameVocabulary.ANIMALS.get(2);
+        NicknameVocabulary.Combination taken =
+                new NicknameVocabulary.Combination(cute, rabbit, 123);
+        NicknameVocabulary.Combination sameWordsWithAnotherNumber =
+                new NicknameVocabulary.Combination(cute, rabbit, 124);
+        UserApiController drawingInOrder = new UserApiController(userService,
+                new InMemoryAccountAbuseGuard(), () -> drawing(taken, sameWordsWithAnotherNumber));
 
         LocaleContextHolder.setLocale(Locale.KOREAN);
         try {
-            boolean sawSameWordsWithAnotherNumber = false;
-            for (int attempt = 0; attempt < 400 && !sawSameWordsWithAnotherNumber; attempt++) {
-                String nickname = controller.generateNickname();
-                assertThat(nickname).isNotEqualTo("귀여운토끼123");
-                sawSameWordsWithAnotherNumber =
-                        nickname.startsWith("귀여운토끼") && !nickname.equals("귀여운토끼123");
-            }
-            assertThat(sawSameWordsWithAnotherNumber)
-                    .as("같은 단어 + 다른 숫자는 계속 추천될 수 있어야 한다").isTrue();
+            assertThat(drawingInOrder.generateNickname())
+                    .as("같은 단어 + 다른 숫자는 계속 추천될 수 있어야 한다").isEqualTo("귀여운토끼124");
         } finally {
             LocaleContextHolder.resetLocaleContext();
         }
+        // 쓰인 번호를 먼저 확인하고 버린 뒤, 다른 번호를 다시 확인해서 추천한다.
+        InOrder order = inOrder(userService);
+        order.verify(userService).isAnyNicknameExists(taken.allDisplayNames());
+        order.verify(userService).isAnyNicknameExists(sameWordsWithAnotherNumber.allDisplayNames());
+        order.verifyNoMoreInteractions();
+    }
+
+    /** 정해진 조합을 순서대로 뽑는 난수기. 뽑는 범위가 추천 풀(10 x 10 x 1000)과 같은지도 확인한다. */
+    private static Random drawing(NicknameVocabulary.Combination... combinations) {
+        Iterator<int[]> boundsAndValues = Stream.of(combinations).flatMap(combination -> Stream.of(
+                new int[]{10, NicknameVocabulary.ADJECTIVES.indexOf(combination.adjective())},
+                new int[]{10, NicknameVocabulary.ANIMALS.indexOf(combination.animal())},
+                new int[]{1000, combination.number()})).iterator();
+        return new Random() {
+            @Override
+            public int nextInt(int bound) {
+                int[] next = boundsAndValues.next();
+                assertThat(bound).as("추천 풀의 크기").isEqualTo(next[0]);
+                return next[1];
+            }
+        };
     }
 
     /** 현재 locale 표기를 그대로 돌려주는지 확인하기 위한 도우미. */

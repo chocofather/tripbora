@@ -10,6 +10,7 @@ import com.tripbora.service.user.NicknameVocabulary;
 import com.tripbora.service.user.PasswordPolicy;
 import com.tripbora.service.user.RegistrationValidationException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Supplier;
 
 @RestController
 @RequestMapping("/api/users")
@@ -30,10 +32,20 @@ public class UserApiController {
      * 한도 자체는 이 Controller 가 알지 않는다 — 나중에 공유 저장소로 바꿔도 여기는 그대로다.
      */
     private final AccountAbuseGuard accountAbuseGuard;
+    /** 추천 요청마다 새 난수기를 하나 만든다. 운영은 항상 {@code new Random()} 이다. */
+    private final Supplier<Random> randomSource;
 
+    @Autowired
     public UserApiController(UserService userService, AccountAbuseGuard accountAbuseGuard) {
+        this(userService, accountAbuseGuard, Random::new);
+    }
+
+    /** 테스트가 추천 순서를 정할 때만 쓴다. 생성자가 둘이라 Spring 이 쓸 쪽에 {@code @Autowired} 를 둔다. */
+    UserApiController(UserService userService, AccountAbuseGuard accountAbuseGuard,
+                      Supplier<Random> randomSource) {
         this.userService = userService;
         this.accountAbuseGuard = accountAbuseGuard;
+        this.randomSource = randomSource;
     }
 
     // 닉네임 중복 검사 API (AJAX 요청 처리)
@@ -71,7 +83,7 @@ public class UserApiController {
         List<NicknameVocabulary.Adjective> adjectives = NicknameVocabulary.ADJECTIVES;
         List<NicknameVocabulary.Animal> animals = NicknameVocabulary.ANIMALS;
 
-        Random random = new Random();
+        Random random = randomSource.get();
         NicknameVocabulary.Combination combination;
         do {
             combination = new NicknameVocabulary.Combination(

@@ -74,149 +74,23 @@ public class DestinationController {
             HttpServletRequest request,
             Model model) {
 
-        Long userId = (userDetails != null) ? userDetails.getId() : null;
-        size = Math.max(1, Math.min(size, 100));
-        sort = DestinationPagination.sort(sort);
-        int totalCount;
-        List<Destination> rawList;
-
-        List<CountryCategory> cities;
-        Long selectedCityId = null;
-        List<CountryCategory> subregions = null;
-        String selectedCityName = null;
-
-        // [1] 상단 region 케러셀/서브카테고리 분기
-        if ("domestic".equals(type)) {
-            // 국내: rootId = 7
-            final Long rootId = 7L;
-            if (regionId == null) {
-                cities = countryCategoryService.getSubregions(rootId, 3);
-            } else {
-                CountryCategory region = countryCategoryService.getById(regionId);
-                if (region.getDepth() == 3) {
-                    // 시/도 클릭 (서울 등)
-                    cities = countryCategoryService.getSubregions(rootId, 3);
-
-
-                    selectedCityId = region.getId();
-                    // 구/군(하위) 있는지 체크
-                    subregions = countryCategoryService.getSubregions(region.getId(), 4);
-                } else if (region.getDepth() == 4) {
-                    // 구/군 클릭
-                    CountryCategory parent = countryCategoryService.getById(region.getParentId());
-                    cities = countryCategoryService.getSubregions(rootId, 3);
-                    selectedCityId = parent.getId();
-                    // 구/군 형제들
-                    subregions = countryCategoryService.getSubregions(parent.getId(), 4);
-                } else {
-                    cities = countryCategoryService.getSubregions(rootId, 3);
-                }
-            }
-        } else {
-            // 해외
-            if (regionId == null) {
-                // 대륙 리스트 (대한민국 제외)
-                List<Long> overseasRootIds = countryCategoryService.getOverseasRootIds();
-                cities = overseasRootIds.stream()
-                        .map(countryCategoryService::getById)
-                        .toList();
-            } else {
-                CountryCategory region = countryCategoryService.getById(regionId);
-                if (region.getDepth() == 1) {
-                    // 대륙 클릭 → 국가 리스트
-                    cities = countryCategoryService.getSubregions(regionId, 2);
-
-                    selectedCityId = region.getId();
-                    subregions = null;
-
-
-                } else if (region.getDepth() == 2) {
-                    // 국가 클릭
-                    List<CountryCategory> childCities = countryCategoryService.getSubregions(regionId, 3);
-                    if (!childCities.isEmpty()) {
-                        // 하위 도시 있음: cities=형제국가, subregions=하위도시
-                        cities = countryCategoryService.getSubregions(region.getParentId(), 2);
-
-
-                        selectedCityId = region.getId();
-                        subregions = childCities;
-                    } else {
-                        // 하위 도시 없음: cities=형제국가, subregions=null
-                        cities = countryCategoryService.getSubregions(region.getParentId(), 2);
-
-
-                        selectedCityId = region.getId();
-                        subregions = null;
-                    }
-                } else if (region.getDepth() == 3) {
-                    // 도시 클릭: cities=해당 국가 모든 도시, subregions=형제 도시들
-                    CountryCategory parent = countryCategoryService.getById(region.getParentId());
-                    cities = countryCategoryService.getSubregions(parent.getId(), 3);
-
-                    selectedCityId = region.getId();
-                    subregions = countryCategoryService.getSubregions(parent.getId(), 3);
-                } else {
-                    cities = List.of();
-                }
-            }
-        }
+        DestinationRegions.Selection selection = regions().select(type, regionId);
+        List<CountryCategory> menu = regions().menu(type, regionId);
+        // 보여 줄 메뉴가 없을 때 전체 화면만 빈 목록을 쓴다. 지역 조각은 null 을 그대로 내려보낸다.
+        List<CountryCategory> cities = menu == null ? List.of() : menu;
+        ListedPage listed = addDestinations(ListRequest.of(type, regionId, page, size, sort, category, userDetails),
+                cities, selection, model);
 
         model.addAttribute("cities", cities);
-        model.addAttribute("type", type);
-        model.addAttribute("selectedCityId", selectedCityId != null ? selectedCityId : regionId);
-
-        // [2] subregions와 선택값 세팅(위에서 다 처리, 중복 없음)
-        model.addAttribute("subregions", subregions);
+        // 전체 화면은 선택 표시가 따로 없는 지역도 요청한 지역을 그대로 내려보낸다.
+        model.addAttribute("selectedCityId", selection.cityId() != null ? selection.cityId() : regionId);
         model.addAttribute("selectedSubregionId", regionId);
-
-        // [3] 선택 지역명, 여행지 리스트
-        if (regionId != null) {
-            CountryCategory selectedCity = countryCategoryService.getById(regionId);
-            selectedCityName = selectedCity.getRegionName();
-            model.addAttribute("selectedCityName", selectedCityName);
-
-            List<Long> regionIds = countryCategoryService.getAllRegionIdsUnder(regionId);
-            List<Long> categoryIds = applyCategoryFilter(category,regionIds, model);
-            totalCount = destinationService.countDestinationsByRegionIds(regionIds, categoryIds);
-            page = DestinationPagination.page(page, totalCount, size);
-            rawList = destinationService.getDestinationsByRegionIdsPaged(regionIds, categoryIds, (page - 1) * size, size, sort);
-
-        } else {
-            List<Long> rootRegionIds = "overseas".equals(type)
-                    ? countryCategoryService.getOverseasRootIds()
-                    : countryCategoryService.getDomesticRootIds();
-            List<Long> allRegionIds = rootRegionIds.stream()
-                    .flatMap(id -> countryCategoryService.getAllRegionIdsUnder(id).stream())
-                    .toList();
-            List<Long> categoryIds = applyCategoryFilter(category,allRegionIds, model);
-            totalCount = destinationService.countDestinationsByRegionIds(allRegionIds, categoryIds);
-            page = DestinationPagination.page(page, totalCount, size);
-            rawList = destinationService.getDestinationsByRegionIdsPaged(allRegionIds, categoryIds, (page - 1) * size, size, sort);
-
-            model.addAttribute("selectedCityName", null);
-        }
-
-        DestinationCards.Localization localization = cards().localize(
-                cities, subregions, rawList, regionId, selectedCityName, userId);
-        List<DestinationDto> destinations = localization.destinations();
-        selectedCityName = localization.selectedRegionName();
-        int totalPages = (int) Math.ceil((double) totalCount / size);
-        addPagination(model, page, totalPages, regionId);
-
-        model.addAttribute("destinations", destinations);
-        model.addAttribute("regionDisplayNames", localization.regionDisplayNames());
-        model.addAttribute("selectedCityName", selectedCityName);
-        model.addAttribute("currentPage", page);
-        model.addAttribute("pageSize", size);
-        model.addAttribute("totalPages", totalPages);
-        model.addAttribute("totalCount", totalCount);
-        // 주소로 바로 연 정렬(새로고침·공유)도 정렬 버튼에 그대로 표시한다.
-        model.addAttribute("sort", sort);
+        model.addAttribute("totalCount", listed.totalCount());
 
         Map<String, Object> canonicalParameters = SeoModel.parameters();
         canonicalParameters.put("type", "overseas".equals(type) ? type : null);
         canonicalParameters.put("region", regionId);
-        canonicalParameters.put("page", page);
+        canonicalParameters.put("page", listed.page());
         model.addAttribute("seoCanonicalPath",
                 SeoModel.canonicalPath("/destinations", canonicalParameters));
 
@@ -524,110 +398,14 @@ public class DestinationController {
             @AuthenticationPrincipal CustomUserDetails userDetails,
             Model model) {
 
-        Long userId = (userDetails != null) ? userDetails.getId() : null;
-        size = Math.max(1, Math.min(size, 100));
-        sort = DestinationPagination.sort(sort);
-        int totalCount;
-        List<Destination> rawList;
-
-        List<CountryCategory> cities = null;
-        List<CountryCategory> subregions = null;
-        Long selectedSubregionId = null;
-        Long selectedCityId = null;
-        String selectedCityName = null;
-
-        if ("domestic".equals(type)) {
-            final Long rootId = 7L;
-            if (regionId == null) {
-                cities = countryCategoryService.getSubregions(rootId, 3);
-            } else {
-                CountryCategory region = countryCategoryService.getById(regionId);
-                if (region.getDepth() == 3) {
-                    cities = countryCategoryService.getSubregions(rootId, 3);
-                    selectedCityId = region.getId();
-                    subregions = countryCategoryService.getSubregions(region.getId(), 4);
-                } else if (region.getDepth() == 4) {
-                    CountryCategory parent = countryCategoryService.getById(region.getParentId());
-                    cities = countryCategoryService.getSubregions(rootId, 3);
-                    selectedCityId = parent.getId();
-                    subregions = countryCategoryService.getSubregions(parent.getId(), 4);
-                    selectedSubregionId = regionId;
-                } else {
-                    cities = countryCategoryService.getSubregions(rootId, 3);
-                }
-            }
-        } else { // overseas
-            if (regionId == null) {
-                List<Long> overseasRootIds = countryCategoryService.getOverseasRootIds();
-                cities = overseasRootIds.stream()
-                        .map(countryCategoryService::getById)
-                        .toList();
-            } else {
-                CountryCategory region = countryCategoryService.getById(regionId);
-                if (region.getDepth() == 1) {
-                    cities = countryCategoryService.getSubregions(regionId, 2);
-                    selectedCityId = region.getId();
-                } else if (region.getDepth() == 2) {
-                    List<CountryCategory> childCities = countryCategoryService.getSubregions(regionId, 3);
-                    if (!childCities.isEmpty()) {
-                        cities = countryCategoryService.getSubregions(region.getParentId(), 2);
-                        selectedCityId = region.getId();
-                        subregions = childCities;
-                    } else {
-                        cities = countryCategoryService.getSubregions(region.getParentId(), 2);
-                        selectedCityId = region.getId();
-                        subregions = null;
-                    }
-                } else if (region.getDepth() == 3) {
-                    CountryCategory parent = countryCategoryService.getById(region.getParentId());
-                    cities = countryCategoryService.getSubregions(parent.getId(), 3);
-                    selectedCityId = region.getId();
-                    subregions = countryCategoryService.getSubregions(parent.getId(), 3);
-                    // 해외 도시도 국내 구/군과 같이 고른 도시를 하위 지역 pill 에 표시한다
-                    selectedSubregionId = regionId;
-                }
-            }
-        }
-
-        // 여행지 리스트 추출 (공통)
-        List<Long> regionIds;
-        if (regionId != null) {
-            regionIds = countryCategoryService.getAllRegionIdsUnder(regionId);
-            CountryCategory selectedRegion = countryCategoryService.getById(regionId);
-            selectedCityName = selectedRegion.getRegionName();
-        } else {
-            List<Long> rootRegionIds = "overseas".equals(type)
-                    ? countryCategoryService.getOverseasRootIds()
-                    : countryCategoryService.getDomesticRootIds();
-            regionIds = rootRegionIds.stream()
-                    .flatMap(id -> countryCategoryService.getAllRegionIdsUnder(id).stream())
-                    .toList();
-            selectedCityName = null;
-        }
-        List<Long> categoryIds = applyCategoryFilter(category,regionIds, model);
-        totalCount = destinationService.countDestinationsByRegionIds(regionIds, categoryIds);
-        page = DestinationPagination.page(page, totalCount, size);
-        rawList = destinationService.getDestinationsByRegionIdsPaged(regionIds, categoryIds, (page - 1) * size, size, sort);
-
-        DestinationCards.Localization localization = cards().localize(
-                cities, subregions, rawList, regionId, selectedCityName, userId);
-        List<DestinationDto> destinations = localization.destinations();
-        selectedCityName = localization.selectedRegionName();
-        int totalPages = (int) Math.ceil((double) totalCount / size);
-        addPagination(model, page, totalPages, regionId);
+        DestinationRegions.Selection selection = regions().select(type, regionId);
+        List<CountryCategory> cities = regions().menu(type, regionId);
+        addDestinations(ListRequest.of(type, regionId, page, size, sort, category, userDetails),
+                cities, selection, model);
 
         model.addAttribute("cities", cities);
-        model.addAttribute("destinations", destinations);
-        model.addAttribute("regionDisplayNames", localization.regionDisplayNames());
-        model.addAttribute("subregions", subregions);
-        model.addAttribute("selectedSubregionId", selectedSubregionId);
-        model.addAttribute("selectedCityId", selectedCityId);
-        model.addAttribute("selectedCityName", selectedCityName);
-        model.addAttribute("currentPage", page);
-        model.addAttribute("pageSize", size);
-        model.addAttribute("totalPages", totalPages);
-        model.addAttribute("sort", sort);
-        model.addAttribute("type", type);
+        model.addAttribute("selectedCityId", selection.cityId());
+        model.addAttribute("selectedSubregionId", selection.subregionId());
 
         // ★ regionFragment를 리턴 (region-bar + 리스트 + subregion 전체)
         return "destination/fragment :: regionFragment";
@@ -645,92 +423,65 @@ public class DestinationController {
             @AuthenticationPrincipal CustomUserDetails userDetails,
             Model model) {
 
-        Long userId = (userDetails != null) ? userDetails.getId() : null;
-        size = Math.max(1, Math.min(size, 100));
-        sort = DestinationPagination.sort(sort);
-        int totalCount;
-        List<Destination> rawList;
+        DestinationRegions.Selection selection = regions().select(type, regionId);
+        // 상단 지역 메뉴가 없는 조각이라 메뉴는 조회하지 않는다.
+        addDestinations(ListRequest.of(type, regionId, page, size, sort, category, userDetails),
+                null, selection, model);
 
-        List<CountryCategory> subregions = null;
-        Long selectedSubregionId = null;
-        Long selectedCityId = null;
-        String selectedCityName = null;
-
-        if ("domestic".equals(type)) {
-            final Long rootId = 7L;
-            if (regionId != null) {
-                CountryCategory region = countryCategoryService.getById(regionId);
-                if (region.getDepth() == 3) {
-                    selectedCityId = region.getId();
-                    subregions = countryCategoryService.getSubregions(region.getId(), 4);
-                } else if (region.getDepth() == 4) {
-                    CountryCategory parent = countryCategoryService.getById(region.getParentId());
-                    selectedCityId = parent.getId();
-                    subregions = countryCategoryService.getSubregions(parent.getId(), 4);
-                    selectedSubregionId = regionId;
-                }
-            }
-        } else { // overseas
-            if (regionId != null) {
-                CountryCategory region = countryCategoryService.getById(regionId);
-                if (region.getDepth() == 2) {
-                    List<CountryCategory> childCities = countryCategoryService.getSubregions(regionId, 3);
-                    if (!childCities.isEmpty()) {
-                        selectedCityId = region.getId();
-                        subregions = childCities;
-                    }
-                } else if (region.getDepth() == 3) {
-                    CountryCategory parent = countryCategoryService.getById(region.getParentId());
-                    selectedCityId = region.getId();
-                    subregions = countryCategoryService.getSubregions(parent.getId(), 3);
-                    // 정렬·페이지를 바꿔도 고른 해외 도시 pill 표시가 풀리지 않게 한다
-                    selectedSubregionId = regionId;
-                }
-            }
-        }
-
-        // 여행지 리스트 추출 (공통)
-        List<Long> regionIds;
-        if (regionId != null) {
-            regionIds = countryCategoryService.getAllRegionIdsUnder(regionId);
-            CountryCategory selectedRegion = countryCategoryService.getById(regionId);
-            selectedCityName = selectedRegion.getRegionName();
-        } else {
-            List<Long> rootRegionIds = "overseas".equals(type)
-                    ? countryCategoryService.getOverseasRootIds()
-                    : countryCategoryService.getDomesticRootIds();
-            regionIds = rootRegionIds.stream()
-                    .flatMap(id -> countryCategoryService.getAllRegionIdsUnder(id).stream())
-                    .toList();
-            selectedCityName = null;
-        }
-        List<Long> categoryIds = applyCategoryFilter(category,regionIds, model);
-        totalCount = destinationService.countDestinationsByRegionIds(regionIds, categoryIds);
-        page = DestinationPagination.page(page, totalCount, size);
-        rawList = destinationService.getDestinationsByRegionIdsPaged(regionIds, categoryIds, (page - 1) * size, size, sort);
-
-        DestinationCards.Localization localization = cards().localize(
-                null, subregions, rawList, regionId, selectedCityName, userId);
-        List<DestinationDto> destinations = localization.destinations();
-        selectedCityName = localization.selectedRegionName();
-        int totalPages = (int) Math.ceil((double) totalCount / size);
-        addPagination(model, page, totalPages, regionId);
-
-        // cities 필요 없음!
-        model.addAttribute("destinations", destinations);
-        model.addAttribute("regionDisplayNames", localization.regionDisplayNames());
-        model.addAttribute("subregions", subregions);
-        model.addAttribute("selectedSubregionId", selectedSubregionId);
-        model.addAttribute("selectedCityId", selectedCityId);
-        model.addAttribute("selectedCityName", selectedCityName);
-        model.addAttribute("currentPage", page);
-        model.addAttribute("pageSize", size);
-        model.addAttribute("totalPages", totalPages);
-        model.addAttribute("sort", sort);
-        model.addAttribute("type", type);
+        // 하위 지역이 없으면 이 조각에는 선택을 표시할 자리가 없다.
+        model.addAttribute("selectedCityId", selection.subregions() == null ? null : selection.cityId());
+        model.addAttribute("selectedSubregionId", selection.subregionId());
 
         // ★ destinationList만 리턴 (region-bar 없음)
         return "destination/fragment :: destinationList";
+    }
+
+    /** 세 목록 응답이 함께 받는 조건. 쪽 크기와 정렬은 허용 범위로 맞춘 값이다. */
+    private record ListRequest(String type, Long regionId, int page, int size, String sort, String category,
+                               Long userId) {
+        static ListRequest of(String type, Long regionId, int page, int size, String sort, String category,
+                              CustomUserDetails userDetails) {
+            return new ListRequest(type, regionId, page, Math.max(1, Math.min(size, 100)),
+                    DestinationPagination.sort(sort), category, userDetails != null ? userDetails.getId() : null);
+        }
+    }
+
+    /** 조회한 여행지 수와 실제로 보여 준 쪽 번호. */
+    private record ListedPage(int totalCount, int page) {}
+
+    /** 여행지를 조회해 세 응답에 공통인 목록·쪽·지역 이름을 모델에 담는다. 지역 선택 표시는 응답마다 달라 호출한 쪽에서 담는다. */
+    private ListedPage addDestinations(ListRequest request, List<CountryCategory> cities,
+                                       DestinationRegions.Selection selection, Model model) {
+        Long regionId = request.regionId();
+        int size = request.size();
+        List<Long> regionIds = regions().searchRange(request.type(), regionId);
+        String regionName = regionId == null ? null : countryCategoryService.getById(regionId).getRegionName();
+        List<Long> categoryIds = applyCategoryFilter(request.category(), regionIds, model);
+        int totalCount = destinationService.countDestinationsByRegionIds(regionIds, categoryIds);
+        int page = DestinationPagination.page(request.page(), totalCount, size);
+        List<Destination> rows = destinationService.getDestinationsByRegionIdsPaged(
+                regionIds, categoryIds, (page - 1) * size, size, request.sort());
+
+        DestinationCards.Localization localization = cards().localize(
+                cities, selection.subregions(), rows, regionId, regionName, request.userId());
+        int totalPages = (int) Math.ceil((double) totalCount / size);
+        addPagination(model, page, totalPages, regionId);
+
+        model.addAttribute("type", request.type());
+        model.addAttribute("subregions", selection.subregions());
+        model.addAttribute("destinations", localization.destinations());
+        model.addAttribute("regionDisplayNames", localization.regionDisplayNames());
+        model.addAttribute("selectedCityName", localization.selectedRegionName());
+        model.addAttribute("currentPage", page);
+        model.addAttribute("pageSize", size);
+        model.addAttribute("totalPages", totalPages);
+        // 주소로 바로 연 정렬(새로고침·공유)도 정렬 버튼에 그대로 표시한다.
+        model.addAttribute("sort", request.sort());
+        return new ListedPage(totalCount, page);
+    }
+
+    private DestinationRegions regions() {
+        return new DestinationRegions(countryCategoryService);
     }
 
     private List<Long> applyCategoryFilter(String value, List<Long> regionIds, Model model) {

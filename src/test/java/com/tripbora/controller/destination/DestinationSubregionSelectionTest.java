@@ -85,6 +85,7 @@ class DestinationSubregionSelectionTest {
         when(countryCategoryService.getById(101L)).thenReturn(fukuoka);
         when(countryCategoryService.getById(102L)).thenReturn(saga);
 
+        when(countryCategoryService.getKoreaRootId()).thenReturn(7L);
         when(countryCategoryService.getSubregions(7L, 3)).thenReturn(List.of(seoul));
         when(countryCategoryService.getSubregions(38L, 4)).thenReturn(List.of(jongno));
         when(countryCategoryService.getSubregions(1L, 2)).thenReturn(List.of(japan, thailand));

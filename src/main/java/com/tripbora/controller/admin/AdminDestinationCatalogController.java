@@ -73,8 +73,9 @@ public class AdminDestinationCatalogController {
               @RequestParam(required = false) Long regionId, @RequestParam(required = false) Long districtId,
               @RequestParam(required = false) String keyword, @RequestParam(required = false) String sort,
               @RequestParam(required = false) String page, @RequestParam(required = false) String visibility) {
-        var result = AdminDestinationListing.find(destinations, regions, scope, destinationType, dataStatus,
-                continentId, countryId, cityId, regionId, districtId, keyword, sort, page, visibility);
+        var result = AdminDestinationListing.find(destinations, regions, new AdminDestinationSearch(
+                scope, destinationType, dataStatus, continentId, countryId, cityId, regionId, districtId,
+                keyword, sort, page, visibility));
         return new Page(result.destinationList().stream().map(Row::from).toList(), result.currentPage(),
                 AdminDestinationController.ADMIN_LIST_PAGE_SIZE, result.totalCount(), result.totalPages(),
                 result.statusCounts(), result.dataStatusCounts(), result.hiddenCount());

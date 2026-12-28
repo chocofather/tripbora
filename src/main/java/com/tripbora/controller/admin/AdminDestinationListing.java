@@ -17,38 +17,32 @@ import static com.tripbora.controller.admin.AdminDestinationController.*;
 final class AdminDestinationListing {
     private AdminDestinationListing() {}
 
-    record Result(String type, Long continentId, Long countryId, Long cityId, Long regionId,
-                   Long districtId, String searchKeyword, String selectedDestinationType, String selectedSort,
-                   String selectedDataStatus, String selectedVisibility, Long koreaId, CountryCategory selectedDistrict,
+    /** @param search 실제로 조회에 쓴 조건. 정규화하고 범위에 맞지 않는 지역을 버린 뒤 기본 공개 범위를 채운 값이다 */
+    record Result(AdminDestinationSearch search, Long koreaId, CountryCategory selectedDistrict,
                    int totalCount, int totalPages, int currentPage, long offset, List<AdminDestinationListItemDto> destinationList,
                    AdminDestinationDataStatusCounts statusCounts, AdminDestinationDataStatusCounts dataStatusCounts, int hiddenCount) {}
 
     static Result find(DestinationService destinationService, CountryCategoryService countryCategoryService,
-                       String scope, String destinationType, String dataStatus, Long continentId, Long countryId,
-                       Long cityId, Long regionId, Long districtId, String keyword, String sort,
-                       String page, String visibility) {
-        // 공백만 입력한 검색어는 검색 조건 없음으로 본다.
-        String searchKeyword = (keyword == null || keyword.isBlank()) ? null : keyword.strip();
-        // 알 수 없는 값은 조건 없음(전체 범위·전체 분류·최신 등록순)으로 본다.
-        String type = "domestic".equals(scope) || "overseas".equals(scope) ? scope : null;
-        String selectedDestinationType = DESTINATION_TYPE_LABELS.containsKey(destinationType) ? destinationType : null;
-        String selectedSort = ADMIN_LIST_SORT_LABELS.containsKey(sort) ? sort : DEFAULT_ADMIN_LIST_SORT;
-        String selectedDataStatus = ADMIN_DATA_STATUS_LABELS.containsKey(dataStatus) ? dataStatus : null;
+                       AdminDestinationSearch requested) {
+        AdminDestinationSearch search = requested.normalized().withRegionsOfScope();
+        String selectedDataStatus = search.dataStatus();
         // 명시적인 전체(all)와 미지정을 구분한다. 데이터 상태 조회의 기본 대상은 공개 여행지다.
+        String visibility = search.visibility();
         String selectedVisibility = "public".equals(visibility) || "hidden".equals(visibility)
                 || "all".equals(visibility) ? visibility : (selectedDataStatus == null ? null : "public");
+        search = search.withVisibility(selectedVisibility);
         Boolean publicVisible = "public".equals(selectedVisibility) ? Boolean.TRUE
                 : "hidden".equals(selectedVisibility) ? Boolean.FALSE : null;
-        // 지역 조건은 지금 범위에 속한 것만 쓴다(국내: 시/도·시/군/구, 해외: 대륙·국가·도시).
-        if (!"domestic".equals(type)) {
-            regionId = null;
-            districtId = null;
-        }
-        if (!"overseas".equals(type)) {
-            continentId = null;
-            countryId = null;
-            cityId = null;
-        }
+
+        String type = search.scope();
+        String selectedDestinationType = search.destinationType();
+        String searchKeyword = search.keyword();
+        String selectedSort = search.sort();
+        Long continentId = search.continentId();
+        Long countryId = search.countryId();
+        Long cityId = search.cityId();
+        Long regionId = search.regionId();
+        Long districtId = search.districtId();
 
         List<Long> regionIds;
         Long koreaId = countryCategoryService.getKoreaRootId();
@@ -95,7 +89,7 @@ final class AdminDestinationListing {
                 ? destinationService.countAdminDestinations(regionIds, selectedDestinationType, selectedDataStatus, searchKeyword)
                 : destinationService.countAdminDestinations(regionIds, selectedDestinationType, selectedDataStatus, searchKeyword, publicVisible);
         int totalPages = (int) ((totalCount + (long) ADMIN_LIST_PAGE_SIZE - 1) / ADMIN_LIST_PAGE_SIZE);
-        int currentPage = totalPages == 0 ? 1 : Math.min(parsePage(page), totalPages);
+        int currentPage = totalPages == 0 ? 1 : Math.min(search.requestedPage(), totalPages);
         long offset = (long) (currentPage - 1) * ADMIN_LIST_PAGE_SIZE;
         var destinationList = publicVisible == null
                 ? destinationService.getAdminDestinationPage(regionIds, selectedDestinationType, selectedDataStatus,
@@ -112,9 +106,7 @@ final class AdminDestinationListing {
         int hiddenCount = selectedDataStatus == null ? statusCounts.getHidden()
                 : Boolean.FALSE.equals(publicVisible) ? totalCount
                 : destinationService.countAdminDestinations(regionIds, selectedDestinationType, selectedDataStatus, searchKeyword, false);
-        return new Result(type, continentId, countryId, cityId, regionId, districtId, searchKeyword,
-                selectedDestinationType, selectedSort, selectedDataStatus, selectedVisibility, koreaId,
-                selectedDistrict, totalCount, totalPages, currentPage, offset, destinationList, statusCounts,
-                dataStatusCounts, hiddenCount);
+        return new Result(search, koreaId, selectedDistrict, totalCount, totalPages, currentPage, offset,
+                destinationList, statusCounts, dataStatusCounts, hiddenCount);
     }
 }

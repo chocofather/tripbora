@@ -32,7 +32,6 @@ public class AdminCountryCategoryController {
     private final CountryCategoryService countryCategoryService;
     private final CountryCategoryAdminService countryCategoryAdminService;
     private final CountryCategoryBulkCreateService countryCategoryBulkCreateService;
-    private static final Long KOREA_ID = 7L;
 
     /** 1) 국내/해외 + depth별 리스트 */
     @GetMapping
@@ -46,13 +45,16 @@ public class AdminCountryCategoryController {
         List<CountryCategory> list;
         if ("domestic".equals(type)) {
             // 대한민국 하위(서울, 경기, 부산 등). parentId 가 있으면 그 시/도의 하위 지역
-            list = countryCategoryService.getRegionsByDepthAndParent(depth, parentId != null ? parentId : KOREA_ID);
+            Long parent = parentId != null ? parentId : countryCategoryService.getKoreaRootId();
+            // 부모를 비워 조회하면 그 단계의 모든 지역이 나온다. 대한민국을 찾지 못하면 해외 지역이 섞이지 않게 비워 둔다.
+            list = parent == null ? List.of() : countryCategoryService.getRegionsByDepthAndParent(depth, parent);
             model.addAttribute("domestic", true);
         } else {
             // 해외: 대륙(parentId==null, depth=1), 국가/도시(parentId!=null)
             if (parentId == null && depth == 1) {
+                Long koreaId = countryCategoryService.getKoreaRootId();
                 list = countryCategoryService.getRegionsByDepth(1).stream()
-                        .filter(c -> !c.getId().equals(7L))
+                        .filter(c -> !c.getId().equals(koreaId))
                         .toList();
             } else if (parentId != null) {
                 list = countryCategoryService.getRegionsByDepthAndParent(depth, parentId);
@@ -206,7 +208,8 @@ public class AdminCountryCategoryController {
         CountryCategory c = countryCategoryService.getById(id);
 
         // 리다이렉트 파라미터 결정
-        String type = (c.getParentId() != null && c.getParentId().equals(KOREA_ID)) ? "domestic" : "overseas";
+        String type = (c.getParentId() != null && c.getParentId().equals(countryCategoryService.getKoreaRootId()))
+                ? "domestic" : "overseas";
         int depth = c.getDepth();
         Long parentId = c.getParentId();
 

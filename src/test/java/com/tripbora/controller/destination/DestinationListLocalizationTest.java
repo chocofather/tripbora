@@ -75,6 +75,7 @@ class DestinationListLocalizationTest {
         localizedCard.setShortDescription("English summary");
         localizedCard.setRegionName("Jongno-gu");
 
+        when(countryCategoryService.getKoreaRootId()).thenReturn(7L);
         when(countryCategoryService.getDomesticRootIds()).thenReturn(List.of(7L));
         when(countryCategoryService.getAllRegionIdsUnder(7L)).thenReturn(List.of(7L, 38L, 235L));
         when(destinationService.getDestinationsByRegionIdsPaged(

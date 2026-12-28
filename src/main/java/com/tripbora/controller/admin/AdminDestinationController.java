@@ -406,19 +406,17 @@ public class AdminDestinationController {
             @RequestParam(value = "visibility", required = false) String visibility) {
 
         var listing = AdminDestinationListing.find(destinationService, countryCategoryService,
-                scope, destinationType, dataStatus, continentId, countryId, cityId, regionId, districtId,
-                keyword, sort, page, visibility);
-        var type = listing.type();
-        continentId = listing.continentId();
-        countryId = listing.countryId();
-        cityId = listing.cityId();
-        regionId = listing.regionId();
-        districtId = listing.districtId();
-        var searchKeyword = listing.searchKeyword();
-        var selectedDestinationType = listing.selectedDestinationType();
-        var selectedSort = listing.selectedSort();
-        var selectedDataStatus = listing.selectedDataStatus();
-        var selectedVisibility = listing.selectedVisibility();
+                new AdminDestinationSearch(scope, destinationType, dataStatus, continentId, countryId, cityId,
+                        regionId, districtId, keyword, sort, page, visibility));
+        // 아래부터는 요청 값이 아니라 실제로 조회에 쓴 조건을 쓴다.
+        var search = listing.search();
+        var type = search.scope();
+        continentId = search.continentId();
+        countryId = search.countryId();
+        cityId = search.cityId();
+        regionId = search.regionId();
+        var selectedDataStatus = search.dataStatus();
+        var selectedVisibility = search.visibility();
         var koreaId = listing.koreaId();
         var selectedDistrict = listing.selectedDistrict();
         var totalCount = listing.totalCount();
@@ -436,10 +434,10 @@ public class AdminDestinationController {
 
         model.addAttribute("destinationList", destinationList);
         model.addAttribute("type", type);
-        model.addAttribute("keyword", searchKeyword);
-        model.addAttribute("destinationType", selectedDestinationType);
+        model.addAttribute("keyword", search.keyword());
+        model.addAttribute("destinationType", search.destinationType());
         model.addAttribute("destinationTypeLabels", DESTINATION_TYPE_LABELS);
-        model.addAttribute("sort", selectedSort);
+        model.addAttribute("sort", search.sort());
         model.addAttribute("sortLabels", ADMIN_LIST_SORT_LABELS);
         model.addAttribute("dataStatus", selectedDataStatus);
         model.addAttribute("dataStatusLabels", ADMIN_DATA_STATUS_LABELS);
@@ -450,16 +448,12 @@ public class AdminDestinationController {
         model.addAttribute("pageEnd", pageEnd);
         model.addAttribute("pageOffset", offset);
         // 쪽 이동 링크와 삭제 후 돌아올 주소. 지금 조건을 그대로 담고 page 만 바꿔 붙인다.
-        model.addAttribute("listUrl", adminListUrl(type, selectedDestinationType, selectedDataStatus, continentId,
-                countryId, cityId, regionId, districtId, searchKeyword, selectedSort, null, selectedVisibility));
-        String currentListUrl = adminListUrl(type, selectedDestinationType, selectedDataStatus, continentId,
-                countryId, cityId, regionId, districtId, searchKeyword, selectedSort, currentPage, selectedVisibility);
-        model.addAttribute("listQuery", currentListUrl.substring("/admin/destinations".length()));
+        model.addAttribute("listUrl", search.listUrl(1));
+        model.addAttribute("listQuery", search.listUrl(currentPage).substring("/admin/destinations".length()));
         // 데이터 상태 바로가기(select 와 같은 항목). 다른 조건은 그대로 두고 데이터 상태만 바꿔 1쪽부터 본다.
         List<DataStatusShortcut> statusShortcuts = new ArrayList<>();
         statusShortcuts.add(new DataStatusShortcut(null, "전체", statusCounts.getTotal(),
-                adminListUrl(type, selectedDestinationType, null, continentId, countryId, cityId,
-                        regionId, districtId, searchKeyword, selectedSort, null, selectedVisibility)));
+                search.withDataStatus(null).listUrl(1)));
         for (var shortcut : List.of(
                 Map.entry("missing_image", dataStatusCounts.getMissingImage()),
                 Map.entry("missing_main_image", dataStatusCounts.getMissingMainImage()),
@@ -468,14 +462,12 @@ public class AdminDestinationController {
                 Map.entry("missing_description", dataStatusCounts.getMissingDescription()))) {
             statusShortcuts.add(new DataStatusShortcut(shortcut.getKey(),
                     ADMIN_DATA_STATUS_LABELS.get(shortcut.getKey()), shortcut.getValue(),
-                    adminListUrl(type, selectedDestinationType, shortcut.getKey(), continentId, countryId,
-                            cityId, regionId, districtId, searchKeyword, selectedSort, null, selectedVisibility)));
+                    search.withDataStatus(shortcut.getKey()).listUrl(1)));
         }
         String hiddenShortcutVisibility = "hidden".equals(selectedVisibility)
                 ? (selectedDataStatus == null ? null : "public") : "hidden";
         statusShortcuts.add(new DataStatusShortcut("hidden", "숨김", hiddenCount,
-                adminListUrl(type, selectedDestinationType, selectedDataStatus, continentId, countryId,
-                        cityId, regionId, districtId, searchKeyword, selectedSort, null, hiddenShortcutVisibility)));
+                search.withVisibility(hiddenShortcutVisibility).listUrl(1)));
         model.addAttribute("statusShortcuts", statusShortcuts);
 
         // 대륙 리스트 (depth=1)
@@ -556,8 +548,8 @@ public class AdminDestinationController {
                                     @RequestParam(value = "page", required = false) String page,
                                     @RequestParam(value = "visibility", required = false) String visibility) {
         deletionService.deleteById(id);
-        return listRedirectAfterDelete(scope, destinationType, dataStatus, continentId, countryId, cityId,
-                regionId, districtId, keyword, sort, page, visibility);
+        return listRedirectAfterDelete(new AdminDestinationSearch(scope, destinationType, dataStatus, continentId,
+                countryId, cityId, regionId, districtId, keyword, sort, page, visibility));
     }
 
     /**
@@ -586,56 +578,13 @@ public class AdminDestinationController {
             // 선택이 비었거나, 잘못된 값이거나, 그 사이 지워진 여행지가 섞인 경우(중복 제출 포함). 아무것도 지우지 않았다
             redirectAttributes.addFlashAttribute("error", exception.getMessage());
         }
-        return listRedirectAfterDelete(scope, destinationType, dataStatus, continentId, countryId, cityId,
-                regionId, districtId, keyword, sort, page, visibility);
+        return listRedirectAfterDelete(new AdminDestinationSearch(scope, destinationType, dataStatus, continentId,
+                countryId, cityId, regionId, districtId, keyword, sort, page, visibility));
     }
 
-    private static String listRedirectAfterDelete(String scope, String destinationType, String dataStatus,
-                                                  Long continentId, Long countryId, Long cityId, Long regionId,
-                                                  Long districtId, String keyword, String sort, String page, String visibility) {
-        String type = "domestic".equals(scope) || "overseas".equals(scope) ? scope : null;
-        String selectedDestinationType = DESTINATION_TYPE_LABELS.containsKey(destinationType) ? destinationType : null;
-        String selectedSort = ADMIN_LIST_SORT_LABELS.containsKey(sort) ? sort : DEFAULT_ADMIN_LIST_SORT;
-        String selectedDataStatus = ADMIN_DATA_STATUS_LABELS.containsKey(dataStatus) ? dataStatus : null;
-        String searchKeyword = (keyword == null || keyword.isBlank()) ? null : keyword.strip();
+    private static String listRedirectAfterDelete(AdminDestinationSearch search) {
         // 마지막 쪽을 모두 지워도 목록 조회가 쪽 번호를 남은 마지막 쪽으로 맞춰 보여 준다.
-        return "redirect:" + adminListUrl(type, selectedDestinationType, selectedDataStatus, continentId, countryId,
-                cityId, regionId, districtId, searchKeyword, selectedSort, parsePage(page), visibility);
-    }
-
-    static int parsePage(String page) {
-        if (page == null || page.isBlank()) {
-            return 1;
-        }
-        try {
-            return Math.max(Integer.parseInt(page.strip()), 1);
-        } catch (NumberFormatException ignored) {
-            return 1;
-        }
-    }
-
-    /** 관리자 여행지 목록 주소. 기본값(전체·전체 분류·데이터 상태 전체·최신 등록순·1쪽)은 주소에 넣지 않는다. */
-    static String adminListUrl(String scope, String destinationType, String dataStatus, Long continentId,
-                               Long countryId, Long cityId, Long regionId, Long districtId, String keyword,
-                               String sort, Integer page, String visibility) {
-        return org.springframework.web.util.UriComponentsBuilder.fromPath("/admin/destinations")
-                .queryParamIfPresent("visibility", Optional.ofNullable(visibility)
-                        .filter(value -> "public".equals(value) || "hidden".equals(value) || "all".equals(value)))
-                .queryParamIfPresent("scope", Optional.ofNullable(scope))
-                .queryParamIfPresent("destinationType", Optional.ofNullable(destinationType))
-                .queryParamIfPresent("dataStatus", Optional.ofNullable(dataStatus))
-                .queryParamIfPresent("continentId", Optional.ofNullable(continentId))
-                .queryParamIfPresent("countryId", Optional.ofNullable(countryId))
-                .queryParamIfPresent("cityId", Optional.ofNullable(cityId))
-                .queryParamIfPresent("regionId", Optional.ofNullable(regionId))
-                .queryParamIfPresent("districtId", Optional.ofNullable(districtId))
-                .queryParamIfPresent("keyword", Optional.ofNullable(keyword))
-                .queryParamIfPresent("sort", Optional.ofNullable(sort)
-                        .filter(value -> !DEFAULT_ADMIN_LIST_SORT.equals(value)))
-                .queryParamIfPresent("page", Optional.ofNullable(page).filter(value -> value > 1))
-                .encode()
-                .build()
-                .toUriString();
+        return "redirect:" + search.normalized().listUrl(search.requestedPage());
     }
 
     // 여행지 수정 폼

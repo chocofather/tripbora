@@ -19,8 +19,3 @@ direction	controller.user.api.MemberProfileApiController	service.board.BoardServ
 direction	controller.user.api.MemberProfileApiController	service.bookmark.MyPageBookmarkService
 direction	service.bookmark.MyPageBookmarkService	service.category.CountryCategoryService
 direction	service.bookmark.MyPageBookmarkService	service.category.ReferenceNameLocalizationService
-web-adapter	controller.discovery.DiscoveryApiView$DestinationCard	controller.travelinfo.TravelInfoApiView
-web-adapter	controller.discovery.DiscoveryApiView$Festival	controller.travelinfo.TravelInfoApiView
-web-adapter	controller.discovery.DiscoveryApiView$Hero	controller.travelinfo.TravelInfoApiView
-web-adapter	controller.discovery.DiscoveryApiView$Promotion	controller.travelinfo.TravelInfoApiView
-web-adapter	controller.discovery.DiscoveryApiView$SearchItem	controller.travelinfo.TravelInfoApiView

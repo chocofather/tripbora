@@ -8,10 +8,9 @@ import com.tripbora.model.DestinationImage;
 import com.tripbora.model.DestinationTranslationSource;
 import com.tripbora.model.DestinationType;
 import com.tripbora.model.DestinationSeason;
-import com.tripbora.service.file.PublicImagePaths;
+import com.tripbora.service.file.PublicImageUrls;
 
 import java.math.BigDecimal;
-import java.net.URI;
 import java.util.List;
 
 /** 공개 카탈로그의 응답 필드를 저장 모델과 독립적으로 지정한다. */
@@ -23,25 +22,7 @@ public final class DestinationCatalogResponse {
     }
 
     public static String imageUrl(String value) {
-        if (value == null) return null;
-        try {
-            URI uri = URI.create(value);
-            String path = uri.getPath();
-            if (path == null || path.startsWith("//") || path.contains("\\") || path.contains(";")
-                    || path.contains("%") || List.of(path.split("/")).stream()
-                    .anyMatch(segment -> ".".equals(segment) || "..".equals(segment))) {
-                return null;
-            }
-            if (uri.isAbsolute()) {
-                boolean http = "https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme());
-                boolean privatePath = path.startsWith("/diaries/")
-                        || (path.startsWith("/uploads/") && !PublicImagePaths.isPublic(path));
-                return http && uri.getHost() != null && uri.getUserInfo() == null && !privatePath ? value : null;
-            }
-            return uri.getRawAuthority() == null && PublicImagePaths.isPublic(path) ? value : null;
-        } catch (IllegalArgumentException invalidUri) {
-            return null;
-        }
+        return PublicImageUrls.publicOrNull(value);
     }
 
     public record Page(List<Card> items, int page, int size, int totalPages, int totalCount,

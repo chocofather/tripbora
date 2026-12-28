@@ -6,12 +6,11 @@ import com.tripbora.dto.TravelInfoPeriodDto;
 import com.tripbora.model.TravelInfoContentFormat;
 import com.tripbora.model.TravelInfoContentType;
 import com.tripbora.model.TravelInfoScope;
-import com.tripbora.service.file.PublicImagePaths;
+import com.tripbora.service.file.PublicImageUrls;
 import com.tripbora.service.travelinfo.structured.StructuredContent;
 import com.tripbora.web.PublicContentResponse;
 import org.jsoup.Jsoup;
 
-import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -21,25 +20,7 @@ public final class TravelInfoApiView {
     private TravelInfoApiView() {}
 
     public static String image(String value) {
-        if (value == null || value.isBlank()) return null;
-        try {
-            URI uri = URI.create(value);
-            String path = uri.getPath();
-            if (path == null || path.startsWith("//") || path.indexOf('\\') >= 0
-                    || path.contains("%") || path.contains(";") || uri.getUserInfo() != null
-                    || java.util.Arrays.stream(path.split("/")).anyMatch(part -> part.equals(".") || part.equals(".."))) {
-                return null;
-            }
-            boolean publicPath = PublicImagePaths.isPublic(path);
-            if (!uri.isAbsolute()) {
-                return uri.getRawAuthority() == null && publicPath ? value : null;
-            }
-            boolean http = "http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme());
-            boolean privatePath = path.startsWith("/diaries/") || (path.startsWith("/uploads/") && !publicPath);
-            return http && uri.getHost() != null && !privatePath ? value : null;
-        } catch (IllegalArgumentException ignored) {
-            return null;
-        }
+        return PublicImageUrls.publicOrNull(value);
     }
 
     /** 기존 정화 정책을 거친 HTML에 공개 이미지 경계를 적용한다. */

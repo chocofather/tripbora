@@ -1,7 +1,7 @@
 package com.tripbora.controller.community;
 
 import com.tripbora.config.i18n.SupportedLanguage;
-import com.tripbora.service.file.PublicImagePaths;
+import com.tripbora.service.file.PublicImageUrls;
 import org.jsoup.Jsoup;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
@@ -10,7 +10,6 @@ import org.springframework.http.ResponseEntity;
 import java.net.URI;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.Locale;
 
 /** 화면에 이미 공개되는 표시 값과 공개 파일 주소를 응답에 투영한다. */
@@ -36,19 +35,7 @@ public final class CommunityView {
     }
 
     public static String image(String value) {
-        URI uri = parse(value);
-        if (uri == null) return null;
-        String path = uri.getPath();
-        if (path == null || path.startsWith("//") || path.indexOf('\\') >= 0 || path.contains("%")
-                || path.contains(";") || Arrays.stream(path.split("/")).anyMatch(p -> p.equals(".") || p.equals(".."))) {
-            return null;
-        }
-        if (!uri.isAbsolute()) {
-            return uri.getRawAuthority() == null && PublicImagePaths.isPublic(path) ? value : null;
-        }
-        return uri.getHost() != null && uri.getUserInfo() == null
-                && ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
-                && !privatePath(path) ? value : null;
+        return PublicImageUrls.publicOrNull(value);
     }
 
     public static String publicHtml(String sanitized, String detailPath) {
@@ -62,18 +49,14 @@ public final class CommunityView {
             String path = URI.create(detailPath).resolve(href).getPath();
             if (path == null) return false;
             try {
-                return privatePath(URI.create(path).normalize().getPath());
+                return PublicImageUrls.isPrivatePath(URI.create(path).normalize().getPath());
             } catch (IllegalArgumentException ignored) {
-                return privatePath(path);
+                return PublicImageUrls.isPrivatePath(path);
             }
         }).toList();
         images.forEach(tag -> tag.removeAttr("src"));
         links.forEach(tag -> tag.removeAttr("href"));
         return images.isEmpty() && links.isEmpty() ? sanitized : body.html();
-    }
-
-    private static boolean privatePath(String path) {
-        return path.startsWith("/diaries/") || (path.startsWith("/uploads/") && !PublicImagePaths.isPublic(path));
     }
 
     private static URI parse(String value) {

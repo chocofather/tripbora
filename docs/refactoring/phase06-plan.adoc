@@ -2419,7 +2419,7 @@ link:../../src/test/resources/phase06/module-boundaries.tsv[예외 목록]은 B2
 | `MyPageBookmarkService`의 `CountryCategoryService`·`ReferenceNameLocalizationService` 참조
 | 방향 2
 | 대한민국 지역 ID와 여행정보 분류 이름을 소유 서비스로 읽는 정상 조회다. 순환을 만들지 않는다. 허용 규칙에 `community → reference`를 넣으면 앞으로의 모든 참조가 허용되므로 지금은 두 행으로 좁게 둔다.
-| Phase 07에서 허용 규칙 전환 여부 결정. link:phase07-plan.adoc#phase07-2-reference-rule[07-2 검토 근거]
+| 07-2에서 예외 유지로 결정. link:phase07-plan.adoc#phase07-2-reference-rule[결정과 근거]
 
 | `DiscoveryApiView`의 응답 5종이 쓰는 `TravelInfoApiView.image`
 | 웹 어댑터 5

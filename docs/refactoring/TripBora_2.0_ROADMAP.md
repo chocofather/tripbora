@@ -455,7 +455,7 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [ ] 검증된 미사용·더미·임시 코드 제거, 중복 로직 통합, 의미 있는 이름/상수/예외 처리 정비
 - [ ] 주요 클래스·공개 계약·복잡한 로직에 한국어 Javadoc/주석(무엇보다 왜·제약·정책 설명)
 - [ ] 공통 코드 중 독립적인 기능만 재사용 가능하도록 경계 정리; 라이브러리 추출은 실제 필요성 확인 후 별도 작업
-- [ ] Phase 06에서 넘어온 경계 정리: 이미지 주소 검사 통합과 `DiscoveryApiView` 예외 5건은 07-2에서 해소했다. `community → reference` 조회 예외 2건의 허용 규칙 전환은 승인 대기다. [검토 근거](phase07-plan.adoc#phase07-2-reference-rule)
+- [x] Phase 06에서 넘어온 경계 정리: 이미지 주소 검사 통합과 `DiscoveryApiView` 예외 5건은 07-2에서 해소했다. `community → reference` 조회 예외 2건은 허용 규칙을 추가하지 않고 유지하기로 결정했다. [결정과 근거](phase07-plan.adoc#phase07-2-reference-rule)
 - [x] 간헐 실패 테스트 2건의 원인 해소: 닉네임 추천의 무작위 값, 여행지 내보내기의 `generatedAt` 시각. 수정 전 실패를 재현하고 수정 후 반복 실행에서 실패 0회를 확인했다. [07-0 결과](phase07-plan.adoc#phase07-0)
 완료 기준: 기존 동작 동일, 코드 품질 지표와 사례로 개선 증명. 불필요한 추상화 금지. REST 전환 중 필요한 최소 정리는 선행 가능하나 별도 diff로 관리.
 
@@ -489,6 +489,7 @@ Windows DEV 기동·격리에 대한 기존 사용자 검증 기록을 유지한
 - [ ] **미해결.** 격리 MySQL에서 재현한 여행계획의 나머지 동시성 결함 4건을 고친다. 방금 끈 초대 링크로의 참여, 정원 8명 초과, 확정 직전 수정의 최종본 누락, 일정 순서 번호의 중복이다. T1 이전부터 있던 결함이다. [재현과 검토 범위](phase06-plan.adoc#phase06-t1-existing-issues)
 - [ ] **정책 검토.** 비공개로 돌린 여행지가 이미 공개 코스에 있으면 이름과 짧은 소개가 가져온 여행계획에 복사된다. 복사는 격리 MySQL에서 확인했지만 의도한 동작인지는 확인하지 못했다. 표시 정책을 먼저 정한다. [근거와 검토 범위](phase06-plan.adoc#phase06-t1-hidden-destination)
 - [ ] **우선 해결 · 접근 정책.** 리뷰 사진의 [직접 URL 노출](phase06-plan.adoc#phase06-p2-direct-url), 비공개·삭제·숨김 댓글의 [좋아요 쓰기 권한 3건](phase06-plan.adoc#phase06-p4-follow-ups), [이용제한 관리자의 접근 정책](phase06-plan.adoc#phase06-d1-restricted-admin)을 정하고 고친다.
+- [ ] **보안 검토.** 이미지 주소 검사가 `///images/a.png`를 사이트 안의 경로로 허용하지만 브라우저는 외부 호스트로 해석할 수 있다. 저장된 사례가 있는지 확인하고 거절 여부를 정한다. 07-2 이전부터 있던 동작이다. [근거](phase07-plan.adoc#phase07-2-triple-slash)
 - [ ] 동시 좋아요 추가의 HTTP 500과 기존 좋아요 수 감사([P4](phase06-plan.adoc#phase06-p4-follow-ups)), 기존 MVC 썸네일 정리 폼의 확인 방식([F1](phase06-plan.adoc#phase06-f2)), 화면이 보낸 관광공사 사진의 제목·촬영자 검증([I1-1](phase06-plan.adoc#phase06-i1-1)).
 - [ ] Windows에서 건너뛰는 심볼릭 링크 테스트 5건을 격리 Linux에서 실행하고, 로그인 제한·세션 종료의 경계 예외 6건을 재확인. [건너뜀 목록](phase06-plan.adoc#phase06-z1-6-failures) · [예외 근거](phase06-plan.adoc#phase06-z1-6-boundaries)
 - [ ] API 및 웹 성능을 기준선과 동일 조건에서 비교, 개선되지 않은 항목도 기록

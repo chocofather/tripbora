@@ -7,7 +7,7 @@ import com.tripbora.model.DiaryStickerAccessTier;
 import com.tripbora.model.DiaryStickerCatalogItem;
 import com.tripbora.model.DiaryStickerCategoryEntity;
 import com.tripbora.repository.diary.DiaryStickerMapper;
-import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.file.DiaryStickerImageStorage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -24,7 +24,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DiaryStickerAdminService {
     private final DiaryStickerMapper mapper;
-    private final FileUploadService fileUploadService;
+    private final DiaryStickerImageStorage stickerImageStorage;
 
     @Transactional(readOnly = true)
     public List<DiaryStickerCatalogItem> getStickers(DiaryStickerFilter filter) {
@@ -57,7 +57,7 @@ public class DiaryStickerAdminService {
     @Transactional
     public void create(DiaryStickerForm form) {
         validate(form, true);
-        String imageUrl = fileUploadService.saveDiaryStickerImage(form.getImage(), form.getStickerType());
+        String imageUrl = stickerImageStorage.saveDiaryStickerImage(form.getImage(), form.getStickerType());
         boolean cleanupRegistered = registerRollbackCleanup(imageUrl);
         try {
             DiaryStickerCatalogItem item = fromForm(form);
@@ -65,7 +65,7 @@ public class DiaryStickerAdminService {
             item.setImageUrl(imageUrl);
             mapper.insertSticker(item);
         } catch (RuntimeException exception) {
-            if (!cleanupRegistered) fileUploadService.deleteDiaryStickerImage(imageUrl);
+            if (!cleanupRegistered) stickerImageStorage.deleteDiaryStickerImage(imageUrl);
             throw exception;
         }
     }
@@ -81,7 +81,7 @@ public class DiaryStickerAdminService {
         }
 
         String newImageUrl = hasNewImage
-                ? fileUploadService.saveDiaryStickerImage(form.getImage(), form.getStickerType())
+                ? stickerImageStorage.saveDiaryStickerImage(form.getImage(), form.getStickerType())
                 : null;
         boolean cleanupRegistered = registerRollbackCleanup(newImageUrl);
         try {
@@ -100,7 +100,7 @@ public class DiaryStickerAdminService {
             }
         } catch (RuntimeException exception) {
             if (newImageUrl != null && !cleanupRegistered) {
-                fileUploadService.deleteDiaryStickerImage(newImageUrl);
+                stickerImageStorage.deleteDiaryStickerImage(newImageUrl);
             }
             throw exception;
         }
@@ -237,7 +237,7 @@ public class DiaryStickerAdminService {
             @Override
             public void afterCompletion(int status) {
                 if (status != STATUS_COMMITTED) {
-                    fileUploadService.deleteDiaryStickerImage(imageUrl);
+                    stickerImageStorage.deleteDiaryStickerImage(imageUrl);
                 }
             }
         });

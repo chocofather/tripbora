@@ -6,17 +6,22 @@ import com.tripbora.model.DiaryStickerCatalogItem;
 import com.tripbora.model.DiaryStickerCategoryEntity;
 import com.tripbora.model.DiaryStickerType;
 import com.tripbora.repository.diary.DiaryStickerMapper;
-import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.file.DiaryStickerImageStorage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,14 +32,14 @@ class DiaryStickerAdminServiceTest {
     @Mock
     private DiaryStickerMapper mapper;
     @Mock
-    private FileUploadService fileUploadService;
+    private DiaryStickerImageStorage stickerImageStorage;
 
     @Test
     void createStoresUploadedImageAndCatalogAttributes() {
         when(mapper.findCategoryById(3L)).thenReturn(category(3L));
-        when(fileUploadService.saveDiaryStickerImage(any(), any()))
+        when(stickerImageStorage.saveDiaryStickerImage(any(), any()))
                 .thenReturn("/uploads/diary-stickers/masking-tape/new.webp");
-        DiaryStickerAdminService service = new DiaryStickerAdminService(mapper, fileUploadService);
+        DiaryStickerAdminService service = new DiaryStickerAdminService(mapper, stickerImageStorage);
         DiaryStickerForm form = form();
 
         service.create(form);
@@ -54,19 +59,19 @@ class DiaryStickerAdminServiceTest {
     @Test
     void hidingStickerOnlyChangesVisibilityAndNeverDeletesItsImage() {
         when(mapper.findStickerById(9L)).thenReturn(sticker(9L, DiaryStickerType.NORMAL));
-        DiaryStickerAdminService service = new DiaryStickerAdminService(mapper, fileUploadService);
+        DiaryStickerAdminService service = new DiaryStickerAdminService(mapper, stickerImageStorage);
 
         service.hide(9L);
 
         verify(mapper).hideSticker(9L);
-        verify(fileUploadService, never()).deleteDiaryStickerImage(any());
+        verify(stickerImageStorage, never()).deleteDiaryStickerImage(any());
     }
 
     @Test
     void changingTypeRequiresAReplacementImageSoSavedUrlsKeepTheirOriginalMeaning() {
         when(mapper.findStickerById(9L)).thenReturn(sticker(9L, DiaryStickerType.NORMAL));
         when(mapper.findCategoryById(3L)).thenReturn(category(3L));
-        DiaryStickerAdminService service = new DiaryStickerAdminService(mapper, fileUploadService);
+        DiaryStickerAdminService service = new DiaryStickerAdminService(mapper, stickerImageStorage);
         DiaryStickerForm form = form();
         form.setImage(null);
 
@@ -87,9 +92,9 @@ class DiaryStickerAdminServiceTest {
         current.setRepeatRightUrl("/images/diary/stickers/masking-tape/repeat/old-right.svg");
         when(mapper.findStickerById(9L)).thenReturn(current);
         when(mapper.findCategoryById(3L)).thenReturn(category(3L));
-        when(fileUploadService.saveDiaryStickerImage(any(), any()))
+        when(stickerImageStorage.saveDiaryStickerImage(any(), any()))
                 .thenReturn("/uploads/diary-stickers/masking-tape/new.webp");
-        DiaryStickerAdminService service = new DiaryStickerAdminService(mapper, fileUploadService);
+        DiaryStickerAdminService service = new DiaryStickerAdminService(mapper, stickerImageStorage);
 
         service.update(9L, form());
 
@@ -108,6 +113,49 @@ class DiaryStickerAdminServiceTest {
         assertThat(history.getValue().getRepeatLeftUrl()).isEqualTo(current.getRepeatLeftUrl());
         assertThat(history.getValue().getRepeatCenterUrl()).isEqualTo(current.getRepeatCenterUrl());
         assertThat(history.getValue().getRepeatRightUrl()).isEqualTo(current.getRepeatRightUrl());
+    }
+
+    /** 새 이미지는 커밋되면 남고, 롤백되거나 결과를 모르면 지운다. 이전 이미지는 어느 쪽에서도 지우지 않는다. */
+    @ParameterizedTest
+    @ValueSource(ints = {TransactionSynchronization.STATUS_COMMITTED,
+            TransactionSynchronization.STATUS_ROLLED_BACK, TransactionSynchronization.STATUS_UNKNOWN})
+    void theNewImageIsKeptOnlyWhenTheTransactionCommits(int status) {
+        when(mapper.findStickerById(9L)).thenReturn(sticker(9L, DiaryStickerType.MASKING_TAPE));
+        when(mapper.findCategoryById(3L)).thenReturn(category(3L));
+        when(stickerImageStorage.saveDiaryStickerImage(any(), any()))
+                .thenReturn("/uploads/diary-stickers/masking-tape/new.webp");
+        DiaryStickerAdminService service = new DiaryStickerAdminService(mapper, stickerImageStorage);
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.update(9L, form());
+            verify(stickerImageStorage, never()).deleteDiaryStickerImage(any());
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(synchronization -> synchronization.afterCompletion(status));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+
+        if (status == TransactionSynchronization.STATUS_COMMITTED) {
+            verify(stickerImageStorage, never()).deleteDiaryStickerImage(any());
+        } else {
+            verify(stickerImageStorage).deleteDiaryStickerImage("/uploads/diary-stickers/masking-tape/new.webp");
+        }
+        verify(stickerImageStorage, never()).deleteDiaryStickerImage("/uploads/diary-stickers/normal/old.png");
+    }
+
+    /** 트랜잭션 밖에서 DB 저장이 실패하면 그 자리에서 새 이미지를 지우고 원래 예외를 그대로 던진다. */
+    @Test
+    void aFailedInsertOutsideATransactionRemovesTheNewImage() {
+        IllegalStateException failure = new IllegalStateException("insert failed");
+        when(mapper.findCategoryById(3L)).thenReturn(category(3L));
+        when(stickerImageStorage.saveDiaryStickerImage(any(), any()))
+                .thenReturn("/uploads/diary-stickers/masking-tape/new.webp");
+        doThrow(failure).when(mapper).insertSticker(any());
+        DiaryStickerAdminService service = new DiaryStickerAdminService(mapper, stickerImageStorage);
+
+        assertThatThrownBy(() -> service.create(form())).isSameAs(failure);
+        verify(stickerImageStorage).deleteDiaryStickerImage("/uploads/diary-stickers/masking-tape/new.webp");
     }
 
     private DiaryStickerForm form() {

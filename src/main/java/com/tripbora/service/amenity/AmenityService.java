@@ -9,7 +9,7 @@ import com.tripbora.model.AmenityTranslation;
 import com.tripbora.model.DestinationType;
 import com.tripbora.repository.amenity.AmenityMapper;
 import com.tripbora.service.category.LocalizedReferenceNameResolver;
-import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.file.AmenityIconStorage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AmenityService {
     private final AmenityMapper amenityMapper;
-    private final FileUploadService fileUploadService;
+    private final AmenityIconStorage amenityIconStorage;
     /** 편의시설 이름도 지역·카테고리와 같은 언어 대체 규칙을 쓴다. */
     private final LocalizedReferenceNameResolver amenityNameResolver;
 
@@ -254,7 +254,7 @@ public class AmenityService {
             throw new AmenityValidationException("icon", "아이콘 이미지를 선택해 주세요.");
         }
         // 파일은 아직 저장하지 않고 검증만 한다. DB 를 건드리기 전에 잘못된 업로드를 걸러낸다.
-        fileUploadService.validateAmenityIcon(icon);
+        amenityIconStorage.validateAmenityIcon(icon);
 
         if (amenityMapper.countByCode(code) > 0) {
             throw new AmenityValidationException("code", "이미 등록된 편의시설 코드입니다.");
@@ -277,7 +277,7 @@ public class AmenityService {
         }
 
         // 업로드한 포맷 그대로 저장되므로 확장자는 파일마다 다르다. 실제 경로를 그대로 기록한다.
-        String iconUrl = fileUploadService.saveAmenityIcon(code, icon);
+        String iconUrl = amenityIconStorage.saveAmenityIcon(code, icon);
         registerIconRollbackCleanup(code);
         amenityMapper.updateAmenityIconUrl(amenityId, iconUrl);
         return amenityId;
@@ -405,7 +405,7 @@ public class AmenityService {
         boolean replacingIcon = icon != null && !icon.isEmpty();
         if (replacingIcon) {
             // DB 를 건드리기 전에 잘못된 업로드를 먼저 걸러낸다.
-            fileUploadService.validateAmenityIcon(icon);
+            amenityIconStorage.validateAmenityIcon(icon);
         }
 
         // 언어마다 따로 넣고/고치고/지운다. 간체와 번체도 서로 영향을 주지 않는다.
@@ -422,8 +422,8 @@ public class AmenityService {
         }
 
         if (replacingIcon) {
-            FileUploadService.AmenityIconReplacement replacement =
-                    fileUploadService.replaceAmenityIcon(code, icon);
+            AmenityIconStorage.AmenityIconReplacement replacement =
+                    amenityIconStorage.replaceAmenityIcon(code, icon);
             registerIconReplacementCleanup(replacement);
             amenityMapper.updateAmenityIconUrl(amenityId, replacement.iconUrl());
         }
@@ -463,7 +463,7 @@ public class AmenityService {
      * 기존 운영 아이콘은 커밋이 확정되기 전까지 삭제하지 않는다.
      */
     private void registerIconReplacementCleanup(
-            FileUploadService.AmenityIconReplacement replacement) {
+            AmenityIconStorage.AmenityIconReplacement replacement) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             return;
         }
@@ -472,9 +472,9 @@ public class AmenityService {
             public void afterCompletion(int status) {
                 try {
                     if (status == TransactionSynchronization.STATUS_COMMITTED) {
-                        fileUploadService.commitAmenityIconReplacement(replacement);
+                        amenityIconStorage.commitAmenityIconReplacement(replacement);
                     } else {
-                        fileUploadService.rollbackAmenityIconReplacement(replacement);
+                        amenityIconStorage.rollbackAmenityIconReplacement(replacement);
                     }
                 } catch (RuntimeException cleanupFailure) {
                     log.warn("편의시설 아이콘 교체 뒷정리에 실패했습니다. (원인: {})",
@@ -510,7 +510,7 @@ public class AmenityService {
                     return;
                 }
                 try {
-                    fileUploadService.deleteAmenityIcon(code);
+                    amenityIconStorage.deleteAmenityIcon(code);
                 } catch (RuntimeException cleanupFailure) {
                     log.warn("롤백된 신규 편의시설 아이콘 파일을 정리하지 못했습니다. (원인: {})",
                             cleanupFailure.getClass().getSimpleName());

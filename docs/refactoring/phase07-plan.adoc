@@ -77,7 +77,7 @@ link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase06-plan.adoc#phase06-z1-6-fol
 | 이미지 형식 판별 통합, `FileUploadService`에서 아이콘과 스티커 분리
 | 업로드·경로 방어 테스트
 | 중간
-| 승인 대기
+| link:#phase07-5[완료]
 
 | 07-6
 | 트랜잭션 뒤 파일 정리 코드의 공통화
@@ -126,8 +126,9 @@ link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase06-plan.adoc#phase06-z1-6-fol
 
 === 07-5 이미지 형식과 파일 서비스
 
-* 형식 판별만 `StoredImageFormat`으로 모은다. 허용 형식과 예외 문구는 호출자마다 다르므로 유지한다. `FileUploadService`(1,753줄)의 기존 공개 메서드는 남긴다.
-* *함께 검토할 것.* `DestinationCardThumbnailServiceTest`의 간헐 실패를 이 단계에서 살핀다. 원인과 재현 결과는 link:#phase07-1-thumbnail-flake[07-1 후속 검토 항목]에 있다.
+* 형식 판별만 `StoredImageFormat`으로 모은다. 허용 형식과 예외 문구는 호출자마다 다르므로 유지한다.
+* 계획할 때는 `FileUploadService`(1,753줄)의 공개 메서드를 모두 남기기로 했다. 사전 분석 뒤 사용자가 스티커와 아이콘의 8개를 새 클래스로 옮기는 것을 승인했다. 나머지 공개 메서드는 그대로다.
+* `DestinationCardThumbnailServiceTest`의 간헐 실패를 함께 고친다. 원인은 link:#phase07-1-thumbnail-flake[07-1 후속 검토 항목]에 있다.
 
 === 07-6 트랜잭션 뒤 파일 정리
 
@@ -286,7 +287,7 @@ link:TripBora_2.0_ROADMAP.md[ROADMAP] · link:phase06-plan.adoc#phase06-z1-6-fol
 
 === 후속 검토 항목
 
-* [[phase07-1-thumbnail-flake]]*썸네일 테스트의 간헐 실패.* `DestinationCardThumbnailServiceTest.aRequestDoesNotWaitForTheWholePrewarmQueue`는 미리 만들기 작업이 끝나기 전에 테스트가 임시 폴더를 지우면 `Failed to delete temp directory`로 실패한다. 단언은 통과한다. 같은 실패를 수정 전 코드에서 210회 중 2회, 수정 후 코드에서 38회 중 1회 재현해 이번 변경 전부터 있던 문제로 확인했다. 승인 범위 밖이라 고치지 않았다. 07-5에서 검토한다.
+* [[phase07-1-thumbnail-flake]]*썸네일 테스트의 간헐 실패.* `DestinationCardThumbnailServiceTest.aRequestDoesNotWaitForTheWholePrewarmQueue`는 미리 만들기 작업이 끝나기 전에 테스트가 임시 폴더를 지우면 `Failed to delete temp directory`로 실패한다. 단언은 통과한다. 같은 실패를 수정 전 코드에서 210회 중 2회, 수정 후 코드에서 38회 중 1회 재현해 이번 변경 전부터 있던 문제로 확인했다. 승인 범위 밖이라 고치지 않았고, link:#phase07-5-thumbnail[07-5에서 해소했다].
 
 [[phase07-1-blocked-email]]
 === Phase 09 우선 검증: 영구제한 회원의 재가입 차단
@@ -507,3 +508,67 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File dev/refactor/x1/ru
 . *REST의 유형 변경.* `PUT /admin/api/v1/destinations/{id}`가 유형 변경을 막지 않는다. 바꾸면 이전 유형의 상세정보와 편의시설이 남고, 새 유형의 상세정보 행이 없어 1번 문제로 이어진다. HTML 수정 화면에서는 유형을 바꿀 수 없다. 관광지를 쇼핑으로 바꾸는 경우로 재현했다(`known-type-change`).
 . *번역 목록의 `null` 항목.* 등록은 건너뛰지만, 수정은 기존 번역이 있으면 `NullPointerException`으로 전체를 되돌린다. Mapper 대역 테스트에서도 현재 결과를 고정했다(`known-null-translation`).
 . *같은 번역 언어의 동시 추가.* 두 요청이 같은 여행지에 아직 없는 번역 언어를 함께 추가하면 뒤 요청이 유일 키 오류(1062)로 전체 되돌아간다. 뒤 요청은 잠금을 기다리기 전에 읽기 시점이 정해져, 앞 요청이 추가한 줄을 보지 못하고 다시 넣는다. 앞 요청의 결과는 남고 데이터는 어긋나지 않지만, 뒤 관리자의 수정은 저장되지 않는다. 관광지로 재현했다(`known-stale-update`).
+
+[[phase07-5]]
+== 10. 07-5 이미지 형식과 파일 서비스
+
+* *상태.* *완료.* 2026-12-30 구현과 자동 검증을 마쳤다. Mapper, SQL, DB, 화면, 보안 설정은 바꾸지 않았다.
+* *저장 책임 분리.* `FileUploadService`의 스티커 메서드 2개는 `DiaryStickerImageStorage`로, 편의시설 아이콘 메서드 6개는 `AmenityIconStorage`로 옮겼다. 부르는 곳이 `DiaryStickerAdminService`와 `AmenityService`뿐이라 위임 메서드는 남기지 않았다.
+* *형식 판별.* 조건이 같던 5곳(일반 이미지, 여행정보 썸네일, 프로필, 스티커, 아이콘)이 `StoredImageFormat`을 함께 쓴다. 여기서는 앞머리만 비교한다. 읽는 방식, 허용 형식, 예외 종류와 문구는 각 업로드에 남겼다.
+* *공통 도우미.* 일반 이미지와 스티커가 함께 쓰던 WebP 구조 검사는 `WebpStructure`로, 경로 이탈 검사와 조용한 삭제는 `UploadPaths`로 옮겼다. 둘 다 패키지 안에서만 쓰며 Spring Bean이 아니다.
+* *합치지 않은 판별.* 여행지 카드 썸네일, 관광공사 사진 내려받기 2곳, 리뷰 사진 분석, 일기 사진 액자, 이미지 축소는 조건이나 목적이 달라 그대로 뒀다. 여행지와 체험 사진의 검사도 그대로다.
+* *크기.* `FileUploadService`는 1,746줄에서 972줄이 됐다. 새 클래스는 `AmenityIconStorage` 491줄, `DiaryStickerImageStorage` 171줄, `WebpStructure` 124줄, `UploadPaths` 31줄이다.
+
+=== 검증 결과
+
+수정 전 기준은 `d43458a6`이다. 수정 전후를 다른 폴더에서 컴파일해 비교했다.
+
+[cols="2,4,3",options="header"]
+|===
+| 작업 | 확인 | 결과
+
+| 기존 동작 고정
+| GIF와 잘린 파일의 거절, 읽기 실패, 저장 실패 뒤 정리, 스티커의 커밋·롤백·결과 불명
+| 수정 전 코드에서 63건 통과. 수정 후에도 아래 관련 테스트에 들어 있어 통과
+
+| 전후 비교
+| 정상·손상·위장 파일과 파일명, MIME, 용량 경계의 조합. 아이콘의 등록·교체·확정·취소·삭제. 읽는 도중 끊김. URL, 예외와 문구, 파일을 연 횟수, 남은 파일의 이름과 내용을 비교
+| 34,788건이 바이트 단위로 같음
+
+| Spring 연결
+| 새 클래스 2개의 컴포넌트 스캔과 두 서비스로의 주입. 앱은 띄우지 않음
+| 통과
+
+| 검증 도구 호환
+| `dev/refactor`의 Phase 06·07 러너 17개를 수정 전후 클래스로 컴파일. 실행은 하지 않음
+| 전후 모두 통과
+
+| 관련 Java 테스트
+| `service` 전체, 관리자·댓글·일기·추천·여행정보·회원 Controller, `api`, `operations`, `architecture`, 체험 일기 계약
+| 6,694건, 실패 0건, 건너뜀 5건
+|===
+
+* *비교에서 찾아 고친 차이.* 처음에는 다섯 곳의 읽는 방식까지 하나로 합쳤다. 그러자 앞머리를 읽는 도중 연결이 끊긴 12건에서 예외 문구가 달라졌고, 썸네일과 스티커는 예외 종류도 달라졌다. 읽기를 각 업로드로 되돌리고 전체를 다시 비교해 모두 같음을 확인했다.
+* *기존 테스트.* 스티커와 아이콘 테스트 두 파일은 새 클래스 이름으로 옮겼다. 클래스 이름과 생성자만 바뀌었고 단언은 그대로다. 호출자 테스트는 대역의 타입만 바꿨다.
+* *모듈 경계.* 예외 19건 그대로이며 새 위반은 없다.
+* *건너뜀.* link:phase06-java-failures.tsv[원장]에 있는 심볼릭 링크 테스트다.
+* *전후 비교의 한계.* 파일 이름의 UUID는 가리고 비교했다. 디스크가 가득 찬 경우처럼 실제 쓰기가 실패하는 상황은 만들지 않았다.
+* *검증하지 않은 범위.* 실제 HTTP 업로드, 브라우저, JavaScript, 전체 Java 회귀는 확인하지 않았다. 앱 전체 구성을 띄우는 테스트 4개는 07-3과 같은 이유로 뺐다.
+* *근거.* 스크립트와 로그는 `build/phase07-5`에 있다(Git 제외). Java 실행 도구 4개는 DB, Flyway, 스케줄, 외부 HTTP, 저장 폴더의 격리를 먼저 확인한다. 저장 폴더를 일부러 어긋나게 하자 4개 모두, 스케줄을 어긋나게 하자 확인한 1개가 시작 전에 멈췄다. Gradle 관련 테스트는 같은 차단 설정으로 실행했다.
+
+[[phase07-5-thumbnail]]
+=== 썸네일 테스트의 간헐 실패 해소
+
+테스트가 끝날 때 만든 서비스를 모두 닫고, 작업자가 끝난 것을 확인한 뒤 임시 폴더를 지우게 했다. 테스트 코드만 고쳤다. 같은 조건에서 수정 전은 38회 중 5회 실패했고, 수정 후는 38회 중 0회 실패했다. 남은 작업자는 34회에서 0회가 됐다.
+
+=== 07-6으로 남긴 것
+
+스티커와 아이콘의 커밋·롤백 뒤 파일 정리는 `DiaryStickerAdminService`와 `AmenityService`에 그대로 있다. 스티커는 커밋을 확인하지 못하면 새 파일을 지운다.
+
+[[phase07-5-existing-issues]]
+=== Phase 09 후속 과제: 기존 문제 2건
+
+07-5 이전부터 있던 문제이며 고치지 않았다. *코드로만 확인했고 재현하지 않았다.*
+
+. *손상된 이미지의 오류 응답.* 이미지를 해독하다 `IOException`이 아닌 런타임 예외가 나면 일반 이미지는 입력 오류로 처리한다. 여행지·체험 사진과 아이콘·스티커는 예외를 그대로 내보내 서버 오류가 될 수 있다.
+. *픽셀 수 제한 없음.* 스티커(5MB)와 아이콘(512KB)은 파일 용량만 제한한다. 용량이 작아도 가로·세로가 매우 큰 이미지는 해독할 때 메모리를 많이 쓸 수 있다. 두 업로드 모두 관리자 전용이다.

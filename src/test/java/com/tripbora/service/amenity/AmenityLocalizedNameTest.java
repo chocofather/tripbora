@@ -6,7 +6,7 @@ import com.tripbora.model.AmenityTranslation;
 import com.tripbora.model.DestinationType;
 import com.tripbora.repository.amenity.AmenityMapper;
 import com.tripbora.service.category.LocalizedReferenceNameResolver;
-import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.file.AmenityIconStorage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,13 +34,13 @@ import static org.mockito.Mockito.when;
 class AmenityLocalizedNameTest {
 
     @Mock private AmenityMapper amenityMapper;
-    @Mock private FileUploadService fileUploadService;
+    @Mock private AmenityIconStorage amenityIconStorage;
 
     private AmenityService amenityService;
 
     @BeforeEach
     void setUp() {
-        amenityService = new AmenityService(amenityMapper, fileUploadService,
+        amenityService = new AmenityService(amenityMapper, amenityIconStorage,
                 new LocalizedReferenceNameResolver());
     }
 

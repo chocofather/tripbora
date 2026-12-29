@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 편의시설 아이콘은 상세 페이지가 code 로 경로를 만들기 때문에
  * 파일명이 code 로 고정되고, 기존 아이콘을 덮어쓰지 않는다.
  */
-class FileUploadServiceAmenityIconTest {
+class AmenityIconStorageTest {
 
     @TempDir
     Path uploadRoot;
@@ -268,7 +268,7 @@ class FileUploadServiceAmenityIconTest {
         Path oldIcon = uploadRoot.resolve("icons/amenities/slippers.png");
         byte[] newContent = svgBytes("<path d=\"M2 2 L20 20\"/>");
 
-        FileUploadService.AmenityIconReplacement replacement =
+        AmenityIconStorage.AmenityIconReplacement replacement =
                 service().replaceAmenityIcon("SLIPPERS", svgFile(newContent));
 
         assertThat(replacement.iconUrl()).isEqualTo("/uploads/icons/amenities/slippers.svg");
@@ -289,7 +289,7 @@ class FileUploadServiceAmenityIconTest {
         byte[] original = Files.readAllBytes(icon);
         byte[] replacementBytes = imageBytes("png", 16);
 
-        FileUploadService.AmenityIconReplacement replacement = service().replaceAmenityIcon(
+        AmenityIconStorage.AmenityIconReplacement replacement = service().replaceAmenityIcon(
                 "SLIPPERS", file("new.png", "image/png", replacementBytes));
 
         assertThat(replacement.iconUrl()).isEqualTo("/uploads/icons/amenities/slippers.png");
@@ -308,7 +308,7 @@ class FileUploadServiceAmenityIconTest {
         Path oldIcon = uploadRoot.resolve("icons/amenities/slippers.png");
         byte[] original = Files.readAllBytes(oldIcon);
 
-        FileUploadService.AmenityIconReplacement replacement =
+        AmenityIconStorage.AmenityIconReplacement replacement =
                 service().replaceAmenityIcon("SLIPPERS", svgFile(svgBytes("<path d=\"M0 0\"/>")));
         service().rollbackAmenityIconReplacement(replacement);
 
@@ -338,7 +338,7 @@ class FileUploadServiceAmenityIconTest {
 
     @Test
     void replaceWorksWhenNoIconExistsYet() throws Exception {
-        FileUploadService.AmenityIconReplacement replacement =
+        AmenityIconStorage.AmenityIconReplacement replacement =
                 service().replaceAmenityIcon("SLIPPERS", pngFile("icon.png"));
 
         assertThat(replacement.iconUrl()).isEqualTo("/uploads/icons/amenities/slippers.png");
@@ -354,8 +354,54 @@ class FileUploadServiceAmenityIconTest {
         assertThat(uploadRoot.resolve("icons/amenities")).doesNotExist();
     }
 
-    private FileUploadService service() {
-        return new FileUploadService(uploadRoot.toString());
+    /** 이름과 MIME 을 받는 형식으로 꾸민 GIF·WebP 와 읽지 못한 업로드는 모두 같은 문구로 거절한다. */
+    @Test
+    void refusesDisguisedGifWebpAndUnreadableUploadsWithTheSameMessage() throws Exception {
+        byte[] webp = java.util.Base64.getDecoder().decode(
+                "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89");
+        for (MultipartFile upload : List.of(
+                file("icon.png", "image/png", imageBytes("gif")), file("icon.jpg", "image/jpeg", imageBytes("gif")),
+                file("icon.png", "image/png", webp), file("icon.jpg", "image/jpeg", webp),
+                file("icon.jpg", "image/jpeg", new byte[]{(byte) 0xff, (byte) 0xd8}),
+                file("icon.png", "image/png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a}),
+                new InterruptedUpload("icon.png", "image/png", imageBytes("png"), 1, 0))) {
+            assertThatThrownBy(() -> service().saveAmenityIcon("PARKING", upload))
+                    .isExactlyInstanceOf(UnsupportedImageFormatException.class)
+                    .hasMessage("PNG, JPG 또는 SVG 이미지 파일만 업로드할 수 있습니다.");
+        }
+        assertThat(storedFiles()).isEmpty();
+    }
+
+    /** 신규 저장이 중간에 끊기면 쓰다 만 파일을 남기지 않는다. */
+    @Test
+    void aBrokenSaveLeavesNoPartialFile() throws Exception {
+        InterruptedUpload upload = new InterruptedUpload("icon.png", "image/png", imageBytes("png"), 3, 20);
+
+        assertThatThrownBy(() -> service().saveAmenityIcon("PARKING", upload))
+                .isExactlyInstanceOf(IllegalStateException.class)
+                .hasMessage("편의시설 아이콘 파일 저장에 실패했습니다.");
+        assertThat(upload.reads()).isEqualTo(3);
+        assertThat(storedFiles()).isEmpty();
+    }
+
+    /** 교체가 중간에 끊겨도 기존 아이콘은 그대로이고 임시 파일도 남지 않는다. */
+    @Test
+    void aBrokenReplacementKeepsTheCurrentIcon() throws Exception {
+        service().saveAmenityIcon("SLIPPERS", pngFile("icon.png"));
+        Path icon = uploadRoot.resolve("icons/amenities/slippers.png");
+        byte[] original = Files.readAllBytes(icon);
+        InterruptedUpload upload = new InterruptedUpload("icon.png", "image/png", imageBytes("png", 16), 3, 20);
+
+        assertThatThrownBy(() -> service().replaceAmenityIcon("SLIPPERS", upload))
+                .isExactlyInstanceOf(IllegalStateException.class)
+                .hasMessage("편의시설 아이콘 파일 저장에 실패했습니다.");
+        assertThat(upload.reads()).isEqualTo(3);
+        assertThat(Files.readAllBytes(icon)).isEqualTo(original);
+        assertThat(storedFiles()).containsExactly(icon);
+    }
+
+    private AmenityIconStorage service() {
+        return new AmenityIconStorage(uploadRoot.toString());
     }
 
     private MultipartFile pngFile(String originalName) throws IOException {

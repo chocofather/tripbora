@@ -6,7 +6,7 @@ import com.tripbora.model.AmenityDestinationType;
 import com.tripbora.model.AmenityTranslation;
 import com.tripbora.model.DestinationType;
 import com.tripbora.repository.amenity.AmenityMapper;
-import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.file.AmenityIconStorage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -42,7 +42,7 @@ class AmenityUpdateServiceTest {
     @Mock
     private AmenityMapper amenityMapper;
     @Mock
-    private FileUploadService fileUploadService;
+    private AmenityIconStorage amenityIconStorage;
     @InjectMocks
     private AmenityService amenityService;
 
@@ -124,7 +124,7 @@ class AmenityUpdateServiceTest {
         // code 는 폼 값과 상관없이 절대 건드리지 않는다
         verify(amenityMapper, never()).insertAmenity(any());
         // 아이콘 미선택 -> 파일도 icon_url 도 그대로
-        verifyNoInteractions(fileUploadService);
+        verifyNoInteractions(amenityIconStorage);
         verify(amenityMapper, never()).updateAmenityIconUrl(anyInt(), anyString());
     }
 
@@ -133,14 +133,14 @@ class AmenityUpdateServiceTest {
         givenStoredAmenity("/uploads/icons/amenities/slippers.png");
         givenNoExistingTranslations();
         MultipartFile icon = svgIcon();
-        when(fileUploadService.replaceAmenityIcon(eq("SLIPPERS"), any()))
+        when(amenityIconStorage.replaceAmenityIcon(eq("SLIPPERS"), any()))
                 .thenReturn(replacement("/uploads/icons/amenities/slippers.svg", "svg"));
 
         amenityService.updateAmenity(form(icon, List.of(DestinationType.SHOP)));
 
         // DB 를 건드리기 전에 파일 검증부터 한다
-        verify(fileUploadService).validateAmenityIcon(icon);
-        verify(fileUploadService).replaceAmenityIcon("SLIPPERS", icon);
+        verify(amenityIconStorage).validateAmenityIcon(icon);
+        verify(amenityIconStorage).replaceAmenityIcon("SLIPPERS", icon);
         verify(amenityMapper).updateAmenityIconUrl(3, "/uploads/icons/amenities/slippers.svg");
     }
 
@@ -181,7 +181,7 @@ class AmenityUpdateServiceTest {
 
         verify(amenityMapper, never()).deleteAmenityDestinationTypesByAmenityId(anyInt());
         verify(amenityMapper, never()).updateAmenityTranslation(any());
-        verifyNoInteractions(fileUploadService);
+        verifyNoInteractions(amenityIconStorage);
     }
 
     @Test
@@ -199,7 +199,7 @@ class AmenityUpdateServiceTest {
     void keepsTheOldIconWhenSavingTheNewOneFails() {
         givenStoredAmenity("/uploads/icons/amenities/slippers.png");
         givenNoExistingTranslations();
-        when(fileUploadService.replaceAmenityIcon(anyString(), any()))
+        when(amenityIconStorage.replaceAmenityIcon(anyString(), any()))
                 .thenThrow(new IllegalStateException("편의시설 아이콘 파일 교체에 실패했습니다."));
 
         assertThatThrownBy(() -> amenityService.updateAmenity(
@@ -208,16 +208,16 @@ class AmenityUpdateServiceTest {
 
         // 예외가 그대로 올라가 트랜잭션이 롤백되고, 기존 아이콘은 손대지 않았다
         verify(amenityMapper, never()).updateAmenityIconUrl(anyInt(), anyString());
-        verify(fileUploadService, never()).commitAmenityIconReplacement(any());
+        verify(amenityIconStorage, never()).commitAmenityIconReplacement(any());
     }
 
     @Test
     void commitsTheReplacementOnlyAfterTheTransactionCommits() {
         givenStoredAmenity("/uploads/icons/amenities/slippers.png");
         givenNoExistingTranslations();
-        FileUploadService.AmenityIconReplacement replacement =
+        AmenityIconStorage.AmenityIconReplacement replacement =
                 replacement("/uploads/icons/amenities/slippers.svg", "svg");
-        when(fileUploadService.replaceAmenityIcon(anyString(), any())).thenReturn(replacement);
+        when(amenityIconStorage.replaceAmenityIcon(anyString(), any())).thenReturn(replacement);
 
         TransactionSynchronizationManager.initSynchronization();
         try {
@@ -227,11 +227,11 @@ class AmenityUpdateServiceTest {
             assertThat(registered).hasSize(1);
 
             registered.get(0).afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
-            verify(fileUploadService).commitAmenityIconReplacement(replacement);
-            verify(fileUploadService, never()).rollbackAmenityIconReplacement(any());
+            verify(amenityIconStorage).commitAmenityIconReplacement(replacement);
+            verify(amenityIconStorage, never()).rollbackAmenityIconReplacement(any());
 
             registered.get(0).afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
-            verify(fileUploadService).rollbackAmenityIconReplacement(replacement);
+            verify(amenityIconStorage).rollbackAmenityIconReplacement(replacement);
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -249,8 +249,8 @@ class AmenityUpdateServiceTest {
         when(amenityMapper.findTranslation(anyInt(), anyString())).thenReturn(null);
     }
 
-    private FileUploadService.AmenityIconReplacement replacement(String iconUrl, String extension) {
-        return new FileUploadService.AmenityIconReplacement(
+    private AmenityIconStorage.AmenityIconReplacement replacement(String iconUrl, String extension) {
+        return new AmenityIconStorage.AmenityIconReplacement(
                 iconUrl, "SLIPPERS", extension, Path.of("slippers." + extension), null);
     }
 

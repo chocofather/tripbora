@@ -3,8 +3,10 @@ package com.tripbora.service.file;
 import com.tripbora.service.destination.DestinationImageService;
 import com.tripbora.service.destination.DestinationThumbnailLicenseService;
 import com.tripbora.service.file.DestinationCardThumbnailService.CardImage;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.imageio.ImageIO;
 import java.awt.Color;
@@ -16,10 +18,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -40,6 +45,7 @@ class DestinationCardThumbnailServiceTest {
     private final AtomicInteger licenseLookups = new AtomicInteger();
     private volatile boolean licenseLookupFails;
     private final DestinationImageService licenses = licenses();
+    private final List<DestinationCardThumbnailService> services = new ArrayList<>();
 
     /** 공공누리 제3유형(변경금지)은 요청이 와도 줄이거나 잘라 만든 파일을 두지 않고 원본을 보낸다. */
     @Test
@@ -352,7 +358,24 @@ class DestinationCardThumbnailServiceTest {
     }
 
     private DestinationCardThumbnailService service() {
-        return new DestinationCardThumbnailService(uploadRoot.toString(), new DestinationThumbnailLicenseService(licenses));
+        var service = new DestinationCardThumbnailService(uploadRoot.toString(), new DestinationThumbnailLicenseService(licenses));
+        services.add(service);
+        return service;
+    }
+
+    /**
+     * 뒤에서 만들던 작업이 남으면 JUnit 이 임시 폴더를 지우는 동안에도 파일을 만들어 삭제가 실패한다.
+     * destroy() 는 멈추라고만 하고 기다리지 않으므로, 작업자가 실제로 끝난 것까지 확인한다.
+     */
+    @AfterEach
+    void stopWorkersBeforeTheUploadFolderIsDeleted() throws InterruptedException {
+        services.forEach(DestinationCardThumbnailService::destroy);
+        for (DestinationCardThumbnailService service : services) {
+            for (String workers : new String[]{"prewarmWorker", "requestWorkers"}) {
+                var executor = (ExecutorService) ReflectionTestUtils.getField(service, workers);
+                assertThat(executor.awaitTermination(20, TimeUnit.SECONDS)).as(workers).isTrue();
+            }
+        }
     }
 
     /** 공통 라이선스 판정 대신 쓰는 자리. {@link #noDerivativeUrls} 에 든 원본만 공공누리 제3유형으로 답한다. */

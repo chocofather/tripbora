@@ -5,7 +5,7 @@ import com.tripbora.model.Amenity;
 import com.tripbora.model.AmenityTranslation;
 import com.tripbora.model.DestinationType;
 import com.tripbora.repository.amenity.AmenityMapper;
-import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.file.AmenityIconStorage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -44,7 +44,7 @@ class AdminAmenityLanguageSlotTest {
     private static final String LEGACY_CHINESE_CODE = "zh";
 
     @Mock private AmenityMapper amenityMapper;
-    @Mock private FileUploadService fileUploadService;
+    @Mock private AmenityIconStorage amenityIconStorage;
     @InjectMocks private AmenityService amenityService;
 
     @Test
@@ -53,7 +53,7 @@ class AdminAmenityLanguageSlotTest {
             invocation.getArgument(0, Amenity.class).setId(21);
             return 1;
         }).when(amenityMapper).insertAmenity(any(Amenity.class));
-        when(fileUploadService.saveAmenityIcon(anyString(), any()))
+        when(amenityIconStorage.saveAmenityIcon(anyString(), any()))
                 .thenReturn("/uploads/icons/amenities/parking.png");
 
         amenityService.registerAmenity(fullForm(pngIcon()));

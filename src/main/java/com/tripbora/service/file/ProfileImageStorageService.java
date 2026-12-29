@@ -152,33 +152,24 @@ public class ProfileImageStorageService {
     }
 
     private ImageFormat detectFormat(MultipartFile file) {
-        byte[] header = new byte[12];
+        byte[] header = new byte[StoredImageFormat.HEADER_LENGTH];
         int length;
         try (InputStream input = file.getInputStream()) {
             length = input.read(header);
         } catch (IOException exception) {
             throw new IllegalArgumentException("프로필 이미지 파일을 확인할 수 없습니다.", exception);
         }
+        return switch (StoredImageFormat.detect(header, length).orElseThrow(this::notAnAllowedImage)) {
+            case JPEG -> ImageFormat.JPEG;
+            case PNG -> ImageFormat.PNG;
+            case WEBP -> ImageFormat.WEBP;
+            case GIF -> throw notAnAllowedImage();
+        };
+    }
 
-        if (length >= 3
-                && unsigned(header[0]) == 0xff
-                && unsigned(header[1]) == 0xd8
-                && unsigned(header[2]) == 0xff) {
-            return ImageFormat.JPEG;
-        }
-        if (length >= 8
-                && unsigned(header[0]) == 0x89
-                && header[1] == 'P' && header[2] == 'N' && header[3] == 'G'
-                && unsigned(header[4]) == 0x0d && unsigned(header[5]) == 0x0a
-                && unsigned(header[6]) == 0x1a && unsigned(header[7]) == 0x0a) {
-            return ImageFormat.PNG;
-        }
-        if (length >= 12
-                && header[0] == 'R' && header[1] == 'I' && header[2] == 'F' && header[3] == 'F'
-                && header[8] == 'W' && header[9] == 'E' && header[10] == 'B' && header[11] == 'P') {
-            return ImageFormat.WEBP;
-        }
-        throw new IllegalArgumentException("실제 JPG, PNG 또는 WEBP 이미지 파일만 업로드할 수 있습니다.");
+    /** 확장자는 맞지만 내용이 다른 파일. 확장자부터 틀린 {@link #unsupportedFormat()} 과 문구가 다르다. */
+    private IllegalArgumentException notAnAllowedImage() {
+        return new IllegalArgumentException("실제 JPG, PNG 또는 WEBP 이미지 파일만 업로드할 수 있습니다.");
     }
 
     private Path resolveProfileDirectory(boolean create) {
@@ -231,10 +222,6 @@ public class ProfileImageStorageService {
 
     private IllegalArgumentException unsupportedFormat() {
         return new IllegalArgumentException("프로필 이미지는 JPG, PNG, WEBP 형식만 사용할 수 있습니다.");
-    }
-
-    private int unsigned(byte value) {
-        return value & 0xff;
     }
 
     /**

@@ -5,7 +5,7 @@ import com.tripbora.model.Amenity;
 import com.tripbora.model.AmenityTranslation;
 import com.tripbora.model.DestinationType;
 import com.tripbora.repository.amenity.AmenityMapper;
-import com.tripbora.service.file.FileUploadService;
+import com.tripbora.service.file.AmenityIconStorage;
 import com.tripbora.service.file.UnsupportedImageFormatException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,7 +46,7 @@ class AmenityRegistrationServiceTest {
     @Mock
     private AmenityMapper amenityMapper;
     @Mock
-    private FileUploadService fileUploadService;
+    private AmenityIconStorage amenityIconStorage;
     @InjectMocks
     private AmenityService amenityService;
 
@@ -62,7 +62,7 @@ class AmenityRegistrationServiceTest {
         assertThat(amenityId).isEqualTo(7);
         verify(amenityMapper).countByCode("FREE_WIFI");
         // 아이콘은 DB 를 건드리기 전에 검증만 한다
-        verify(fileUploadService).validateAmenityIcon(icon);
+        verify(amenityIconStorage).validateAmenityIcon(icon);
 
         ArgumentCaptor<Amenity> amenity = ArgumentCaptor.forClass(Amenity.class);
         verify(amenityMapper).insertAmenity(amenity.capture());
@@ -79,7 +79,7 @@ class AmenityRegistrationServiceTest {
 
         verify(amenityMapper).insertAmenityDestinationType(7, "CAFE");
         verify(amenityMapper).insertAmenityDestinationType(7, "ACCOMMODATION");
-        verify(fileUploadService).saveAmenityIcon("FREE_WIFI", icon);
+        verify(amenityIconStorage).saveAmenityIcon("FREE_WIFI", icon);
         verify(amenityMapper).updateAmenityIconUrl(7, "/uploads/icons/amenities/free_wifi.png");
     }
 
@@ -105,7 +105,7 @@ class AmenityRegistrationServiceTest {
                 .isInstanceOf(IllegalStateException.class);
 
         // 파일은 이미 저장됐으므로 롤백 정리가 등록되어 있어야 한다
-        verify(fileUploadService).saveAmenityIcon(anyString(), any());
+        verify(amenityIconStorage).saveAmenityIcon(anyString(), any());
     }
 
     @Test
@@ -123,7 +123,7 @@ class AmenityRegistrationServiceTest {
 
         assertThat(insertedTranslations()).containsExactly(tuple(11, "ko", "무료 와이파이"));
         verify(amenityMapper).countByCode("FREE_WIFI");
-        verify(fileUploadService).saveAmenityIcon("FREE_WIFI", form.getIcon());
+        verify(amenityIconStorage).saveAmenityIcon("FREE_WIFI", form.getIcon());
     }
 
     @Test
@@ -163,7 +163,7 @@ class AmenityRegistrationServiceTest {
                 .extracting("field").isEqualTo("code");
 
         verify(amenityMapper, never()).insertAmenity(any());
-        verify(fileUploadService, never()).saveAmenityIcon(anyString(), any());
+        verify(amenityIconStorage, never()).saveAmenityIcon(anyString(), any());
     }
 
     @Test
@@ -230,7 +230,7 @@ class AmenityRegistrationServiceTest {
     @Test
     void propagatesIconValidationFailuresBeforeAnyInsert() throws Exception {
         doThrow(new UnsupportedImageFormatException("PNG 이미지 파일만 업로드할 수 있습니다."))
-                .when(fileUploadService).validateAmenityIcon(any());
+                .when(amenityIconStorage).validateAmenityIcon(any());
 
         assertThatThrownBy(() -> amenityService.registerAmenity(
                 form(pngIcon(), List.of(DestinationType.CAFE))))
@@ -243,7 +243,7 @@ class AmenityRegistrationServiceTest {
     void propagatesIconSaveFailuresSoTheTransactionCanRollBack() throws Exception {
         givenGeneratedId(5);
         doThrow(new IllegalStateException("같은 코드의 아이콘 파일이 이미 있습니다."))
-                .when(fileUploadService).saveAmenityIcon(anyString(), any());
+                .when(amenityIconStorage).saveAmenityIcon(anyString(), any());
 
         assertThatThrownBy(() -> amenityService.registerAmenity(
                 form(pngIcon(), List.of(DestinationType.CAFE))))
@@ -266,10 +266,10 @@ class AmenityRegistrationServiceTest {
             assertThat(registered).hasSize(1);
 
             registered.get(0).afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
-            verify(fileUploadService, never()).deleteAmenityIcon(anyString());
+            verify(amenityIconStorage, never()).deleteAmenityIcon(anyString());
 
             registered.get(0).afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
-            verify(fileUploadService).deleteAmenityIcon("FREE_WIFI");
+            verify(amenityIconStorage).deleteAmenityIcon("FREE_WIFI");
         } finally {
             TransactionSynchronizationManager.clearSynchronization();
         }
@@ -279,7 +279,7 @@ class AmenityRegistrationServiceTest {
     void cleanupFailureDoesNotEscapeTheRollback() throws Exception {
         givenGeneratedId(9);
         doThrow(new IllegalStateException("삭제 실패"))
-                .when(fileUploadService).deleteAmenityIcon(anyString());
+                .when(amenityIconStorage).deleteAmenityIcon(anyString());
         TransactionSynchronizationManager.initSynchronization();
         try {
             amenityService.registerAmenity(form(pngIcon(), List.of(DestinationType.CAFE)));
@@ -301,7 +301,7 @@ class AmenityRegistrationServiceTest {
     }
 
     private void givenIconSavedAs(String iconUrl) {
-        when(fileUploadService.saveAmenityIcon(anyString(), any())).thenReturn(iconUrl);
+        when(amenityIconStorage.saveAmenityIcon(anyString(), any())).thenReturn(iconUrl);
     }
 
     private AmenityForm form(MultipartFile icon, List<DestinationType> types) {

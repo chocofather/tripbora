@@ -56,14 +56,6 @@ public class KtoPhotoImportPersistenceService {
     }
 
     @Transactional
-    public void updateDestination(Long destinationId,
-                                  DestinationForm form,
-                                  List<PreparedKtoPhoto> preparedPhotos) {
-        destinationService.updateDestination(destinationId, form);
-        persistPhotos(destinationId, preparedPhotos);
-    }
-
-    @Transactional
     public void persistPhotos(Long destinationId, List<PreparedKtoPhoto> preparedPhotos) {
         if (preparedPhotos == null || preparedPhotos.isEmpty()) {
             return;

@@ -70,7 +70,8 @@ class DestinationServiceCategoryEditTest {
         when(destinationMapper.findTranslationsByDestinationId(9L))
                 .thenReturn(List.of(koreanTranslation(9L)));
         when(destinationMapper.findImagesByDestinationId(9L)).thenReturn(List.of());
-        when(amenityService.getAttractionAmenities(eq(9L), any())).thenReturn(List.of());
+        when(amenityService.getDestinationAmenities(eq(DestinationType.ATTRACTION), eq(9L), any()))
+                .thenReturn(List.of());
         when(destinationMapper.findCategoryIdsByDestinationId(9L)).thenReturn(List.of(10L, 20L));
         when(destinationMapper.findMainCategoryId(9L)).thenReturn(20L);
 

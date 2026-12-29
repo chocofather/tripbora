@@ -61,7 +61,8 @@ class DestinationRestaurantDetailLocalizationTest {
         when(destinationMapper.findDestinationDetail(21L)).thenReturn(destination);
         when(destinationMapper.findTranslationsByDestinationId(21L))
                 .thenReturn(List.of(translation("ko", "한식당"), translation("en", "Korean Table")));
-        when(amenityService.getRestaurantAmenities(eq(21L), any())).thenReturn(List.of());
+        when(amenityService.getDestinationAmenities(eq(DestinationType.RESTAURANTS), eq(21L), any()))
+                .thenReturn(List.of());
     }
 
     @Test

@@ -129,18 +129,6 @@ public class DestinationSaveOrchestrationService {
         }
     }
 
-    public void updateDestination(Long destinationId,
-                                  DestinationForm form,
-                                  List<KtoSelectedPhotoRequest> selectedPhotos) {
-        List<PreparedKtoPhoto> preparedPhotos = preparePhotos(safeSelections(selectedPhotos));
-        try {
-            ktoPersistenceService.updateDestination(destinationId, form, preparedPhotos);
-        } catch (RuntimeException exception) {
-            ktoPhotoImportService.cleanupPreparedPhotos(preparedPhotos);
-            throw exception;
-        }
-    }
-
     /**
      * 확정 중복은 항상, 중복 가능성은 관리자가 확인하지 않았을 때 저장하지 않는다.
      *

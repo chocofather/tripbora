@@ -67,7 +67,8 @@ class DestinationShopDetailLocalizationTest {
         when(destinationMapper.findDestinationDetail(51L)).thenReturn(destination);
         when(destinationMapper.findTranslationsByDestinationId(51L)).thenReturn(
                 List.of(translation("ko", "남대문시장"), translation("en", "Namdaemun Market")));
-        when(amenityService.getShopAmenities(eq(51L), any())).thenReturn(List.of());
+        when(amenityService.getDestinationAmenities(eq(DestinationType.SHOP), eq(51L), any()))
+                .thenReturn(List.of());
     }
 
     @Test

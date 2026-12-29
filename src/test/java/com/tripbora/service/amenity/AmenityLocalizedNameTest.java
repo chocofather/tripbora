@@ -3,6 +3,7 @@ package com.tripbora.service.amenity;
 import com.tripbora.config.i18n.SupportedLanguage;
 import com.tripbora.dto.AmenityDto;
 import com.tripbora.model.AmenityTranslation;
+import com.tripbora.model.DestinationType;
 import com.tripbora.repository.amenity.AmenityMapper;
 import com.tripbora.service.category.LocalizedReferenceNameResolver;
 import com.tripbora.service.file.FileUploadService;
@@ -56,7 +57,8 @@ class AmenityLocalizedNameTest {
         when(amenityMapper.findAttractionAmenityTranslationsByDestinationId(15L))
                 .thenReturn(fullyTranslatedParking());
 
-        List<AmenityDto> amenities = amenityService.getAttractionAmenities(15L, language);
+        List<AmenityDto> amenities = amenityService.getDestinationAmenities(
+                DestinationType.ATTRACTION, 15L, language);
 
         assertThat(amenities).hasSize(1);
         assertThat(amenities.get(0).getName()).isEqualTo(expectedName);
@@ -74,8 +76,8 @@ class AmenityLocalizedNameTest {
                 row(1, "PARKING", "/icon.png", 11, "zh-CN", "停车场")));
         when(amenityMapper.findAttractionAmenityTranslationsByDestinationId(15L)).thenReturn(rows);
 
-        List<AmenityDto> traditional = amenityService.getAttractionAmenities(
-                15L, SupportedLanguage.CHINESE_TRADITIONAL);
+        List<AmenityDto> traditional = amenityService.getDestinationAmenities(
+                DestinationType.ATTRACTION, 15L, SupportedLanguage.CHINESE_TRADITIONAL);
 
         // 번체 요청은 간체를 쓰지 않고 한국어로 내려간다.
         assertThat(traditional.get(0).getName()).isEqualTo("주차장");
@@ -88,8 +90,8 @@ class AmenityLocalizedNameTest {
                         row(1, "PARKING", "/icon.png", 10, "ko", "주차장"),
                         row(1, "PARKING", "/icon.png", 11, "en", "Parking")));
 
-        List<AmenityDto> amenities = amenityService.getAttractionAmenities(
-                15L, SupportedLanguage.JAPANESE);
+        List<AmenityDto> amenities = amenityService.getDestinationAmenities(
+                DestinationType.ATTRACTION, 15L, SupportedLanguage.JAPANESE);
 
         assertThat(amenities.get(0).getName()).isEqualTo("주차장");
     }
@@ -101,8 +103,8 @@ class AmenityLocalizedNameTest {
                         row(1, "PARKING", "/icon.png", 12, "zh-CN", "停车场"),
                         row(1, "PARKING", "/icon.png", 11, "en", "Parking")));
 
-        List<AmenityDto> amenities = amenityService.getAttractionAmenities(
-                15L, SupportedLanguage.JAPANESE);
+        List<AmenityDto> amenities = amenityService.getDestinationAmenities(
+                DestinationType.ATTRACTION, 15L, SupportedLanguage.JAPANESE);
 
         // 언어 코드 순서로 결정한다. (en < zh-CN)
         assertThat(amenities.get(0).getName()).isEqualTo("Parking");
@@ -113,8 +115,8 @@ class AmenityLocalizedNameTest {
         when(amenityMapper.findAttractionAmenityTranslationsByDestinationId(15L))
                 .thenReturn(List.of(row(7, "WIFI", "/wifi.png", null, null, null)));
 
-        List<AmenityDto> amenities = amenityService.getAttractionAmenities(
-                15L, SupportedLanguage.ENGLISH);
+        List<AmenityDto> amenities = amenityService.getDestinationAmenities(
+                DestinationType.ATTRACTION, 15L, SupportedLanguage.ENGLISH);
 
         assertThat(amenities).hasSize(1);
         assertThat(amenities.get(0).getId()).isEqualTo(7);
@@ -133,8 +135,8 @@ class AmenityLocalizedNameTest {
         }
         when(amenityMapper.findAttractionAmenityTranslationsByDestinationId(15L)).thenReturn(rows);
 
-        List<AmenityDto> amenities = amenityService.getAttractionAmenities(
-                15L, SupportedLanguage.ENGLISH);
+        List<AmenityDto> amenities = amenityService.getDestinationAmenities(
+                DestinationType.ATTRACTION, 15L, SupportedLanguage.ENGLISH);
 
         assertThat(amenities).extracting(AmenityDto::getName)
                 .containsExactly("Amenity 1", "Amenity 2", "Amenity 3", "Amenity 4", "Amenity 5");
@@ -157,13 +159,17 @@ class AmenityLocalizedNameTest {
         when(amenityMapper.findShopAmenityTranslationsByDestinationId(15L))
                 .thenReturn(fullyTranslatedParking());
 
-        assertThat(amenityService.getAccommodationAmenities(15L, SupportedLanguage.ENGLISH))
+        assertThat(amenityService.getDestinationAmenities(
+                DestinationType.ACCOMMODATION, 15L, SupportedLanguage.ENGLISH))
                 .extracting(AmenityDto::getName).containsExactly("Parking");
-        assertThat(amenityService.getRestaurantAmenities(15L, SupportedLanguage.JAPANESE))
+        assertThat(amenityService.getDestinationAmenities(
+                DestinationType.RESTAURANTS, 15L, SupportedLanguage.JAPANESE))
                 .extracting(AmenityDto::getName).containsExactly("駐車場");
-        assertThat(amenityService.getActivityAmenities(15L, SupportedLanguage.CHINESE_SIMPLIFIED))
+        assertThat(amenityService.getDestinationAmenities(
+                DestinationType.ACTIVITY, 15L, SupportedLanguage.CHINESE_SIMPLIFIED))
                 .extracting(AmenityDto::getName).containsExactly("停车场");
-        assertThat(amenityService.getShopAmenities(15L, SupportedLanguage.CHINESE_TRADITIONAL))
+        assertThat(amenityService.getDestinationAmenities(
+                DestinationType.SHOP, 15L, SupportedLanguage.CHINESE_TRADITIONAL))
                 .extracting(AmenityDto::getName).containsExactly("停車場");
 
         verify(amenityMapper, times(1)).findAccommodationAmenityTranslationsByDestinationId(15L);
@@ -177,7 +183,7 @@ class AmenityLocalizedNameTest {
         when(amenityMapper.findAttractionAmenityTranslationsByDestinationId(15L))
                 .thenReturn(fullyTranslatedParking());
 
-        assertThat(amenityService.getAttractionAmenities(15L))
+        assertThat(amenityService.getDestinationAmenities(DestinationType.ATTRACTION, 15L, null))
                 .extracting(AmenityDto::getName).containsExactly("주차장");
     }
 

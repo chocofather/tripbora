@@ -1,0 +1,37 @@
+// Phase 07-4 격리 MySQL 검증의 번들을 만든다. 결과는 build/phase07-4-mysql 에만 쓰고 Phase 06 번들은 건드리지 않는다.
+gradle.beforeProject { project ->
+    if (project == project.rootProject) {
+        def stage = project.hasProperty('c4Baseline') ? 'baseline' : 'candidate'
+        project.layout.buildDirectory.set(project.layout.projectDirectory.dir("build/phase07-4-mysql/bundles/${stage}"))
+    }
+}
+
+gradle.projectsEvaluated {
+    def project = gradle.rootProject
+    def main = project.sourceSets.main
+    if (project.hasProperty('c4Baseline')) {
+        // 07-3을 마친 커밋 e05fabca의 소스.
+        main.java.setSrcDirs(['build/phase07-4-mysql/baseline-source/src/main/java'])
+        main.resources.setSrcDirs(['build/phase07-4-mysql/baseline-source/src/main/resources'])
+    }
+    // 두 번들이 같은 러너를 그대로 컴파일한다.
+    def compileRunner = project.tasks.register('compileC4Verification', JavaCompile) {
+        source 'dev/refactor/c4/C4Verification.java'
+        classpath = main.runtimeClasspath
+        destinationDirectory.set(project.layout.buildDirectory.dir('runner'))
+        options.encoding = 'UTF-8'
+        options.release.set(17)
+        dependsOn project.tasks.named('classes')
+    }
+    project.tasks.register('prepareC4Verification', Sync) {
+        dependsOn compileRunner
+        from(compileRunner.flatMap { it.destinationDirectory }) { into 'runner' }
+        from(main.output.classesDirs) { into 'app' }
+        from(main.resources) {
+            include 'mapper/*.xml'
+            into 'app'
+        }
+        from(project.configurations.runtimeClasspath) { into 'lib' }
+        into project.layout.buildDirectory.dir('bundle')
+    }
+}

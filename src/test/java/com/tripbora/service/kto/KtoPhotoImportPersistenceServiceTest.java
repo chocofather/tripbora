@@ -198,27 +198,19 @@ class KtoPhotoImportPersistenceServiceTest {
                 .isInstanceOf(KtoPhotoItemFailureException.class).hasCause(failure);
     }
 
+    /**
+     * 여행지 저장 서비스에는 트랜잭션 선언이 없으므로 등록 진입점이 여행지와 사진을 한 번에 묶는다.
+     * 기존 여행지에 추가하는 사진 여러 장은 {@code persistPhotos}가 묶는다.
+     */
     @Test
-    void updatePersistsKtoPhotosForTheServerPathDestinationId() {
-        DestinationForm form = new DestinationForm();
-
-        service.updateDestination(9L, form, List.of(prepared()));
-
-        InOrder order = inOrder(destinationService, destinationImageService);
-        order.verify(destinationService).updateDestination(9L, form);
-        order.verify(destinationImageService).saveImages(eq(9L), anyList());
-    }
-
-    /** 여행지 저장 서비스에는 트랜잭션 선언이 없으므로 이 진입점들이 여행지와 사진을 한 번에 묶는다. */
-    @Test
-    void createAndUpdatePersistenceBoundariesArePublicTransactionalMethods() throws Exception {
+    void createAndPhotoPersistenceBoundariesArePublicTransactionalMethods() throws Exception {
         for (Method boundary : List.of(
                 KtoPhotoImportPersistenceService.class.getMethod(
                         "registerDestination", DestinationForm.class, Long.class, List.class),
                 KtoPhotoImportPersistenceService.class.getMethod(
                         "registerDestination", DestinationForm.class, Long.class, String.class, List.class),
                 KtoPhotoImportPersistenceService.class.getMethod(
-                        "updateDestination", Long.class, DestinationForm.class, List.class))) {
+                        "persistPhotos", Long.class, List.class))) {
             Transactional transactional = boundary.getAnnotation(Transactional.class);
             assertThat(transactional).as(boundary.toString()).isNotNull();
             assertThat(transactional.propagation()).isEqualTo(Propagation.REQUIRED);

@@ -329,18 +329,6 @@ class DestinationSaveOrchestrationServiceTest {
         verify(ktoPhotoImportService).cleanupPreparedPhotos(prepared);
     }
 
-    @Test
-    void updateKeepsDirectUploadsOutOfTheFlowAndPersistsPreparedKtoPhotos() {
-        DestinationForm form = formWithDirectUpload(true);
-        List<KtoSelectedPhotoRequest> selected = List.of(selected(true));
-        List<PreparedKtoPhoto> prepared = List.of(prepared(true));
-        when(ktoPhotoImportService.preparePhotos(selected)).thenReturn(prepared);
-
-        service.updateDestination(9L, form, selected);
-
-        verify(ktoPersistenceService).updateDestination(9L, form, prepared);
-    }
-
     private DestinationForm formWithDirectUpload(boolean main) {
         DestinationForm form = new DestinationForm();
         form.setMain(main);

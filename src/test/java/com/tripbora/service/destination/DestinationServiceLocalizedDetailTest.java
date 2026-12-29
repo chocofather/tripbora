@@ -155,7 +155,8 @@ class DestinationServiceLocalizedDetailTest {
                 translation(1L, "ko", "경복궁", "한국어 요약", "한국어 설명")));
         when(destinationMapper.findImagesByDestinationId(15L)).thenReturn(List.of());
         when(destinationMapper.findCategoryIdsByDestinationId(15L)).thenReturn(List.of());
-        when(amenityService.getAttractionAmenities(eq(15L), any())).thenReturn(List.of());
+        when(amenityService.getDestinationAmenities(eq(DestinationType.ATTRACTION), eq(15L), any()))
+                .thenReturn(List.of());
         AttractionInfo localized = new AttractionInfo();
         localized.setDestinationId(15L);
         localized.setClosedDays("Tuesday");
@@ -175,7 +176,8 @@ class DestinationServiceLocalizedDetailTest {
                 translation(1L, "ko", "경복궁", "한국어 요약", "한국어 설명")));
         when(destinationMapper.findImagesByDestinationId(15L)).thenReturn(List.of());
         when(destinationMapper.findCategoryIdsByDestinationId(15L)).thenReturn(List.of());
-        when(amenityService.getAttractionAmenities(eq(15L), any())).thenReturn(List.of());
+        when(amenityService.getDestinationAmenities(eq(DestinationType.ATTRACTION), eq(15L), any()))
+                .thenReturn(List.of());
         AttractionInfo baseInfo = new AttractionInfo();
         baseInfo.setDestinationId(15L);
         when(attractionInfoService.findByDestinationId(15L)).thenReturn(baseInfo);
@@ -202,7 +204,8 @@ class DestinationServiceLocalizedDetailTest {
         second.setSourceUrl("https://example.com/second");
         when(destinationMapper.findImagesByDestinationId(15L)).thenReturn(List.of(first, second));
         when(destinationMapper.findCategoryIdsByDestinationId(15L)).thenReturn(List.of());
-        when(amenityService.getAttractionAmenities(eq(15L), any())).thenReturn(List.of());
+        when(amenityService.getDestinationAmenities(eq(DestinationType.ATTRACTION), eq(15L), any()))
+                .thenReturn(List.of());
 
         DestinationDetailDto detail = destinationService.getDestinationDetailWithInfo(
                 15L, SupportedLanguage.KOREAN);
@@ -221,7 +224,8 @@ class DestinationServiceLocalizedDetailTest {
     private Destination detail(SupportedLanguage language) {
         when(destinationMapper.findImagesByDestinationId(15L)).thenReturn(List.of());
         when(destinationMapper.findCategoryIdsByDestinationId(15L)).thenReturn(List.of());
-        when(amenityService.getAttractionAmenities(eq(15L), any())).thenReturn(List.of());
+        when(amenityService.getDestinationAmenities(eq(DestinationType.ATTRACTION), eq(15L), any()))
+                .thenReturn(List.of());
         DestinationDetailDto detail = destinationService.getDestinationDetailWithInfo(15L, language);
         assertThat(detail).isNotNull();
         return detail.getDestination();

@@ -67,7 +67,8 @@ class DestinationActivityDetailLocalizationTest {
         when(destinationMapper.findDestinationDetail(41L)).thenReturn(destination);
         when(destinationMapper.findTranslationsByDestinationId(41L)).thenReturn(
                 List.of(translation("ko", "래프팅 체험"), translation("en", "Rafting")));
-        when(amenityService.getActivityAmenities(eq(41L), any())).thenReturn(List.of());
+        when(amenityService.getDestinationAmenities(eq(DestinationType.ACTIVITY), eq(41L), any()))
+                .thenReturn(List.of());
     }
 
     @Test

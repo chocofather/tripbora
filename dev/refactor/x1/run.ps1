@@ -2,7 +2,7 @@
 param(
     [string]$BaselineBundle,
     [Alias('X1Bundle')][string]$CandidateBundle,
-    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1', 'X3', 'X4', 'P5', 'I1', 'I2', 'I3', 'I4', 'T1')][string]$Phase = 'X1'
+    [ValidateSet('X1', 'X2', 'P1', 'P2', 'D1', 'X3', 'X4', 'P5', 'I1', 'I2', 'I3', 'I4', 'T1', 'C4')][string]$Phase = 'X1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +10,8 @@ $Phase = $Phase.ToUpperInvariant()
 $phaseFolder = "build/phase06-$($Phase.ToLowerInvariant())"
 # P5 재검증은 2026-12-25 실행의 번들과 결과를 보존하기 위해 별도 폴더를 쓴다.
 if ($Phase -eq 'P5') { $phaseFolder = 'build/phase06-p5-z1' }
+# C4는 Phase 07-4 검증이다. Phase 06의 번들·결과와 섞이지 않게 따로 둔다.
+if ($Phase -eq 'C4') { $phaseFolder = 'build/phase07-4-mysql' }
 $runLabel = "tripbora.$($Phase.ToLowerInvariant()).run"
 $runnerClass = "${Phase}Verification"
 $passwordVariable = "${Phase}_TEST_PASSWORD"
@@ -73,6 +75,11 @@ if ($Phase -eq 'P1') {
     $database = 'tripbora_t1_fixture'
     $databaseUser = 'tripbora_t1_runner'
     $databaseHost = 't1-mysql'
+} elseif ($Phase -eq 'C4') {
+    $fixtureDirectory = Join-Path $PSScriptRoot '../c4'
+    $database = 'tripbora_c4_fixture'
+    $databaseUser = 'tripbora_c4_runner'
+    $databaseHost = 'c4-mysql'
 }
 $requiredMappers = @{
     P1 = 'UserMapper', 'UserPolicyConsentMapper', 'PolicyMapper'
@@ -91,6 +98,8 @@ $requiredMappers = @{
         'DestinationTranslationSourceMapper', 'CountryCategoryMapper', 'CategoryMapper', 'AmenityMapper'
     T1 = 'CourseMapper', 'CourseStructureMapper', 'TravelPlanMapper', 'TravelPlanItemMapper', 'TravelPlanAlternativeMapper',
         'TravelPlanInvitationMapper', 'TravelPlanFinalMapper', 'TravelPlanPollMapper'
+    C4 = 'DestinationMapper', 'DestinationTranslationSourceMapper', 'AmenityMapper', 'AttractionInfoMapper',
+        'AccommodationInfoMapper', 'RestaurantInfoMapper', 'ActivityInfoMapper', 'ShopInfoMapper'
 }
 $requiredMappers.X4 = $requiredMappers.X3
 $x1Fixture = (Resolve-Path -LiteralPath (Join-Path $fixtureDirectory 'fixture.sql.in')).Path

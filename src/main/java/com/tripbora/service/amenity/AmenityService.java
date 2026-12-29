@@ -25,6 +25,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -56,38 +59,37 @@ public class AmenityService {
     /** icon_url 이 비어 있는 기존 데이터의 대체 경로 (상세 페이지 fallback 과 같은 규칙) */
     private static final String LEGACY_ICON_URL_PREFIX = "/uploads/icons/amenities/";
 
-    // 관광지용 Amenity DTO 반환
-    public List<AmenityDto> getAttractionAmenities(Long destinationId) {
-        return getAttractionAmenities(destinationId, SupportedLanguage.KOREAN);
-    }
-    public List<AmenityDto> getAttractionAmenities(Long destinationId, SupportedLanguage language) {
-        return toLocalizedAmenities(
-                amenityMapper.findAttractionAmenityTranslationsByDestinationId(destinationId),
-                language);
+    /** 여행지 유형 하나의 연결 표를 다루는 SQL 묶음. */
+    private record DestinationLinks(Function<Long, List<AmenityTranslation>> find,
+                                    BiConsumer<Long, Integer> insert,
+                                    Consumer<Long> deleteAll) {
     }
 
-    public List<AmenityDto> getAccommodationAmenities(Long destinationId, SupportedLanguage language) {
-        return toLocalizedAmenities(
-                amenityMapper.findAccommodationAmenityTranslationsByDestinationId(destinationId),
-                language);
+    /** 유형마다 표와 열 이름이 달라 Mapper 메서드도 따로 있다. 카페는 식당의 표를 함께 쓴다. */
+    private DestinationLinks linksOf(DestinationType type) {
+        return switch (type) {
+            case ATTRACTION -> new DestinationLinks(
+                    amenityMapper::findAttractionAmenityTranslationsByDestinationId,
+                    amenityMapper::insertAttractionAmenity, amenityMapper::deleteAttractionAmenities);
+            case ACCOMMODATION -> new DestinationLinks(
+                    amenityMapper::findAccommodationAmenityTranslationsByDestinationId,
+                    amenityMapper::insertAccommodationAmenity, amenityMapper::deleteAccommodationAmenities);
+            case RESTAURANTS, CAFE -> new DestinationLinks(
+                    amenityMapper::findRestaurantAmenityTranslationsByDestinationId,
+                    amenityMapper::insertRestaurantAmenity, amenityMapper::deleteRestaurantAmenities);
+            case ACTIVITY -> new DestinationLinks(
+                    amenityMapper::findActivityAmenityTranslationsByDestinationId,
+                    amenityMapper::insertActivityAmenity, amenityMapper::deleteActivityAmenities);
+            case SHOP -> new DestinationLinks(
+                    amenityMapper::findShopAmenityTranslationsByDestinationId,
+                    amenityMapper::insertShopAmenity, amenityMapper::deleteShopAmenities);
+        };
     }
 
-    public List<AmenityDto> getRestaurantAmenities(Long destinationId, SupportedLanguage language) {
-        return toLocalizedAmenities(
-                amenityMapper.findRestaurantAmenityTranslationsByDestinationId(destinationId),
-                language);
-    }
-
-    public List<AmenityDto> getActivityAmenities(Long destinationId, SupportedLanguage language) {
-        return toLocalizedAmenities(
-                amenityMapper.findActivityAmenityTranslationsByDestinationId(destinationId),
-                language);
-    }
-
-    public List<AmenityDto> getShopAmenities(Long destinationId, SupportedLanguage language) {
-        return toLocalizedAmenities(
-                amenityMapper.findShopAmenityTranslationsByDestinationId(destinationId),
-                language);
+    /** 여행지에 연결된 편의시설. 언어를 정하지 않으면({@code null}) 한국어 이름을 쓴다. */
+    public List<AmenityDto> getDestinationAmenities(DestinationType type, Long destinationId,
+                                                    SupportedLanguage language) {
+        return toLocalizedAmenities(linksOf(type).find().apply(destinationId), language);
     }
 
     /**
@@ -200,95 +202,29 @@ public class AmenityService {
         return List.copyOf(merged.values());
     }
 
-    // --- 등록용(그대로 유지) ---
+    /** 새로 등록한 여행지에 편의시설을 연결한다. {@code null}과 빈 목록이면 아무것도 하지 않는다. */
     @Transactional
-    public void insertAttractionAmenities(Long attractionId, List<Integer> amenityIds) {
-        if (amenityIds != null) {
-            for (Integer amenityId : amenityIds) {
-                amenityMapper.insertAttractionAmenity(attractionId, amenityId);
-            }
-        }
-    }
-    @Transactional
-    public void insertAccommodationAmenities(Long accommodationId, List<Integer> amenityIds) {
-        if (amenityIds != null) {
-            for (Integer amenityId : amenityIds) {
-                amenityMapper.insertAccommodationAmenity(accommodationId, amenityId);
-            }
-        }
-    }
-    @Transactional
-    public void insertRestaurantAmenities(Long restaurantId, List<Integer> amenityIds) {
-        if (amenityIds != null) {
-            for (Integer amenityId : amenityIds) {
-                amenityMapper.insertRestaurantAmenity(restaurantId, amenityId);
-            }
-        }
-    }
-    @Transactional
-    public void insertActivityAmenities(Long activityId, List<Integer> amenityIds) {
-        if (amenityIds != null) {
-            for (Integer amenityId : amenityIds) {
-                amenityMapper.insertActivityAmenity(activityId, amenityId);
-            }
-        }
-    }
-    @Transactional
-    public void insertShopAmenities(Long shopId, List<Integer> amenityIds) {
-        if (amenityIds != null) {
-            for (Integer amenityId : amenityIds) {
-                amenityMapper.insertShopAmenity(shopId, amenityId);
-            }
-        }
+    public void insertDestinationAmenities(DestinationType type, Long destinationId, List<Integer> amenityIds) {
+        insertLinks(linksOf(type), destinationId, amenityIds);
     }
 
+    /**
+     * 여행지의 편의시설 연결을 모두 지우고 고른 것만 다시 넣는다.
+     *
+     * <p>등록과 달리 {@code null}과 빈 목록도 전부 해제한 것으로 보고 기존 연결을 지운다.
+     */
     @Transactional
-    public void updateAttractionAmenities(Long attractionId, List<Integer> amenityIds) {
-        amenityMapper.deleteAttractionAmenities(attractionId); // 모든 기존 연결 삭제
-        if (amenityIds != null) {
-            for (Integer amenityId : amenityIds) {
-                amenityMapper.insertAttractionAmenity(attractionId, amenityId);
-            }
-        }
+    public void replaceDestinationAmenities(DestinationType type, Long destinationId, List<Integer> amenityIds) {
+        DestinationLinks links = linksOf(type);
+        links.deleteAll().accept(destinationId);
+        insertLinks(links, destinationId, amenityIds);
     }
 
-    @Transactional
-    public void updateAccommodationAmenities(Long accommodationId, List<Integer> amenityIds) {
-        amenityMapper.deleteAccommodationAmenities(accommodationId);
-        if (amenityIds != null) {
-            for (Integer amenityId : amenityIds) {
-                amenityMapper.insertAccommodationAmenity(accommodationId, amenityId);
-            }
-        }
-    }
-
-    @Transactional
-    public void updateRestaurantAmenities(Long restaurantId, List<Integer> amenityIds) {
-        amenityMapper.deleteRestaurantAmenities(restaurantId);
-        if (amenityIds != null) {
-            for (Integer amenityId : amenityIds) {
-                amenityMapper.insertRestaurantAmenity(restaurantId, amenityId);
-            }
-        }
-    }
-
-    @Transactional
-    public void updateActivityAmenities(Long activityId, List<Integer> amenityIds) {
-        amenityMapper.deleteActivityAmenities(activityId);
-        if (amenityIds != null) {
-            for (Integer amenityId : amenityIds) {
-                amenityMapper.insertActivityAmenity(activityId, amenityId);
-            }
-        }
-    }
-
-    @Transactional
-    public void updateShopAmenities(Long shopId, List<Integer> amenityIds) {
-        amenityMapper.deleteShopAmenities(shopId);
-        if (amenityIds != null) {
-            for (Integer amenityId : amenityIds) {
-                amenityMapper.insertShopAmenity(shopId, amenityId);
-            }
+    /** 중복은 거르지 않는다. 같은 편의시설이 두 번 오면 기본 키가 막고 전체가 되돌아간다. */
+    private void insertLinks(DestinationLinks links, Long destinationId, List<Integer> amenityIds) {
+        if (amenityIds == null) return;
+        for (Integer amenityId : amenityIds) {
+            links.insert().accept(destinationId, amenityId);
         }
     }
 

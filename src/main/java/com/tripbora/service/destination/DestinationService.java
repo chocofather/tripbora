@@ -15,7 +15,6 @@ import com.tripbora.repository.destination.DestinationTranslationSourceMapper;
 import com.tripbora.repository.destination.DestinationViewDailyMapper;
 import com.tripbora.service.amenity.AmenityService;
 import com.tripbora.service.info.*;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,20 +25,12 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 @Service
-@RequiredArgsConstructor
 public class DestinationService {
 
     private final DestinationMapper destinationMapper;
     private final DestinationImageService destinationImageService;
-    private final AmenityService amenityService;
-
-
-    // 추가 정보
-    private final AccommodationInfoService accommodationInfoService;
-    private final AttractionInfoService attractionInfoService;
-    private final RestaurantInfoService restaurantInfoService;
-    private final ActivityInfoService activityInfoService;
-    private final ShopInfoService shopInfoService;
+    /** 유형별 상세정보와 편의시설 */
+    private final DestinationTypeDetails typeDetails;
 
     /** 여행지 번역 일괄 조회와 언어 대체 규칙은 코스 STOP 과 함께 쓰도록 떼어 두었다. */
     private final DestinationLocalizationService destinationLocalizationService;
@@ -54,6 +45,19 @@ public class DestinationService {
     public static final String KTO_TOUR_API_SOURCE_TYPE = "KTO_TOURAPI";
     public static final String WIKIDATA_SOURCE_TYPE = "WIKIDATA";
 
+    public DestinationService(DestinationMapper destinationMapper, DestinationImageService destinationImageService,
+                              AmenityService amenityService, AccommodationInfoService accommodationInfoService,
+                              AttractionInfoService attractionInfoService,
+                              RestaurantInfoService restaurantInfoService, ActivityInfoService activityInfoService,
+                              ShopInfoService shopInfoService,
+                              DestinationLocalizationService destinationLocalizationService) {
+        this.destinationMapper = destinationMapper;
+        this.destinationImageService = destinationImageService;
+        this.typeDetails = new DestinationTypeDetails(amenityService, attractionInfoService,
+                accommodationInfoService, restaurantInfoService, activityInfoService, shopInfoService);
+        this.destinationLocalizationService = destinationLocalizationService;
+    }
+
     public Long registerDestination(DestinationForm form, Long userId) {
         return registerDestination(form, userId, null);
     }
@@ -67,116 +71,70 @@ public class DestinationService {
                 externalContentId);
     }
 
+    /**
+     * 여행지와 상세정보, 번역, 카테고리, 편의시설, 올린 사진을 차례로 저장한다.
+     *
+     * <p>트랜잭션을 직접 열지 않는다. 출처와 외부 사진까지 함께 저장하는 바깥 서비스가 열어야 전체가 한 번에 되돌아간다.
+     */
     public Long registerDestination(DestinationForm form, Long userId, String sourceType,
                                     String externalContentId) {
         // 잘못된 대표값이면 어떤 DB 작업도 시작하지 않는다. KTO·Wikidata 처럼 값이 없으면 가장 작은 ID가 대표다.
         Long mainCategoryId = resolveMainCategoryId(form.getCategoryIds(), form.getMainCategoryId());
-        Destination destination = new Destination();
-        destination.setLatitude(form.getLatitude());
-        destination.setLongitude(form.getLongitude());
-        destination.setGooglePlaceId(form.getGooglePlaceId());
-        destination.setSeason(DestinationSeason.valueOf(form.getSeason()));
-        destination.setUserID(userId);
-        destination.setViews(0);
-        destination.setRegionId(form.getRegionId());
-
-        destination.setCreatedAt(new java.sql.Timestamp(System.currentTimeMillis()));
-
-        destination.setType(form.getType());
-        destination.setSourceType(sourceType);
-        destination.setExternalContentId(externalContentId);
-
+        Destination destination = newDestination(form, userId, sourceType, externalContentId);
         destinationMapper.insertDestination(destination);
         Long destinationId = destination.getId();
 
-        switch (form.getType()) {
-            case ATTRACTION:
-                if (form.getAttractionInfo() != null) {
-                    form.getAttractionInfo().setDestinationId(destinationId);
-                    attractionInfoService.save(form.getAttractionInfo());
-                    // 한국어 입력은 원본이자 ko 번역이 되고, 나머지 언어는 슬롯 값으로 저장된다.
-                    attractionInfoService.saveTranslations(destinationId,
-                            form.getAttractionInfo(), form.getAttractionInfoTranslations());
-                }
-                break;
-            case ACCOMMODATION:
-                if (form.getAccommodationInfo() != null) {
-                    form.getAccommodationInfo().setDestinationId(destinationId);
-                    accommodationInfoService.save(form.getAccommodationInfo());
-                    // 한국어 입력은 원본이자 ko 번역이 되고, 나머지 언어는 슬롯 값으로 저장된다.
-                    accommodationInfoService.saveTranslations(destinationId,
-                            form.getAccommodationInfo(), form.getAccommodationInfoTranslations());
-                }
-                break;
-            case RESTAURANTS:
-            case CAFE:
-                if (form.getRestaurantInfo() != null) {
-                    form.getRestaurantInfo().setDestinationId(destinationId);
-                    restaurantInfoService.save(form.getRestaurantInfo());
-                    // 한국어 입력은 원본이자 ko 번역이 되고, 나머지 언어는 슬롯 값으로 저장된다.
-                    restaurantInfoService.saveTranslations(destinationId,
-                            form.getRestaurantInfo(), form.getRestaurantInfoTranslations());
-                }
-                break;
-            case ACTIVITY:
-                if (form.getActivityInfo() != null) {
-                    form.getActivityInfo().setDestinationId(destinationId);
-                    activityInfoService.save(form.getActivityInfo());
-                    // 한국어 입력은 원본이자 ko 번역이 되고, 나머지 언어는 슬롯 값으로 저장된다.
-                    activityInfoService.saveTranslations(destinationId,
-                            form.getActivityInfo(), form.getActivityInfoTranslations());
-                }
-                break;
-            case SHOP:
-                if (form.getShopInfo() != null) {
-                    form.getShopInfo().setDestinationId(destinationId);
-                    shopInfoService.save(form.getShopInfo());
-                    // 한국어 입력은 원본이자 ko 번역이 되고, 나머지 언어는 슬롯 값으로 저장된다.
-                    shopInfoService.saveTranslations(destinationId,
-                            form.getShopInfo(), form.getShopInfoTranslations());
-                }
-                break;
+        // 상세정보 번역과 편의시설이 상세정보 행을 참조하므로 먼저 만든다.
+        typeDetails.insertInfo(destinationId, form);
+        for (DestinationTranslationForm slot : form.getTranslations()) {
+            if (keepsTranslation(slot)) insertTranslation(destinationId, slot);
         }
-
-
-        for (DestinationTranslationForm transForm : form.getTranslations()) {
-            // 한국어는 원본이라 늘 남기고, 나머지 언어는 값이 있을 때만 줄을 만든다.
-            if (!keepsTranslation(transForm)) {
-                continue;
-            }
-            DestinationTranslation trans = new DestinationTranslation();
-            trans.setDestinationId(destinationId);
-            trans.setLanguageCode(transForm.getLanguageCode());
-            trans.setName(transForm.getName());
-            trans.setDescription(transForm.getDescription());
-            trans.setShortDescription(transForm.getShortDescription());
-            destinationMapper.insertTranslation(trans);
-        }
-
         for (Long categoryId : form.getCategoryIds()) {
             destinationMapper.insertDestinationCategory(destinationId, categoryId);
         }
         saveMainCategory(destinationId, null, mainCategoryId);
-        // === 편의시설 체크박스 값 저장 ===
-        switch (form.getType()) {
-            case ATTRACTION:
-                amenityService.insertAttractionAmenities(destinationId, form.getAttractionAmenityIds());
-                break;
-            case ACCOMMODATION:
-                amenityService.insertAccommodationAmenities(destinationId, form.getAccommodationAmenityIds());
-                break;
-            case RESTAURANTS:
-            case CAFE:
-                amenityService.insertRestaurantAmenities(destinationId, form.getRestaurantAmenityIds());
-                break;
-            case ACTIVITY:
-                amenityService.insertActivityAmenities(destinationId, form.getActivityAmenityIds());
-                break;
-            case SHOP:
-                amenityService.insertShopAmenities(destinationId, form.getShopAmenityIds());
-                break;
-        }
+        typeDetails.insertAmenities(destinationId, form);
+        saveUploadedImages(destinationId, form);
+        return destinationId;
+    }
 
+    private static Destination newDestination(DestinationForm form, Long userId, String sourceType,
+                                              String externalContentId) {
+        Destination destination = new Destination();
+        applyBasicFields(destination, form);
+        destination.setUserID(userId);
+        destination.setViews(0);
+        destination.setCreatedAt(new java.sql.Timestamp(System.currentTimeMillis()));
+        destination.setSourceType(sourceType);
+        destination.setExternalContentId(externalContentId);
+        return destination;
+    }
+
+    /** 등록과 수정이 함께 다루는 값. 등록자, 조회수, 등록일, 출처는 등록할 때만 정한다. */
+    private static void applyBasicFields(Destination destination, DestinationForm form) {
+        destination.setLatitude(form.getLatitude());
+        destination.setLongitude(form.getLongitude());
+        destination.setGooglePlaceId(form.getGooglePlaceId());
+        destination.setSeason(DestinationSeason.valueOf(form.getSeason()));
+        destination.setRegionId(form.getRegionId());
+        destination.setType(form.getType());
+    }
+
+    private void insertTranslation(Long destinationId, DestinationTranslationForm slot) {
+        DestinationTranslation translation = new DestinationTranslation();
+        translation.setDestinationId(destinationId);
+        translation.setLanguageCode(slot.getLanguageCode());
+        applyTexts(translation, slot);
+        destinationMapper.insertTranslation(translation);
+    }
+
+    private static void applyTexts(DestinationTranslation translation, DestinationTranslationForm slot) {
+        translation.setName(slot.getName());
+        translation.setDescription(slot.getDescription());
+        translation.setShortDescription(slot.getShortDescription());
+    }
+
+    private void saveUploadedImages(Long destinationId, DestinationForm form) {
         destinationImageService.saveImages(
                 destinationId,
                 form.getImages(),
@@ -189,7 +147,6 @@ public class DestinationService {
                 form.getImageSourceUrls(),
                 form.getImageCommonSourceUrls(),
                 form.getImageWorkPageUrls());
-        return destinationId;
     }
 
     /** TourAPI contentId 로만 본 중복 여부. 여행지명은 보지 않는다. */
@@ -266,43 +223,7 @@ public class DestinationService {
         dto.setMainCategoryId(destinationMapper.findMainCategoryId(id));
 
         // 타입별 상세정보 및 amenity 리스트 셋팅
-        switch (destination.getType()) {
-            case ATTRACTION:
-                dto.setAttractionInfo(localizeSubtypeInfo
-                        ? attractionInfoService.findLocalizedByDestinationId(id, requestedLanguage)
-                        : attractionInfoService.findByDestinationId(id));
-                dto.setAttractionAmenities(
-                        amenityService.getAttractionAmenities(id, requestedLanguage));
-                break;
-            case ACCOMMODATION:
-                dto.setAccommodationInfo(localizeSubtypeInfo
-                        ? accommodationInfoService.findLocalizedByDestinationId(id, requestedLanguage)
-                        : accommodationInfoService.findByDestinationId(id));
-                dto.setAccommodationAmenities(
-                        amenityService.getAccommodationAmenities(id, requestedLanguage));
-                break;
-            case RESTAURANTS:
-            case CAFE:
-                dto.setRestaurantInfo(localizeSubtypeInfo
-                        ? restaurantInfoService.findLocalizedByDestinationId(id, requestedLanguage)
-                        : restaurantInfoService.findByDestinationId(id));
-                dto.setRestaurantAmenities(
-                        amenityService.getRestaurantAmenities(id, requestedLanguage));
-                break;
-            case ACTIVITY:
-                dto.setActivityInfo(localizeSubtypeInfo
-                        ? activityInfoService.findLocalizedByDestinationId(id, requestedLanguage)
-                        : activityInfoService.findByDestinationId(id));
-                dto.setActivityAmenities(
-                        amenityService.getActivityAmenities(id, requestedLanguage));
-                break;
-            case SHOP:
-                dto.setShopInfo(localizeSubtypeInfo
-                        ? shopInfoService.findLocalizedByDestinationId(id, requestedLanguage)
-                        : shopInfoService.findByDestinationId(id));
-                dto.setShopAmenities(amenityService.getShopAmenities(id, requestedLanguage));
-                break;
-        }
+        typeDetails.load(dto, destination.getType(), id, requestedLanguage, localizeSubtypeInfo);
         return dto;
     }
 
@@ -516,117 +437,69 @@ public class DestinationService {
         }
     }
 
+    /**
+     * 기본 정보, 상세정보, 번역과 출처, 카테고리, 편의시설을 차례로 고친다. 사진은 다루지 않는다.
+     *
+     * <p>{@code UPDATE destinations}가 여행지 행을 잠그므로, 같은 여행지를 동시에 고치면 뒤 요청은 거기서 기다린다.
+     * 하위 행을 읽거나 쓰는 일을 그 앞으로 옮기면 안 된다.
+     */
     @Transactional
     public void updateDestination(Long destinationId, DestinationForm form) {
-        // 1. 기본 정보 update
         // 이미 삭제된 여행지의 stale 수정 폼이면 어떤 DB 작업도 시작하지 않는다.
         Destination destination = destinationMapper.findById(destinationId);
         if (destination == null) {
             throw new DestinationNotFoundException();
         }
         Long mainCategoryId = resolveMainCategoryId(form.getCategoryIds(), form.getMainCategoryId());
-        destination.setLatitude(form.getLatitude());
-        destination.setLongitude(form.getLongitude());
-        destination.setGooglePlaceId(form.getGooglePlaceId());
-        destination.setSeason(DestinationSeason.valueOf(form.getSeason()));
-        destination.setRegionId(form.getRegionId());
-        destination.setType(form.getType());
+        applyBasicFields(destination, form);
         destinationMapper.updateDestination(destination);
 
-        // 2. 타입별 상세 정보 update (각 InfoService에 update 메서드 필요)
-        switch (form.getType()) {
-            case ATTRACTION:
-                if (form.getAttractionInfo() != null) {
-                    form.getAttractionInfo().setDestinationId(destinationId);
-                    attractionInfoService.update(form.getAttractionInfo());
-                    attractionInfoService.saveTranslations(destinationId,
-                            form.getAttractionInfo(), form.getAttractionInfoTranslations());
-                }
-                break;
-            case ACCOMMODATION:
-                if (form.getAccommodationInfo() != null) {
-                    form.getAccommodationInfo().setDestinationId(destinationId);
-                    accommodationInfoService.update(form.getAccommodationInfo());
-                    accommodationInfoService.saveTranslations(destinationId,
-                            form.getAccommodationInfo(), form.getAccommodationInfoTranslations());
-                }
-                break;
-            case RESTAURANTS:
-            case CAFE:
-                if (form.getRestaurantInfo() != null) {
-                    form.getRestaurantInfo().setDestinationId(destinationId);
-                    restaurantInfoService.update(form.getRestaurantInfo());
-                    restaurantInfoService.saveTranslations(destinationId,
-                            form.getRestaurantInfo(), form.getRestaurantInfoTranslations());
-                }
-                break;
-            case ACTIVITY:
-                if (form.getActivityInfo() != null) {
-                    form.getActivityInfo().setDestinationId(destinationId);
-                    activityInfoService.update(form.getActivityInfo());
-                    activityInfoService.saveTranslations(destinationId,
-                            form.getActivityInfo(), form.getActivityInfoTranslations());
-                }
-                break;
-            case SHOP:
-                if (form.getShopInfo() != null) {
-                    form.getShopInfo().setDestinationId(destinationId);
-                    shopInfoService.update(form.getShopInfo());
-                    shopInfoService.saveTranslations(destinationId,
-                            form.getShopInfo(), form.getShopInfoTranslations());
-                }
-                break;
-        }
+        typeDetails.updateInfo(destinationId, form);
+        updateTranslations(destinationId, form);
+        updateCategories(destinationId, form.getCategoryIds(), mainCategoryId);
+        typeDetails.replaceAmenities(destinationId, form);
+    }
 
-        // 3. 번역(Translation) update or insert
-        List<DestinationTranslation> existingTranslations = destinationMapper.findTranslationsByDestinationId(destinationId);
-        for (DestinationTranslationForm transForm : form.getTranslations()) {
-            DestinationTranslation match = existingTranslations.stream()
-                    .filter(t -> t.getLanguageCode().equals(transForm.getLanguageCode()))
+    /** 값이 하나도 없는 번역 언어는 남기지 않는다. 있던 줄이면 그 언어만 지운다. */
+    private void updateTranslations(Long destinationId, DestinationForm form) {
+        List<DestinationTranslation> stored = destinationMapper.findTranslationsByDestinationId(destinationId);
+        for (DestinationTranslationForm slot : form.getTranslations()) {
+            DestinationTranslation match = stored.stream()
+                    .filter(translation -> translation.getLanguageCode().equals(slot.getLanguageCode()))
                     .findFirst().orElse(null);
-
-            // 값이 하나도 없는 번역 언어는 남기지 않는다. 있던 줄이면 그 언어만 지운다.
-            if (!keepsTranslation(transForm)) {
+            if (!keepsTranslation(slot)) {
                 if (match != null) {
-                    destinationMapper.deleteTranslation(destinationId, transForm.getLanguageCode());
+                    destinationMapper.deleteTranslation(destinationId, slot.getLanguageCode());
                 }
-                continue;
-            }
-
-            if (match != null) {
-                // UPDATE
-                match.setName(transForm.getName());
-                match.setDescription(transForm.getDescription());
-                match.setShortDescription(transForm.getShortDescription());
-                destinationMapper.updateTranslation(match);
-                DestinationTranslationSource source = translationSourceMapper == null ? null
-                        : translationSourceMapper.findByTranslationId(match.getId());
-                if (source != null) {
-                    if (!hasText(transForm.getDescription())
-                            || form.getWikipediaUnlinkLanguages().contains(transForm.getLanguageCode())) {
-                        translationSourceMapper.deleteByTranslationId(match.getId());
-                    } else {
-                        translationSourceMapper.updateModified(match.getId(), !Arrays.equals(
-                                TranslationSourceHash.sha256(transForm.getDescription()),
-                                source.getOriginalContentSha256()));
-                    }
-                }
+            } else if (match == null) {
+                insertTranslation(destinationId, slot);
             } else {
-                // INSERT
-                DestinationTranslation trans = new DestinationTranslation();
-                trans.setDestinationId(destinationId);
-                trans.setLanguageCode(transForm.getLanguageCode());
-                trans.setName(transForm.getName());
-                trans.setDescription(transForm.getDescription());
-                trans.setShortDescription(transForm.getShortDescription());
-                destinationMapper.insertTranslation(trans);
+                applyTexts(match, slot);
+                destinationMapper.updateTranslation(match);
+                updateTranslationSource(match, form.getWikipediaUnlinkLanguages());
             }
         }
+    }
 
-        // 4. 카테고리 부분 수정(차집합 기반)
+    /** 설명을 비우거나 연결 해제를 고르면 Wikipedia 출처를 지우고, 아니면 원문에서 고쳤는지만 다시 표시한다. */
+    private void updateTranslationSource(DestinationTranslation translation, List<String> unlinkLanguages) {
+        DestinationTranslationSource source = translationSourceMapper == null ? null
+                : translationSourceMapper.findByTranslationId(translation.getId());
+        if (source == null) {
+            return;
+        }
+        if (!hasText(translation.getDescription()) || unlinkLanguages.contains(translation.getLanguageCode())) {
+            translationSourceMapper.deleteByTranslationId(translation.getId());
+        } else {
+            translationSourceMapper.updateModified(translation.getId(), !Arrays.equals(
+                    TranslationSourceHash.sha256(translation.getDescription()),
+                    source.getOriginalContentSha256()));
+        }
+    }
+
+    /** 달라진 연결만 넣고 지운다. 새 연결을 먼저 넣고 뺀 연결을 나중에 지운다. */
+    private void updateCategories(Long destinationId, List<Long> afterIds, Long mainCategoryId) {
         List<Long> beforeIds = destinationMapper.findCategoryIdsByDestinationId(destinationId);
-        List<Long> afterIds = form.getCategoryIds();
-
         for (Long id : afterIds) {
             if (!beforeIds.contains(id)) {
                 destinationMapper.insertDestinationCategory(destinationId, id);
@@ -639,26 +512,6 @@ public class DestinationService {
         }
         // 대표는 연결 행의 표시만 바꾼다(대표만 바뀌면 위 연결 INSERT/DELETE 는 일어나지 않는다).
         saveMainCategory(destinationId, destinationMapper.findMainCategoryId(destinationId), mainCategoryId);
-
-        // 5. 편의시설(amenity) 부분도 위와 동일(amenityService에서 비교 후 갱신)
-        switch (form.getType()) {
-            case ATTRACTION:
-                amenityService.updateAttractionAmenities(destinationId, form.getAttractionAmenityIds());
-                break;
-            case ACCOMMODATION:
-                amenityService.updateAccommodationAmenities(destinationId, form.getAccommodationAmenityIds());
-                break;
-            case RESTAURANTS:
-            case CAFE:
-                amenityService.updateRestaurantAmenities(destinationId, form.getRestaurantAmenityIds());
-                break;
-            case ACTIVITY:
-                amenityService.updateActivityAmenities(destinationId, form.getActivityAmenityIds());
-                break;
-            case SHOP:
-                amenityService.updateShopAmenities(destinationId, form.getShopAmenityIds());
-                break;
-        }
     }
 
     public List<DestinationTranslation> getTranslationsByDestinationId(Long destinationId) {

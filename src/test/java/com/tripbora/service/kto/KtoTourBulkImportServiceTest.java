@@ -329,7 +329,7 @@ class KtoTourBulkImportServiceTest {
         assertThat(response.duplicateCount()).isEqualTo(1);
         assertThat(response.successCount()).isZero();
         verify(ktoPhotoImportService).cleanupPreparedPhotos(prepared);
-        verify(persistenceService, never()).updateDestination(any(), any(), anyList());
+        verify(persistenceService, never()).persistPhotos(any(), anyList());
     }
 
     /** 관리자 직접 등록 여행지와 이름·위치가 같은 후보는 '중복 확인'으로 따로 세고 미등록 탭에서 뺀다. */
